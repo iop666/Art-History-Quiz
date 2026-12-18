@@ -6,7 +6,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -61,39 +60,50 @@ class PracticeFlowTest {
     }
 
     @Test
-    fun completeQuizFlowProducesResultWrongBookAndFavorites() {
+    fun completeQuizFlowWithRealWorldHistoryBook() {
         waitText("艺术史刷题")
-        // Library -> Books -> 中国美术简史
         clickText("题库")
         clickText("书目")
         waitText("中国美术简史")
-        clickText("中国美术简史")
+        waitText("外国美术简史")
+        waitText("知识点", substring = true)
+        shot("03-library-books")
+        clickText("外国美术简史")
         waitText("书目详情")
         shot("09-book-detail")
 
-        // Unit 4 (五代宋元美术) -> setup sheet -> sequential practice
-        rule.onNode(hasScrollAction()).performScrollToNode(hasText("第四编 五代宋元美术"))
-        rule.waitForIdle()
-        clickText("第四编 五代宋元美术")
-        waitText("出题顺序")
-        clickText("顺序练习")
-        shot("10-practice-setup")
-        clickText("开始练习 · 全部 5 题")
+        // Knowledge point overview from BookDetail
+        clickText("一键查看全部知识点", substring = true)
+        waitText("知识点总览")
+        waitText("原始美术")
+        waitText("难度", substring = true)
+        shot("09b-knowledge-points")
+        clickDescription("返回")
+        waitText("书目详情")
 
-        waitText("第 1 / 5 题", substring = true, timeout = 20_000)
-        waitText("郭熙", substring = true)
+        // Chapter with 4 questions
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("第二章 欧洲中世纪美术"))
+        rule.waitForIdle()
+        clickText("第二章 欧洲中世纪美术")
+        waitText("出题顺序")
+        shot("10-practice-setup")
+        clickText("顺序练习")
+        clickText("开始练习 · 全部 4 题")
+
+        waitText("第 1 / 4 题", substring = true, timeout = 20_000)
+        waitText("拜占庭", substring = true)
         shot("11-practice-question")
         clickDescription("收藏本题")
 
-        // Q1: 郭熙 -> 《林泉高致》 (correct)
-        clickText("《林泉高致》")
+        // Q1 correct: Byzantine mosaic style
+        clickText("人物平面化、庄严对称，色彩绚丽并大量使用金色背景")
         waitText("回答正确")
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("答案与解析"))
         rule.waitForIdle()
         shot("12-practice-explanation")
-        rule.onNode(hasScrollAction()).performScrollToNode(hasText("第四编 五代宋元美术 · 郭熙与《林泉高致》"))
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("第二章 欧洲中世纪美术 · 第二节 拜占庭美术"))
         rule.waitForIdle()
-        clickText("第四编 五代宋元美术 · 郭熙与《林泉高致》")
+        clickText("第二章 欧洲中世纪美术 · 第二节 拜占庭美术")
         waitText("解析依据")
         waitText("出处位置")
         shot("12b-citation-sheet")
@@ -102,82 +112,55 @@ class PracticeFlowTest {
             rule.onAllNodesWithText("解析依据").fetchSemanticsNodes().isEmpty()
         }
 
-        // Q2: 董源 -> 披麻皴 (correct)
+        // Q2 correct: Romanesque architecture
         clickText("下一题")
-        waitText("第 2 / 5 题", substring = true)
-        waitText("披麻皴")
-        clickText("披麻皴")
+        waitText("第 2 / 4 题", substring = true)
+        clickText("半圆拱、厚墙、小窗与筒形拱顶或十字拱顶")
         waitText("回答正确")
 
-        // Q3: 王蒙 multiple -> deliberately choose A + D (wrong)
+        // Q3 correct: Gothic architecture
         clickText("下一题")
-        waitText("第 3 / 5 题", substring = true)
-        waitText("元四家", substring = true)
-        shot("13-practice-multiple")
-        clickText("为“元四家”之一")
-        clickText("提出“逸笔草草，不求形似”的绘画主张")
-        waitText("提交答案（已选 2 项）")
-        clickText("提交答案（已选 2 项）")
+        waitText("第 3 / 4 题", substring = true)
+        clickText("骨架券承重使墙体变薄，可开设大面积彩色玻璃窗，内部高耸明亮")
+        waitText("回答正确")
+
+        // Q4 deliberately wrong: Carolingian Renaissance
+        clickText("下一题")
+        waitText("第 4 / 4 题", substring = true)
+        clickText("意大利文艺复兴")
         waitText("回答错误")
         shot("14-practice-wrong-explanation")
-
-        // Q4: 梁楷 -> 减笔写意 (correct)
-        clickText("下一题")
-        waitText("第 4 / 5 题", substring = true)
-        clickText("减笔写意")
-        waitText("回答正确")
-
-        // Q5: true_false -> 正确 (correct)
-        clickText("下一题")
-        waitText("第 5 / 5 题", substring = true)
-        clickText("正确")
-        waitText("回答正确")
         clickText("查看结果")
 
         waitText("练习报告", timeout = 20_000)
         shot("15-result")
-        rule.mainClock.advanceTimeBy(450)
-        shot("16-result-confetti")
 
-        // Back to home, then check records with data
         clickDescription("完成并返回")
         waitText("艺术史刷题")
         clickText("记录")
-        waitText("章节掌握")
+        waitText("4 题", substring = true)
         shot("17-records-stats")
         clickText("错题本")
         waitText("1 道错题待巩固")
         shot("18-records-wrong")
-        rule.onAllNodesWithText("右图所示元代画家王蒙", substring = true)[0].performClick()
-        waitText("题目详情")
-        shot("18b-question-detail")
-        clickDescription("关闭题目详情")
-        rule.waitUntil(5_000) {
-            rule.onAllNodesWithText("题目详情").fetchSemanticsNodes().isEmpty()
-        }
         clickText("收藏")
         waitText("已收藏 1 道题")
         shot("19-records-favorites")
 
-        // Settings: switch to dark mode and inspect key screens
+        // Settings → dark mode → home dark
         clickText("设置")
         clickText("深色")
-        Thread.sleep(250)
+        Thread.sleep(300)
         rule.waitForIdle()
         shot("20-settings-dark")
-        rule.onNode(hasScrollAction()).performScrollToNode(hasText("恢复内置书目"))
-        rule.waitForIdle()
-        shot("20b-settings-data-dark")
         clickText("首页")
         waitText("艺术史刷题")
         shot("21-home-dark")
         clickText("题库")
-        waitText("题库")
+        waitText("外国美术简史")
         shot("22-library-dark")
 
-        // Import sheet
         clickDescription("导入书目包")
-        waitText("导入书目包")
         waitText("从 GitHub 导入")
         shot("23-import-sheet")
         clickText("支持哪些链接与格式？")

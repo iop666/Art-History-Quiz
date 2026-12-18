@@ -48,6 +48,48 @@ enum class ExamType(
     }
 }
 
+enum class AnswerMode(
+    val key: String,
+    val label: String,
+    val shortLabel: String,
+    val description: String,
+) {
+    IMMEDIATE("immediate", "一题一解析", "即时解析", "选定后立即判分并显示答案与解析"),
+    DEFERRED("deferred", "全部答完看答案", "延后看答案", "答题过程不显示对错，交卷后统一判分与回顾"),
+    RECITE("recite", "背题模式", "背题模式", "直接显示正确答案、解析与图片说明，可前后翻阅");
+
+    companion object {
+        fun fromKey(key: String?): AnswerMode = entries.firstOrNull { it.key == key } ?: IMMEDIATE
+    }
+}
+
+enum class ItemStatus(val key: String) {
+    UNSEEN("unseen"),
+    DRAFT("draft"),
+    ANSWERED("answered"),
+    SKIPPED("skipped");
+
+    companion object {
+        fun fromKey(key: String?): ItemStatus = entries.firstOrNull { it.key == key } ?: UNSEEN
+    }
+}
+
+data class SessionItem(
+    val sessionId: String,
+    val index: Int,
+    val questionUid: String,
+    val selected: Set<String> = emptySet(),
+    val status: ItemStatus = ItemStatus.UNSEEN,
+    val isCorrect: Boolean? = null,
+    val elapsedMs: Long = 0L,
+    val updatedAt: Long = 0L,
+) {
+    val isProcessed: Boolean
+        get() = status == ItemStatus.ANSWERED || status == ItemStatus.SKIPPED
+    val hasSelection: Boolean
+        get() = selected.isNotEmpty()
+}
+
 enum class ScopeKind(val label: String) {
     EXAM("考试专项"),
     BOOK("整书练习"),
@@ -57,6 +99,7 @@ enum class ScopeKind(val label: String) {
     WRONG("错题重做"),
     FAVORITES("收藏练习"),
     DAILY("每日一题"),
+    CUSTOM("自定义组卷"),
 }
 
 data class PracticeScope(
@@ -65,6 +108,15 @@ data class PracticeScope(
     val secondaryId: String? = null,
     val title: String,
     val subtitle: String = "",
+)
+
+/**
+ * Options shared by all practice entry points.
+ */
+data class PracticeOptions(
+    val answerMode: AnswerMode = AnswerMode.IMMEDIATE,
+    val timerSeconds: Int = 15,
+    val endless: Boolean = false,
 )
 
 data class Book(
@@ -83,6 +135,9 @@ data class Book(
     val version: String? = null,
     val installedAt: Long = 0L,
     val sortOrder: Int = 0,
+    val coverImage: String? = null,
+    val category: String = "",
+    val isbn: String = "",
 ) {
     val authorsText: String get() = authors.joinToString(" / ")
     val editionLine: String
@@ -96,6 +151,8 @@ data class BookUnit(
     val order: Int = 0,
     val summary: String = "",
     val modules: List<String> = emptyList(),
+    val sections: List<String> = emptyList(),
+    val part: String = "",
 )
 
 data class ArtModule(
@@ -113,7 +170,12 @@ data class KnowledgePoint(
     val summary: String = "",
     val modules: List<String> = emptyList(),
     val keywords: List<String> = emptyList(),
-)
+    val unitId: String? = null,
+    val content: String = "",
+    val difficultyIndex: Int = 0,
+) {
+    val effectiveDifficulty: Int get() = if (difficultyIndex > 0) difficultyIndex else 60
+}
 
 data class Citation(
     val bookId: String,
@@ -159,11 +221,19 @@ data class Question(
     val knowledgePoints: List<String> = emptyList(),
     val explanation: List<ExplanationPoint>,
     val tip: String? = null,
+    val difficultyIndex: Int = 0,
 ) {
     fun correctAnswerText(): String {
         val texts = options.filter { it.id in answer }.map { it.text }
         return texts.joinToString("；").ifBlank { answer.joinToString("、") }
     }
+
+    val effectiveDifficulty: Int
+        get() = if (difficultyIndex > 0) difficultyIndex else when (difficulty) {
+            1 -> 30
+            2 -> 60
+            else -> 85
+        }
 }
 
 data class QuestionProgress(
@@ -202,9 +272,12 @@ data class PracticeSession(
     val startedAt: Long = 0L,
     val finishedAt: Long? = null,
     val status: String = STATUS_ACTIVE,
+    val answerMode: AnswerMode = AnswerMode.IMMEDIATE,
+    val timerSeconds: Int = 15,
+    val endless: Boolean = false,
+    val poolUids: List<String> = emptyList(),
 ) {
     val answeredCount: Int get() = currentIndex.coerceAtMost(questionUids.size)
-    val isFinished: Boolean get() = currentIndex >= questionUids.size
     val accuracy: Float get() = if (total == 0) 0f else correctCount.toFloat() / total
 
     companion object {
@@ -225,6 +298,7 @@ data class BankData(
     val favoriteTimes: Map<String, Long> = emptyMap(),
     val attempts: List<Attempt> = emptyList(),
     val sessions: List<PracticeSession> = emptyList(),
+    val sessionItems: List<SessionItem> = emptyList(),
 ) {
     val activeSession: PracticeSession?
         get() = sessions.firstOrNull { it.status == PracticeSession.STATUS_ACTIVE }
@@ -251,6 +325,25 @@ data class BankData(
 
     fun knowledgePointByLocalId(bookId: String, localId: String): KnowledgePoint? =
         knowledgePoints.firstOrNull { it.bookId == bookId && it.id == localId }
+
+    fun knowledgePointsOfBook(bookId: String): List<KnowledgePoint> =
+        knowledgePoints.filter { it.bookId == bookId }
+
+    fun itemsOfSession(sessionId: String): List<SessionItem> =
+        sessionItems.filter { it.sessionId == sessionId }.sortedBy { it.index }
+
+    fun itemOf(sessionId: String, index: Int): SessionItem? =
+        sessionItems.firstOrNull { it.sessionId == sessionId && it.index == index }
+
+    fun sessionProcessedCount(sessionId: String): Int =
+        sessionItems.count { it.sessionId == sessionId && it.isProcessed }
+
+    fun sessionDraftOrAnsweredCount(sessionId: String): Int =
+        sessionItems.count {
+            it.sessionId == sessionId && (it.status == ItemStatus.ANSWERED || (it.status == ItemStatus.DRAFT && it.selected.isNotEmpty()))
+        }
+
+    fun questionByUid(uid: String): Question? = questions.firstOrNull { it.uid == uid }
 }
 
 data class ImportedBookSummary(
@@ -267,6 +360,10 @@ data class UserSettings(
     val autoNext: Boolean = false,
     val shuffleOptions: Boolean = true,
     val haptics: Boolean = true,
+    val practiceFontScale: Float = 1f,
+    val timerSeconds: Int = 15,
+    val defaultAnswerMode: AnswerMode = AnswerMode.IMMEDIATE,
+    val githubToken: String = "",
 )
 
 enum class ThemeMode(val key: String, val label: String) {

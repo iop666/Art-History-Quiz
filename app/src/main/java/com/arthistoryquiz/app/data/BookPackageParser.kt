@@ -102,6 +102,10 @@ object BookPackageParser {
             version = version ?: bookJson.optString("version").trim().takeIf { it.isNotBlank() },
             installedAt = now,
             sortOrder = 0,
+            coverImage = bookJson.optString("coverImage").trim().takeIf { it.isNotBlank() }
+                ?: cover?.optString("image")?.trim()?.takeIf { it.isNotBlank() },
+            category = bookJson.optString("category").trim(),
+            isbn = bookJson.optString("isbn").trim(),
         )
 
         // Modules
@@ -158,6 +162,8 @@ object BookPackageParser {
                     order = u.optInt("order", i + 1),
                     summary = u.optString("summary").trim(),
                     modules = unitModules,
+                    sections = u.optJSONArray("sections").stringList(),
+                    part = u.optString("part").trim().ifBlank { u.optString("partTitle").trim() },
                 )
                 units += unit
                 unitMap[id] = unit
@@ -178,14 +184,26 @@ object BookPackageParser {
                 if (!kpIds.add(id)) errors += "knowledgePoints 中存在重复 id：$id"
                 val kpModules = kp.optJSONArray("modules").stringList()
                 kpModules.forEach { registerModule(it) }
+                val kpUnitId = kp.optString("unitId").trim().takeIf { it.isNotBlank() }
+                if (kpUnitId != null && !unitMap.containsKey(kpUnitId)) {
+                    errors += "knowledgePoints[$id].unitId 不存在：\"$kpUnitId\""
+                }
+                val kpDifficulty = kp.optInt("difficultyIndex", 0)
+                if (kpDifficulty !in 0..100) {
+                    errors += "knowledgePoints[$id].difficultyIndex 必须在 0–100 之间"
+                }
+                val kpSummary = kp.optString("summary").trim()
                 knowledgePoints += KnowledgePoint(
                     uid = "$bookId::$id",
                     bookId = bookId,
                     id = id,
                     title = title.ifBlank { id },
-                    summary = kp.optString("summary").trim(),
+                    summary = kpSummary,
                     modules = kpModules,
                     keywords = kp.optJSONArray("keywords").stringList(),
+                    unitId = kpUnitId,
+                    content = kp.optString("content").trim().ifBlank { kpSummary },
+                    difficultyIndex = kpDifficulty,
                 )
             }
         }
@@ -316,6 +334,16 @@ object BookPackageParser {
             errors += "$tag difficulty 只能为 1、2 或 3"
             valid = false
         }
+        val difficultyIndexRaw = q.optInt("difficultyIndex", 0)
+        if (difficultyIndexRaw !in 0..100) {
+            errors += "$tag difficultyIndex 必须在 0–100 之间"
+            valid = false
+        }
+        val difficultyIndex = if (difficultyIndexRaw > 0) difficultyIndexRaw else when (difficulty) {
+            1 -> 30
+            2 -> 60
+            else -> 85
+        }
 
         val qModules = q.optJSONArray("modules").stringList().toMutableList()
         if (qModules.isEmpty() && unit != null) qModules += unit.modules
@@ -403,6 +431,7 @@ object BookPackageParser {
             knowledgePoints = kpRefs,
             explanation = explanation,
             tip = tip,
+            difficultyIndex = difficultyIndex,
         )
     }
 

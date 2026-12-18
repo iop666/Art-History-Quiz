@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.SearchOff
@@ -59,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import com.arthistoryquiz.app.data.model.BankData
 import com.arthistoryquiz.app.data.model.Book
 import com.arthistoryquiz.app.data.model.ExamType
+import com.arthistoryquiz.app.data.model.PracticeOptions
 import com.arthistoryquiz.app.data.model.PracticeScope
 import com.arthistoryquiz.app.data.model.Question
 import com.arthistoryquiz.app.data.model.ScopeKind
@@ -67,7 +69,7 @@ import com.arthistoryquiz.app.ui.components.ArtButton
 import com.arthistoryquiz.app.ui.components.ArtButtonStyle
 import com.arthistoryquiz.app.ui.components.ArtIconButton
 import com.arthistoryquiz.app.ui.components.ArtSearchField
-import com.arthistoryquiz.app.ui.components.AuroraBackground
+import com.arthistoryquiz.app.ui.components.SystemBackground
 import com.arthistoryquiz.app.ui.components.BookCoverArt
 import com.arthistoryquiz.app.ui.components.EmptyState
 import com.arthistoryquiz.app.ui.components.GlassCard
@@ -95,8 +97,9 @@ fun LibraryScreen(
     selectedTab: Int,
     onSelectTab: (Int) -> Unit,
     onOpenBook: (String) -> Unit,
-    onStartPractice: (PracticeScope, Int?, Boolean) -> Unit,
+    onStartPractice: (PracticeScope, Int?, Boolean, PracticeOptions) -> Unit,
     onOpenImport: () -> Unit,
+    onOpenCustomPractice: () -> Unit,
     onToggleFavorite: (String) -> Unit,
     onMessage: (String) -> Unit,
 ) {
@@ -122,7 +125,7 @@ fun LibraryScreen(
         }
     }
 
-    AuroraBackground {
+    SystemBackground {
         Column(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
@@ -209,6 +212,7 @@ fun LibraryScreen(
                             data = data,
                             contentPadding = PaddingValues(20.dp, 2.dp, 20.dp, bottomPad),
                             onOpenSetup = { setupScope = it },
+                            onOpenCustomPractice = onOpenCustomPractice,
                         )
                         1 -> BooksTab(
                             data = data,
@@ -231,10 +235,16 @@ fun LibraryScreen(
         PracticeSetupSheet(
             scope = scope,
             data = data,
+            defaultAnswerMode = settings.defaultAnswerMode,
+            defaultTimerSeconds = settings.timerSeconds,
             onDismiss = { setupScope = null },
-            onStart = { count, shuffle ->
+            onStart = { count, shuffle, options ->
                 setupScope = null
-                onStartPractice(scope, count, shuffle)
+                onStartPractice(scope, count, shuffle, options)
+            },
+            onOpenCustomBuilder = {
+                setupScope = null
+                onOpenCustomPractice()
             },
             onBlockedMessage = onMessage,
         )
@@ -259,6 +269,7 @@ private fun ExamTab(
     data: BankData,
     contentPadding: PaddingValues,
     onOpenSetup: (PracticeScope) -> Unit,
+    onOpenCustomPractice: () -> Unit,
 ) {
     val colors = ArtTheme.colors
     LazyColumn(
@@ -294,6 +305,33 @@ private fun ExamTab(
                             "从全部 ${data.questions.size} 道题中随机抽题，可自选题量与顺序",
                             style = ArtType.Footnote,
                             color = colors.labelSecondary,
+                        )
+                    }
+                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colors.labelTertiary, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+        item {
+            GlassCard(
+                onClick = onOpenCustomPractice,
+                modifier = Modifier.fillMaxWidth(),
+                elevation = 10.dp,
+                padding = PaddingValues(15.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconTile(color = colors.purple, size = 46.dp, shape = RoundedCornerShape(15.dp)) {
+                        Icon(Icons.Rounded.Tune, contentDescription = null, tint = colors.purple, modifier = Modifier.size(22.dp))
+                    }
+                    Spacer(Modifier.width(13.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("自定义组卷", style = ArtType.Headline, color = colors.labelPrimary)
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            "自选书目/单元/知识点、题型题量与先后顺序，支持无尽模式",
+                            style = ArtType.Footnote,
+                            color = colors.labelSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colors.labelTertiary, modifier = Modifier.size(20.dp))
@@ -443,6 +481,7 @@ private fun BookCard(
     val colors = ArtTheme.colors
     val qs = data.questionsOfBook(book.id)
     val units = data.unitsOfBook(book.id)
+    val kpCount = data.knowledgePoints.count { it.bookId == book.id }
     val answered = qs.count { data.progress[it.uid]?.attempts ?: 0 > 0 }
     val attempts = qs.sumOf { data.progress[it.uid]?.attempts ?: 0 }
     val correct = qs.sumOf { data.progress[it.uid]?.correctCount ?: 0 }
@@ -485,7 +524,7 @@ private fun BookCard(
                 Text(book.authorsText, style = ArtType.Footnote, color = colors.labelSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    listOf("${units.size} 个单元", "${qs.size} 道题").joinToString(" · "),
+                    listOf("${units.size} 个章节", "${qs.size} 道题", "${kpCount} 个知识点").joinToString(" · "),
                     style = ArtType.Caption1,
                     color = colors.labelTertiary,
                 )

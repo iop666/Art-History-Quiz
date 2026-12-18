@@ -89,17 +89,7 @@ fun WeeklyBarChart(
                                 .fillMaxWidth()
                                 .height(fillHeight)
                                 .clip(ArtShapes.pill)
-                                .background(
-                                    if (isToday) {
-                                        androidx.compose.ui.graphics.Brush.verticalGradient(
-                                            listOf(barColor.copy(alpha = 0.72f), barColor),
-                                        )
-                                    } else {
-                                        androidx.compose.ui.graphics.Brush.verticalGradient(
-                                            listOf(barColor.copy(alpha = 0.35f), barColor.copy(alpha = 0.62f)),
-                                        )
-                                    },
-                                ),
+                                .background(barColor.copy(alpha = if (isToday) 1f else 0.55f)),
                         )
                     }
                 }

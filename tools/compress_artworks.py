@@ -29,6 +29,7 @@ def main() -> None:
     parser.add_argument("--out", default=str(ROOT / "app/src/main/assets/artworks"))
     parser.add_argument("--selection", default=str(ROOT / "tools/artwork_selection.json"))
     parser.add_argument("--credits", default=str(ROOT / "docs/ARTWORK_CREDITS.md"))
+    parser.add_argument("--catalog", default=str(ROOT / "tools/artworks_catalog.json"))
     parser.add_argument("--max-edge", type=int, default=1280)
     parser.add_argument("--quality", type=int, default=80)
     args = parser.parse_args()
@@ -53,6 +54,7 @@ def main() -> None:
     ]
     total_before = 0
     total_after = 0
+    catalog = []
     for item in selection:
         entry = by_id.get(item["entry_id"])
         if entry is None:
@@ -85,6 +87,29 @@ def main() -> None:
             f"{entry['width']}×{entry['height']} | {width}×{height}，{after / 1024:.0f} KB | "
             f"{entry['license']}；[来源]({entry['source_url']}) |"
         )
+        catalog.append({
+            "slug": item["slug"],
+            "file": dest.name,
+            "entry_id": entry["entry_id"],
+            "name": item["name"],
+            "artist_cn": entry["artist_cn"],
+            "artist_foreign": entry.get("artist_foreign", ""),
+            "title_cn": entry["title_cn"],
+            "title_foreign": entry.get("title_foreign", ""),
+            "era": entry.get("era", ""),
+            "date_text": entry.get("date_text", ""),
+            "medium": entry.get("medium", ""),
+            "collection": entry.get("collection", ""),
+            "source_platform": entry.get("source_platform", ""),
+            "source_url": entry.get("source_url", ""),
+            "rights": entry.get("rights", ""),
+            "license": entry.get("license", ""),
+            "original_width": entry.get("width", 0),
+            "original_height": entry.get("height", 0),
+            "width": width,
+            "height": height,
+            "bytes": after,
+        })
         print(f"[ok] {dest.name}: {before / 1024 / 1024:.1f} MB -> {after / 1024:.0f} KB ({width}x{height})")
 
     credits += [
@@ -97,6 +122,8 @@ def main() -> None:
     ]
     Path(args.credits).parent.mkdir(parents=True, exist_ok=True)
     Path(args.credits).write_text("\n".join(credits), encoding="utf-8")
+    Path(args.catalog).write_text(json.dumps(catalog, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"catalog written: {args.catalog} ({len(catalog)} items)")
 
 
 if __name__ == "__main__":

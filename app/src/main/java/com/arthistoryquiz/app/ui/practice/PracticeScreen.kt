@@ -19,6 +19,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -31,6 +32,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -38,14 +42,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -62,6 +72,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -72,24 +83,31 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.arthistoryquiz.app.AppContainer
+import com.arthistoryquiz.app.data.model.AnswerMode
 import com.arthistoryquiz.app.data.model.BankData
 import com.arthistoryquiz.app.data.model.Citation
+import com.arthistoryquiz.app.data.model.ItemStatus
 import com.arthistoryquiz.app.data.model.Question
 import com.arthistoryquiz.app.data.model.QuestionType
+import com.arthistoryquiz.app.data.model.SessionItem
 import com.arthistoryquiz.app.ui.components.ArtAlertDialog
+import com.arthistoryquiz.app.ui.components.ArtBottomSheet
 import com.arthistoryquiz.app.ui.components.ArtButton
 import com.arthistoryquiz.app.ui.components.ArtButtonStyle
 import com.arthistoryquiz.app.ui.components.ArtIconButton
 import com.arthistoryquiz.app.ui.components.ArtworkImage
 import com.arthistoryquiz.app.ui.components.ArtworkLightbox
-import com.arthistoryquiz.app.ui.components.AuroraBackground
+import com.arthistoryquiz.app.ui.components.SystemBackground
 import com.arthistoryquiz.app.ui.components.CitationDetailSheet
 import com.arthistoryquiz.app.ui.components.EmptyState
 import com.arthistoryquiz.app.ui.components.ExplanationSection
+import com.arthistoryquiz.app.ui.components.glassSurface
 import com.arthistoryquiz.app.ui.components.GlassCard
 import com.arthistoryquiz.app.ui.components.LinearProgressBar
 import com.arthistoryquiz.app.ui.components.LoadingState
+import com.arthistoryquiz.app.ui.components.PillTag
 import com.arthistoryquiz.app.ui.components.QuestionMetaTags
+import com.arthistoryquiz.app.ui.components.SheetHeader
 import com.arthistoryquiz.app.ui.components.navigationBarBottomPadding
 import com.arthistoryquiz.app.ui.components.performAnswerHaptic
 import com.arthistoryquiz.app.ui.components.pressScale
@@ -110,6 +128,7 @@ fun modeLabel(mode: String): String = when (mode.uppercase()) {
     "FAVORITES" -> "收藏练习"
     "DAILY" -> "每日一题"
     "REVIEW" -> "错题重练"
+    "CUSTOM" -> "自定义组卷"
     else -> "练习"
 }
 
@@ -133,6 +152,8 @@ fun PracticeScreen(
     val updatedOnClose by rememberUpdatedState(onClose)
 
     var showExitDialog by remember { mutableStateOf(false) }
+    var showOverview by remember { mutableStateOf(false) }
+    var showFontSheet by remember { mutableStateOf(false) }
     var lightbox by remember { mutableStateOf(false) }
     var citation by remember { mutableStateOf<Citation?>(null) }
 
@@ -147,13 +168,14 @@ fun PracticeScreen(
     }
 
     val requestExit = {
-        if (state.answeredCount > 0 || state.submitted) showExitDialog = true else vm.exit()
+        val hasProgress = state.doneCount > 0 || state.currentIndex > 0 || state.selected.isNotEmpty()
+        if (hasProgress) showExitDialog = true else vm.exit()
     }
-    BackHandler(enabled = !state.loading) {
+    BackHandler(enabled = !state.loading && !showOverview && !showFontSheet && citation == null) {
         if (showExitDialog) showExitDialog = false else requestExit()
     }
 
-    AuroraBackground {
+    SystemBackground {
         when {
             state.loading -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -187,13 +209,17 @@ fun PracticeScreen(
             }
             else -> {
                 val question = state.currentQuestion!!
+                val fontScale = state.fontScale
                 val scrollState = rememberScrollState()
                 val explanationBringIntoView = remember { BringIntoViewRequester() }
                 LaunchedEffect(state.currentIndex) {
                     scrollState.scrollTo(0)
                 }
-                LaunchedEffect(state.submitted) {
-                    if (state.submitted) {
+                val feedbackScrollKey = if (state.answerMode == AnswerMode.IMMEDIATE && state.submitted) {
+                    state.currentIndex
+                } else -1
+                LaunchedEffect(feedbackScrollKey) {
+                    if (feedbackScrollKey >= 0) {
                         delay(380)
                         runCatching { explanationBringIntoView.bringIntoView() }
                     }
@@ -205,7 +231,7 @@ fun PracticeScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .statusBarsPadding()
-                            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+                            .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         ArtIconButton(
@@ -213,13 +239,13 @@ fun PracticeScreen(
                             contentDescription = "退出练习",
                             onClick = requestExit,
                             style = ArtButtonStyle.GLASS,
-                            size = 42.dp,
+                            size = 40.dp,
                         )
-                        Spacer(Modifier.width(11.dp))
+                        Spacer(Modifier.width(9.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = state.sessionTitle.ifBlank { modeLabel(state.mode) },
-                                style = ArtType.Headline,
+                                style = ArtType.Headline.copy(fontSize = 16.sp),
                                 color = ArtTheme.colors.labelPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -227,9 +253,9 @@ fun PracticeScreen(
                             Text(
                                 text = buildString {
                                     append("第 ${state.currentIndex + 1} / ${state.total} 题")
+                                    if (state.endless) append(" · 无尽")
                                     val bookTitle = data.bookById(question.bookId)?.title
                                     if (!bookTitle.isNullOrBlank()) append(" · 《$bookTitle》")
-                                    else if (state.sessionSubtitle.isNotBlank()) append(" · ${state.sessionSubtitle}")
                                 },
                                 style = ArtType.Caption1,
                                 color = ArtTheme.colors.labelSecondary,
@@ -237,34 +263,88 @@ fun PracticeScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        Spacer(Modifier.width(8.dp))
-                        ArtIconButton(
-                            icon = if (state.favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                            contentDescription = if (state.favorite) "取消收藏" else "收藏本题",
-                            onClick = { vm.toggleFavorite() },
-                            style = ArtButtonStyle.TINTED,
-                            size = 42.dp,
-                            tint = if (state.favorite) ArtTheme.colors.orange else ArtTheme.colors.labelSecondary,
-                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            ArtIconButton(
+                                icon = if (state.favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                contentDescription = if (state.favorite) "取消收藏" else "收藏本题",
+                                onClick = { vm.toggleFavorite() },
+                                style = ArtButtonStyle.TINTED,
+                                size = 38.dp,
+                                iconSize = 18.dp,
+                                tint = if (state.favorite) ArtTheme.colors.orange else ArtTheme.colors.labelSecondary,
+                            )
+                            ArtIconButton(
+                                icon = Icons.Rounded.GridView,
+                                contentDescription = "题目总览",
+                                onClick = { showOverview = true },
+                                style = ArtButtonStyle.GLASS,
+                                size = 38.dp,
+                                iconSize = 18.dp,
+                            )
+                            ArtIconButton(
+                                icon = Icons.Rounded.TextFields,
+                                contentDescription = "刷题字号",
+                                onClick = { showFontSheet = true },
+                                style = ArtButtonStyle.GLASS,
+                                size = 38.dp,
+                                iconSize = 18.dp,
+                            )
+                        }
                     }
 
-                    // Progress
+                    // Progress + timer row
                     Column(modifier = Modifier.padding(horizontal = 20.dp).padding(top = 6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            val remaining = state.remainingSeconds
+                            if (remaining != null && state.answerMode != AnswerMode.RECITE) {
+                                val expired = state.timerExpired
+                                val timerColor = when {
+                                    expired -> ArtTheme.colors.red
+                                    remaining <= 5 -> ArtTheme.colors.orange
+                                    else -> ArtTheme.colors.labelSecondary
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .clip(ArtShapes.pill)
+                                        .background(timerColor.copy(alpha = if (expired) 0.14f else 0.08f))
+                                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(Icons.Rounded.Timer, contentDescription = null, tint = timerColor, modifier = Modifier.size(13.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = if (expired) "已超时" else "${remaining}s",
+                                        style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = timerColor,
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                            }
                             Text(
-                                text = "已完成 ${state.answeredCount} / ${state.total}",
+                                text = when (state.answerMode) {
+                                    AnswerMode.DEFERRED -> "已答 ${state.doneCount} / ${state.total}"
+                                    else -> "已完成 ${state.doneCount} / ${state.total}"
+                                },
                                 style = ArtType.Caption1Medium,
                                 color = ArtTheme.colors.labelSecondary,
                             )
                             Spacer(Modifier.weight(1f))
                             Text(
-                                text = "答对 ${state.correctCount} 题",
+                                text = when (state.answerMode) {
+                                    AnswerMode.IMMEDIATE -> "答对 ${state.correctCount} 题"
+                                    AnswerMode.DEFERRED -> "交卷后统一判分"
+                                    AnswerMode.RECITE -> "背题模式"
+                                },
                                 style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.SemiBold),
                                 color = ArtTheme.colors.accent,
                             )
                         }
                         Spacer(Modifier.height(7.dp))
-                        LinearProgressBar(progress = state.progress, height = 6.dp)
+                        if (state.endless) {
+                            LinearProgressBar(progress = state.progress, height = 6.dp)
+                        } else {
+                            LinearProgressBar(progress = state.progress, height = 6.dp)
+                        }
                     }
 
                     // Scrollable question area
@@ -289,64 +369,99 @@ fun PracticeScreen(
                                 Spacer(Modifier.height(12.dp))
                                 Text(
                                     text = q.stem,
-                                    style = ArtType.Title3.copy(lineHeight = 30.sp),
+                                    style = ArtType.Title3.copy(
+                                        fontSize = (20f * fontScale).sp,
+                                        lineHeight = (30f * fontScale).sp,
+                                    ),
                                     color = ArtTheme.colors.labelPrimary,
                                 )
                                 q.image?.let { image ->
                                     Spacer(Modifier.height(14.dp))
-                                    ArtworkImage(
-                                        bookId = q.bookId,
-                                        image = image,
-                                        modifier = Modifier.fillMaxWidth().aspectRatio(1.42f),
-                                        onClick = { lightbox = true },
-                                    )
-                                    if (image.caption.isNotBlank()) {
-                                        Spacer(Modifier.height(7.dp))
-                                        Text(
-                                            text = image.caption,
-                                            style = ArtType.Caption1,
-                                            color = ArtTheme.colors.labelSecondary,
+                                    // Fixed 4:3 placeholder, full image fitted inside (never cropped).
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(4f / 3f)
+                                            .clip(ArtShapes.artwork)
+                                            .background(ArtTheme.colors.fillQuaternary),
+                                    ) {
+                                        ArtworkImage(
+                                            bookId = q.bookId,
+                                            image = image,
+                                            modifier = Modifier.fillMaxSize(),
+                                            shape = ArtShapes.artwork,
+                                            contentScale = ContentScale.Fit,
+                                            onClick = { lightbox = true },
                                         )
-                                        if (image.credit.isNotBlank()) {
-                                            Spacer(Modifier.height(2.dp))
-                                            Text(
-                                                text = image.credit,
-                                                style = ArtType.Caption2,
-                                                color = ArtTheme.colors.labelTertiary,
-                                            )
+                                    }
+                                    AnimatedVisibility(
+                                        visible = state.showCaption,
+                                        enter = fadeIn(tween(220)) + expandVertically(tween(240)),
+                                        exit = fadeOut(tween(140)) + shrinkVertically(tween(180)),
+                                    ) {
+                                        Column(modifier = Modifier.padding(top = 7.dp)) {
+                                            if (image.caption.isNotBlank()) {
+                                                Text(
+                                                    text = image.caption,
+                                                    style = ArtType.Caption1,
+                                                    color = ArtTheme.colors.labelSecondary,
+                                                )
+                                            }
+                                            if (image.credit.isNotBlank()) {
+                                                Spacer(Modifier.height(2.dp))
+                                                Text(
+                                                    text = image.credit,
+                                                    style = ArtType.Caption2,
+                                                    color = ArtTheme.colors.labelTertiary,
+                                                )
+                                            }
                                         }
                                     }
                                 }
                                 Spacer(Modifier.height(16.dp))
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     state.displayOptions.forEachIndexed { index, option ->
-                                        val submitted = state.submitted
+                                        val revealed = state.revealAnswer
                                         val isCorrectOption = option.id in q.answer
                                         val chosen = option.id in state.selected
                                         OptionCard(
                                             index = index,
                                             text = option.text,
                                             selected = chosen,
-                                            submitted = submitted,
+                                            submitted = revealed,
                                             correct = isCorrectOption,
-                                            dimmed = submitted && !isCorrectOption && !chosen,
-                                            enabled = !submitted,
+                                            dimmed = revealed && !isCorrectOption && !chosen,
+                                            enabled = state.answerMode != AnswerMode.RECITE && !revealed,
                                             multiSelect = q.type == QuestionType.MULTIPLE,
+                                            fontScale = fontScale,
                                             onClick = { vm.toggleOption(option.id) },
                                         )
                                     }
                                 }
-                                if (q.type == QuestionType.MULTIPLE && !state.submitted) {
-                                    Spacer(Modifier.height(9.dp))
-                                    Text(
-                                        text = "多选题：选出全部正确选项后提交",
-                                        style = ArtType.Caption1,
-                                        color = ArtTheme.colors.labelSecondary,
-                                        modifier = Modifier.padding(start = 4.dp),
-                                    )
+                                when (state.answerMode) {
+                                    AnswerMode.IMMEDIATE -> if (q.type == QuestionType.MULTIPLE && !state.submitted) {
+                                        Spacer(Modifier.height(9.dp))
+                                        Text(
+                                            text = "多选题：选出全部正确选项后提交",
+                                            style = ArtType.Caption1,
+                                            color = ArtTheme.colors.labelSecondary,
+                                            modifier = Modifier.padding(start = 4.dp),
+                                        )
+                                    } else Unit
+                                    AnswerMode.DEFERRED -> {
+                                        Spacer(Modifier.height(9.dp))
+                                        Text(
+                                            text = if (q.type == QuestionType.MULTIPLE) "多选题：可多次选择，切换题目会自动保存；交卷后统一判分"
+                                            else "选择会自动保存，不显示对错；交卷后统一查看答案与解析",
+                                            style = ArtType.Caption1,
+                                            color = ArtTheme.colors.labelSecondary,
+                                            modifier = Modifier.padding(start = 4.dp),
+                                        )
+                                    }
+                                    AnswerMode.RECITE -> Unit
                                 }
                                 AnimatedVisibility(
-                                    visible = state.submitted,
+                                    visible = state.revealAnswer,
                                     enter = fadeIn(tween(280)) + expandVertically(tween(320)),
                                     exit = fadeOut(tween(150)) + shrinkVertically(tween(200)),
                                 ) {
@@ -356,44 +471,63 @@ fun PracticeScreen(
                                             .bringIntoViewRequester(explanationBringIntoView),
                                     ) {
                                         Spacer(Modifier.height(18.dp))
-                                        val isCorrect = state.isCorrect == true
                                         GlassCard(
                                             modifier = Modifier.fillMaxWidth(),
                                             elevation = 12.dp,
-                                            padding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                                            padding = PaddingValues(16.dp),
                                         ) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                val tint = if (isCorrect) ArtTheme.colors.green else ArtTheme.colors.red
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(38.dp)
-                                                        .clip(CircleShape)
-                                                        .background(tint.copy(alpha = 0.15f)),
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    Icon(
-                                                        imageVector = if (isCorrect) Icons.Rounded.CheckCircle else Icons.Rounded.Cancel,
-                                                        contentDescription = null,
-                                                        tint = tint,
-                                                        modifier = Modifier.size(22.dp),
-                                                    )
+                                            if (state.answerMode == AnswerMode.IMMEDIATE) {
+                                                val isCorrect = state.isCorrect == true
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    val tint = if (isCorrect) ArtTheme.colors.green else ArtTheme.colors.red
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(38.dp)
+                                                            .clip(CircleShape)
+                                                            .background(tint.copy(alpha = 0.15f)),
+                                                        contentAlignment = Alignment.Center,
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = if (isCorrect) Icons.Rounded.CheckCircle else Icons.Rounded.Cancel,
+                                                            contentDescription = null,
+                                                            tint = tint,
+                                                            modifier = Modifier.size(22.dp),
+                                                        )
+                                                    }
+                                                    Spacer(Modifier.width(10.dp))
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(
+                                                            text = if (isCorrect) "回答正确" else "回答错误",
+                                                            style = ArtType.Headline,
+                                                            color = tint,
+                                                        )
+                                                        Text(
+                                                            text = if (isCorrect) {
+                                                                if (state.isLastQuestion && !state.endless) "已完成全部题目" else "很好，继续保持节奏"
+                                                            } else {
+                                                                "已收入错题本，之后答对即可移出"
+                                                            },
+                                                            style = ArtType.Footnote,
+                                                            color = ArtTheme.colors.labelSecondary,
+                                                        )
+                                                    }
                                                 }
-                                                Spacer(Modifier.width(10.dp))
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(
-                                                        text = if (isCorrect) "回答正确" else "回答错误",
-                                                        style = ArtType.Headline,
-                                                        color = tint,
-                                                    )
-                                                    Text(
-                                                        text = if (isCorrect) {
-                                                            if (state.isLastQuestion) "已完成全部题目" else "很好，继续保持节奏"
-                                                        } else {
-                                                            "已收入错题本，之后答对即可移出"
-                                                        },
-                                                        style = ArtType.Footnote,
-                                                        color = ArtTheme.colors.labelSecondary,
-                                                    )
+                                            } else {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(38.dp)
+                                                            .clip(CircleShape)
+                                                            .background(ArtTheme.colors.accent.copy(alpha = 0.15f)),
+                                                        contentAlignment = Alignment.Center,
+                                                    ) {
+                                                        Icon(Icons.Rounded.MenuBook, contentDescription = null, tint = ArtTheme.colors.accent, modifier = Modifier.size(20.dp))
+                                                    }
+                                                    Spacer(Modifier.width(10.dp))
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text("背题模式", style = ArtType.Headline, color = ArtTheme.colors.accent)
+                                                        Text("直接展示答案与解析，可前后翻阅", style = ArtType.Footnote, color = ArtTheme.colors.labelSecondary)
+                                                    }
                                                 }
                                             }
                                             Spacer(Modifier.height(14.dp))
@@ -403,6 +537,7 @@ fun PracticeScreen(
                                                 question = q,
                                                 data = data,
                                                 onCitationClick = { citation = it },
+                                                textScale = fontScale,
                                             )
                                         }
                                     }
@@ -418,53 +553,123 @@ fun PracticeScreen(
                             .padding(horizontal = 20.dp)
                             .padding(top = 8.dp, bottom = 12.dp)
                             .navigationBarsPadding(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        when {
-                            state.submitted -> {
+                        if (state.canSkip) {
+                            val colors = ArtTheme.colors
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .glassSurface(ArtShapes.pill, colorTop = colors.orange.copy(alpha = 0.16f), colorBottom = colors.orange.copy(alpha = 0.10f), elevation = 6.dp)
+                                    .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(Icons.Rounded.Timer, contentDescription = null, tint = colors.orange, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(7.dp))
+                                Text(
+                                    text = "已超过 ${state.timerSeconds} 秒未选择，可跳过本题",
+                                    style = ArtType.Footnote,
+                                    color = colors.labelPrimary,
+                                    modifier = Modifier.weight(1f),
+                                )
                                 ArtButton(
-                                    text = if (state.isLastQuestion) "查看结果" else "下一题",
+                                    text = "跳过本题",
+                                    onClick = { vm.skipCurrent() },
+                                    icon = Icons.Rounded.SkipNext,
+                                    style = ArtButtonStyle.TINTED,
+                                    size = ButtonSize.SMALL,
+                                )
+                            }
+                        }
+                        when (state.answerMode) {
+                            AnswerMode.IMMEDIATE -> when {
+                                state.submitted -> {
+                                    ArtButton(
+                                        text = if (state.isLastQuestion && !state.endless) "查看结果" else "下一题",
+                                        onClick = { vm.next() },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        icon = if (state.isLastQuestion && !state.endless) Icons.Rounded.DoneAll else Icons.Rounded.ArrowForward,
+                                        style = ArtButtonStyle.PRIMARY,
+                                        size = ButtonSize.LARGE,
+                                    )
+                                }
+                                state.currentSkipped -> {
+                                    ArtButton(
+                                        text = "本题已跳过 · 下一题",
+                                        onClick = { vm.next() },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        icon = Icons.Rounded.ArrowForward,
+                                        style = ArtButtonStyle.PRIMARY,
+                                        size = ButtonSize.LARGE,
+                                    )
+                                }
+                                question.type == QuestionType.MULTIPLE -> {
+                                    ArtButton(
+                                        text = if (state.selected.isEmpty()) "提交答案" else "提交答案（已选 ${state.selected.size} 项）",
+                                        onClick = { vm.submit() },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        enabled = state.canSubmit,
+                                        style = ArtButtonStyle.PRIMARY,
+                                        size = ButtonSize.LARGE,
+                                    )
+                                }
+                                else -> {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(54.dp)
+                                            .glassSurface(ArtShapes.pill, colorTop = ArtTheme.colors.fillQuaternary, colorBottom = ArtTheme.colors.fillQuaternary, elevation = 0.dp, border = false)
+                                            .padding(horizontal = 16.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                Icons.Rounded.TouchApp,
+                                                contentDescription = null,
+                                                tint = ArtTheme.colors.labelSecondary,
+                                                modifier = Modifier.size(17.dp),
+                                            )
+                                            Spacer(Modifier.width(7.dp))
+                                            Text(
+                                                text = "点击选项作答，作答后立即显示解析与出处",
+                                                style = ArtType.Footnote,
+                                                color = ArtTheme.colors.labelSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            AnswerMode.DEFERRED -> {
+                                ArtButton(
+                                    text = if (state.isLastQuestion && !state.endless) "交卷并查看结果" else "下一题",
                                     onClick = { vm.next() },
                                     modifier = Modifier.fillMaxWidth(),
-                                    icon = if (state.isLastQuestion) Icons.Rounded.DoneAll else Icons.Rounded.ArrowForward,
+                                    icon = if (state.isLastQuestion && !state.endless) Icons.Rounded.DoneAll else Icons.Rounded.ArrowForward,
                                     style = ArtButtonStyle.PRIMARY,
                                     size = ButtonSize.LARGE,
                                 )
                             }
-                            question.type == QuestionType.MULTIPLE -> {
-                                ArtButton(
-                                    text = if (state.selected.isEmpty()) "提交答案" else "提交答案（已选 ${state.selected.size} 项）",
-                                    onClick = { vm.submit() },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    enabled = state.canSubmit,
-                                    style = ArtButtonStyle.PRIMARY,
-                                    size = ButtonSize.LARGE,
-                                )
-                            }
-                            else -> {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(54.dp)
-                                        .glassSurfaceHint()
-                                        .padding(horizontal = 16.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            Icons.Rounded.TouchApp,
-                                            contentDescription = null,
-                                            tint = ArtTheme.colors.labelSecondary,
-                                            modifier = Modifier.size(17.dp),
-                                        )
-                                        Spacer(Modifier.width(7.dp))
-                                        Text(
-                                            text = "点击选项作答，作答后立即显示解析与出处",
-                                            style = ArtType.Footnote,
-                                            color = ArtTheme.colors.labelSecondary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
+                            AnswerMode.RECITE -> {
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                    ArtButton(
+                                        text = "上一题",
+                                        onClick = { vm.previous() },
+                                        modifier = Modifier.weight(1f),
+                                        icon = Icons.Rounded.ArrowBack,
+                                        style = ArtButtonStyle.GLASS,
+                                        size = ButtonSize.LARGE,
+                                        enabled = state.currentIndex > 0,
+                                    )
+                                    ArtButton(
+                                        text = if (state.isLastQuestion && !state.endless) "完成" else "下一题",
+                                        onClick = { vm.next() },
+                                        modifier = Modifier.weight(1f),
+                                        icon = if (state.isLastQuestion && !state.endless) Icons.Rounded.DoneAll else Icons.Rounded.ArrowForward,
+                                        style = ArtButtonStyle.PRIMARY,
+                                        size = ButtonSize.LARGE,
+                                    )
                                 }
                             }
                         }
@@ -483,9 +688,10 @@ fun PracticeScreen(
     }
 
     if (showExitDialog) {
+        val remainingCount = (state.total - state.doneCount).coerceAtLeast(0)
         ArtAlertDialog(
             title = "退出本次练习？",
-            message = "已完成 ${state.answeredCount} / ${state.total} 题。本次进度会保留，可在首页“继续上次练习”中接着刷题。",
+            message = "已完成 ${state.doneCount} / ${state.total} 题。本次进度会保留，可在首页“继续上次练习”中接着刷题。",
             confirmText = "退出并保留进度",
             dismissText = "继续答题",
             onConfirm = {
@@ -497,17 +703,242 @@ fun PracticeScreen(
         )
     }
 
+    if (showOverview) {
+        PracticeOverviewSheet(
+            state = state,
+            onJump = { index ->
+                showOverview = false
+                vm.jumpTo(index)
+            },
+            onFinishNow = {
+                showOverview = false
+                vm.finishSessionNow()
+            },
+            onDismiss = { showOverview = false },
+        )
+    }
+
+    if (showFontSheet) {
+        PracticeFontSheet(
+            currentScale = state.fontScale,
+            onSelect = { vm.setFontScale(it) },
+            onDismiss = { showFontSheet = false },
+        )
+    }
+
     citation?.let { c ->
         CitationDetailSheet(citation = c, data = data, onDismiss = { citation = null })
     }
 }
 
 @Composable
-private fun Modifier.glassSurfaceHint(): Modifier {
+private fun PracticeFontSheet(
+    currentScale: Float,
+    onSelect: (Float) -> Unit,
+    onDismiss: () -> Unit,
+) {
     val colors = ArtTheme.colors
-    return this
-        .clip(ArtShapes.pill)
-        .background(colors.fillQuaternary)
+    val options = listOf(0.88f to "小", 1.0f to "标准", 1.16f to "大", 1.32f to "特大")
+    val selectedIndex = options.indices.minByOrNull { kotlin.math.abs(options[it].first - currentScale) } ?: 1
+    ArtBottomSheet(onDismissRequest = onDismiss) {
+        SheetHeader(title = "刷题字号", subtitle = "实时应用到题干、选项与解析正文，并自动保存")
+        GlassCard(modifier = Modifier.fillMaxWidth(), elevation = 4.dp, padding = PaddingValues(16.dp)) {
+            Text("预览", style = ArtType.Caption1Medium, color = colors.labelSecondary)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "《林泉高致》提出“三远法”：高远、深远、平远。",
+                style = ArtType.Title3.copy(
+                    fontSize = (20f * currentScale).sp,
+                    lineHeight = (29f * currentScale).sp,
+                ),
+                color = colors.labelPrimary,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "郭熙是北宋神宗朝画院重要山水画家，其子郭思整理其画论为《林泉高致》。",
+                style = ArtType.Subheadline.copy(
+                    fontSize = (15f * currentScale).sp,
+                    lineHeight = (22f * currentScale).sp,
+                ),
+                color = colors.labelSecondary,
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        com.arthistoryquiz.app.ui.components.SegmentedControl(
+            items = options.map { it.second },
+            selectedIndex = selectedIndex,
+            onSelect = { onSelect(options[it].first) },
+        )
+        Spacer(Modifier.height(18.dp))
+        ArtButton(
+            text = "完成",
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth(),
+            style = ArtButtonStyle.PRIMARY,
+            size = ButtonSize.LARGE,
+        )
+    }
+}
+
+@Composable
+private fun PracticeOverviewSheet(
+    state: PracticeUiState,
+    onJump: (Int) -> Unit,
+    onFinishNow: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = ArtTheme.colors
+    val items = state.itemStates
+    val answered = items.values.count { it.status == ItemStatus.ANSWERED || (it.status == ItemStatus.DRAFT && it.selected.isNotEmpty()) }
+    val skipped = items.values.count { it.status == ItemStatus.SKIPPED }
+    val remaining = (state.total - answered - skipped).coerceAtLeast(0)
+    val subtitle = when (state.answerMode) {
+        AnswerMode.DEFERRED -> "已答 $answered · 未答 $remaining · 跳过 $skipped（交卷前不显示对错）"
+        AnswerMode.RECITE -> "共 ${state.total} 题 · 点击题号跳转，答案与解析直接可见"
+        AnswerMode.IMMEDIATE -> "已答 $answered · 未答 $remaining · 跳过 $skipped"
+    } + if (state.endless) " · 无尽模式" else ""
+    ArtBottomSheet(onDismissRequest = onDismiss) {
+        SheetHeader(title = "题目总览", subtitle = subtitle)
+        // Legend
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            when (state.answerMode) {
+                AnswerMode.IMMEDIATE -> {
+                    LegendDot(colors.green, "答对")
+                    LegendDot(colors.red, "答错")
+                    LegendDot(colors.orange, "跳过")
+                    LegendDot(colors.labelTertiary, "未做")
+                }
+                AnswerMode.DEFERRED -> {
+                    LegendDot(colors.accent, "已答")
+                    LegendDot(colors.orange, "跳过")
+                    LegendDot(colors.labelTertiary, "未做")
+                }
+                AnswerMode.RECITE -> {
+                    LegendDot(colors.accent, "当前")
+                    LegendDot(colors.labelTertiary, "其余题目")
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(5),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 360.dp),
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            itemsIndexed(state.questions) { index, question ->
+                val item = items[index]
+                val isCurrent = index == state.currentIndex
+                val (bg, fg) = overviewCellColors(state.answerMode, item, isCurrent)
+                val interaction = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .pressScale(interaction, pressedScale = 0.93f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(bg)
+                        .border(
+                            width = if (isCurrent) 2.dp else 1.dp,
+                            color = if (isCurrent) colors.accent else colors.separator,
+                            shape = RoundedCornerShape(16.dp),
+                        )
+                        .clickable(
+                            interactionSource = interaction,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = { onJump(index) },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "${index + 1}",
+                            style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.Bold),
+                            color = if (isCurrent) colors.labelPrimary else fg,
+                        )
+                        if (isCurrent) {
+                            Text("当前", style = ArtType.Caption2, color = colors.accent)
+                        } else if (state.endless && question.uid.isEmpty()) {
+                            Unit
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        when {
+            state.answerMode == AnswerMode.DEFERRED -> {
+                ArtButton(
+                    text = "交卷并查看结果",
+                    onClick = onFinishNow,
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = Icons.Rounded.DoneAll,
+                    style = ArtButtonStyle.PRIMARY,
+                    size = ButtonSize.LARGE,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "未作答或跳过的题目将按未答处理，不计入答对数。",
+                    style = ArtType.Caption1,
+                    color = colors.labelTertiary,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
+            }
+            state.endless || state.answerMode == AnswerMode.RECITE -> {
+                ArtButton(
+                    text = if (state.answerMode == AnswerMode.RECITE) "完成背题" else "结束本次练习并查看结果",
+                    onClick = onFinishNow,
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = Icons.Rounded.DoneAll,
+                    style = ArtButtonStyle.PRIMARY,
+                    size = ButtonSize.LARGE,
+                )
+            }
+            else -> {
+                ArtButton(
+                    text = "继续答题",
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = ArtButtonStyle.GLASS,
+                    size = ButtonSize.MEDIUM,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LegendDot(color: Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(color))
+        Spacer(Modifier.width(4.dp))
+        Text(label, style = ArtType.Caption1, color = ArtTheme.colors.labelSecondary)
+    }
+}
+
+@Composable
+private fun overviewCellColors(mode: AnswerMode, item: SessionItem?, isCurrent: Boolean): Pair<Color, Color> {
+    val colors = ArtTheme.colors
+    if (isCurrent) return colors.accent.copy(alpha = 0.16f) to colors.accent
+    return when (mode) {
+        AnswerMode.RECITE -> colors.fillQuaternary to colors.labelSecondary
+        AnswerMode.DEFERRED -> when (item?.status) {
+            ItemStatus.DRAFT -> if (item.selected.isNotEmpty()) colors.accent.copy(alpha = 0.16f) to colors.accent else colors.fillQuaternary to colors.labelSecondary
+            ItemStatus.ANSWERED -> colors.accent.copy(alpha = 0.16f) to colors.accent
+            ItemStatus.SKIPPED -> colors.orange.copy(alpha = 0.16f) to colors.orange
+            else -> colors.fillQuaternary to colors.labelSecondary
+        }
+        AnswerMode.IMMEDIATE -> when {
+            item?.status == ItemStatus.ANSWERED && item.isCorrect == true -> colors.green.copy(alpha = 0.16f) to colors.green
+            item?.status == ItemStatus.ANSWERED -> colors.red.copy(alpha = 0.16f) to colors.red
+            item?.status == ItemStatus.SKIPPED -> colors.orange.copy(alpha = 0.16f) to colors.orange
+            else -> colors.fillQuaternary to colors.labelSecondary
+        }
+    }
 }
 
 @Composable
@@ -520,6 +951,7 @@ private fun OptionCard(
     dimmed: Boolean,
     enabled: Boolean,
     multiSelect: Boolean,
+    fontScale: Float,
     onClick: () -> Unit,
 ) {
     val colors = ArtTheme.colors
@@ -560,6 +992,9 @@ private fun OptionCard(
     val interaction = remember { MutableInteractionSource() }
     val letter = ('A' + index).toString()
     val emphasized = selected || right || wrongChosen
+    val badgeSize = (30f + (fontScale - 1f) * 8f).coerceIn(28f, 36f).dp
+    val textSize = (16f * fontScale).coerceIn(14f, 22f).sp
+    val lineHeight = (23f * fontScale).coerceIn(20f, 31f).sp
 
     Row(
         modifier = Modifier
@@ -583,7 +1018,7 @@ private fun OptionCard(
     ) {
         Box(
             modifier = Modifier
-                .size(30.dp)
+                .size(badgeSize)
                 .clip(CircleShape)
                 .background(badgeColor),
             contentAlignment = Alignment.Center,
@@ -592,17 +1027,18 @@ private fun OptionCard(
                 right -> Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
                 wrongChosen -> Icon(Icons.Rounded.Close, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                 selected && multiSelect -> Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
+                selected -> Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
                 else -> Text(
                     text = letter,
                     style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.Bold),
-                    color = if (selected) Color.White else colors.labelSecondary,
+                    color = colors.labelSecondary,
                 )
             }
         }
         Spacer(Modifier.width(12.dp))
         Text(
             text = text,
-            style = ArtType.Body.copy(fontSize = 16.sp, lineHeight = 23.sp),
+            style = ArtType.Body.copy(fontSize = textSize, lineHeight = lineHeight),
             color = if (dimmed) colors.labelSecondary else colors.labelPrimary,
             modifier = Modifier.weight(1f),
         )

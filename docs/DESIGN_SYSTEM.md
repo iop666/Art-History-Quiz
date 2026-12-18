@@ -67,9 +67,9 @@
 ## 3. 形状、间距与材质
 
 - 形状（`ArtShapes`）：卡片 28dp、大卡片 34dp、小卡片 20dp、选项 22dp、输入 22dp、胶囊 100dp、Sheet 顶部 38dp、作品图 24dp。
-- 玻璃表面（`Modifier.glassSurface`）：`shadow(16dp)` + `clip` + `verticalGradient(glassFillTop→Bottom)` + `border(1dp, linearGradient(glassStrokeTop→Bottom))`。
+- 材质表面（`Modifier.glassSurface`）：`clip` + 单层半透明填充 + 低对比度 1dp 描边；仅在需要表达层级时使用轻量环境阴影，不使用装饰性渐变或彩色投影。
 - 按压动效（`Modifier.pressScale`）：`spring(dampingRatio=0.62, stiffness=640)`，缩放 0.90–0.985，按控件尺寸区分。
-- 背景（`AuroraBackground`）：基础 `background` 色 + 3 个径向渐变光斑（强调色/暖橙/紫）21 秒往复漂移；相位只在 Canvas 绘制块读取，避免重组。
+- 背景（`SystemBackground`）：严格使用 Figma 组件库的系统分组背景色；不在内容后添加漂移光斑、渐变或装饰动画。
 
 ## 4. 动效规范
 
@@ -99,7 +99,7 @@
 ui/theme/Tokens.kt        # 颜色/形状/动效 Token
 ui/theme/Type.kt          # 文字层级
 ui/theme/Theme.kt         # ArtHistoryTheme、系统栏图标同步、Material 映射
-ui/components/Surfaces.kt # glassSurface、pressScale、GlassCard、AuroraBackground、IconTile、categoryTone
+ui/components/Surfaces.kt # glassSurface、pressScale、GlassCard、SystemBackground、IconTile、categoryTone
 ui/components/Buttons.kt  # ArtButton、ArtIconButton、GlassToast
 ui/components/Controls.kt # SegmentedControl、ArtSwitch、ArtSlider、PillTag、LinearProgressBar、MasteryRing
 ui/components/Lists.kt    # LargeHeader、SectionHeader、GlassListRow、GlassDivider、MetricBlock、SettingIcon

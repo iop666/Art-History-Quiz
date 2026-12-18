@@ -27,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -77,10 +76,10 @@ fun ArtButton(
     }
 
     val contentColor = when (style) {
-        ArtButtonStyle.PRIMARY, ArtButtonStyle.DESTRUCTIVE -> Color.White
+        ArtButtonStyle.PRIMARY, ArtButtonStyle.DESTRUCTIVE, ArtButtonStyle.ON_HERO -> Color.White
         ArtButtonStyle.TINTED, ArtButtonStyle.PLAIN -> colors.accent
         ArtButtonStyle.GLASS -> colors.labelPrimary
-        ArtButtonStyle.ON_HERO -> colors.accentStrong
+        ArtButtonStyle.ON_HERO -> Color.White
     }
 
     var surface = modifier
@@ -90,23 +89,11 @@ fun ArtButton(
 
     surface = when (style) {
         ArtButtonStyle.PRIMARY -> surface
-            .shadow(14.dp, ArtShapes.pill, ambientColor = colors.accent.copy(alpha = 0.42f), spotColor = colors.accent.copy(alpha = 0.42f))
             .clip(ArtShapes.pill)
-            .background(Brush.verticalGradient(listOf(colors.accent, colors.accentStrong)))
-            .border(
-                1.dp,
-                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0.04f))),
-                ArtShapes.pill,
-            )
+            .background(colors.accent)
         ArtButtonStyle.DESTRUCTIVE -> surface
-            .shadow(12.dp, ArtShapes.pill, ambientColor = colors.red.copy(alpha = 0.34f), spotColor = colors.red.copy(alpha = 0.34f))
             .clip(ArtShapes.pill)
-            .background(Brush.verticalGradient(listOf(colors.red, Color(0xFFD51F27))))
-            .border(
-                1.dp,
-                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.38f), Color.White.copy(alpha = 0.04f))),
-                ArtShapes.pill,
-            )
+            .background(colors.red)
         ArtButtonStyle.TINTED -> surface
             .clip(ArtShapes.pill)
             .background(colors.accent.copy(alpha = if (colors.dark) 0.22f else 0.13f))
@@ -114,7 +101,8 @@ fun ArtButton(
         ArtButtonStyle.GLASS -> surface.glassSurface(ArtShapes.pill, elevation = 8.dp)
         ArtButtonStyle.PLAIN -> surface
         ArtButtonStyle.ON_HERO -> surface
-            .glassSurface(ArtShapes.pill, colorTop = Color.White.copy(alpha = 0.98f), colorBottom = Color(0xFFF1F6FF), elevation = 10.dp)
+            .clip(ArtShapes.pill)
+            .background(colors.accent)
     }
 
     Row(
@@ -167,9 +155,9 @@ fun ArtIconButton(
     val interaction = remember { MutableInteractionSource() }
     val shape = CircleShape
     val contentColor = tint ?: when (style) {
-        ArtButtonStyle.PRIMARY, ArtButtonStyle.DESTRUCTIVE -> Color.White
+        ArtButtonStyle.PRIMARY, ArtButtonStyle.DESTRUCTIVE, ArtButtonStyle.ON_HERO -> Color.White
         ArtButtonStyle.TINTED, ArtButtonStyle.PLAIN -> colors.accent
-        ArtButtonStyle.GLASS, ArtButtonStyle.ON_HERO -> colors.labelPrimary
+        ArtButtonStyle.GLASS -> colors.labelPrimary
     }
     var surface = modifier
         .size(size)
@@ -177,10 +165,8 @@ fun ArtIconButton(
         .alpha(if (enabled) 1f else 0.4f)
     surface = when (style) {
         ArtButtonStyle.PRIMARY -> surface
-            .shadow(10.dp, shape, ambientColor = colors.accent.copy(alpha = 0.4f), spotColor = colors.accent.copy(alpha = 0.4f))
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(colors.accent, colors.accentStrong)))
-            .border(1.dp, Color.White.copy(alpha = 0.35f), shape)
+            .background(colors.accent)
         ArtButtonStyle.TINTED -> surface
             .clip(shape)
             .background(colors.accent.copy(alpha = if (colors.dark) 0.22f else 0.13f))
@@ -190,7 +176,8 @@ fun ArtIconButton(
             .background(colors.red)
             .border(1.dp, Color.White.copy(alpha = 0.3f), shape)
         ArtButtonStyle.PLAIN -> surface
-        ArtButtonStyle.GLASS, ArtButtonStyle.ON_HERO -> surface.glassSurface(shape, elevation = 10.dp)
+        ArtButtonStyle.GLASS -> surface.glassSurface(shape, elevation = 10.dp)
+        ArtButtonStyle.ON_HERO -> surface.clip(shape).background(colors.accent)
     }
     Box(
         modifier = surface.clickable(

@@ -1,0 +1,2368 @@
+[
+  {
+    "id": "w-001",
+    "unit": "w-c1",
+    "sections": [
+      1
+    ],
+    "type": "single",
+    "stem": "法国拉斯科洞窟与西班牙阿尔塔米拉洞窟壁画同属于哪一时期的代表性美术遗存？",
+    "options": [
+      "旧石器时代晚期",
+      "新石器时代早期",
+      "青铜时代",
+      "古希腊古典时期"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "拉斯科与阿尔塔米拉洞窟壁画距今约一两万年，属于旧石器时代晚期，以野牛、鹿、马等动物为主要表现对象。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "原始洞窟壁画常被认为与狩猎巫术或原始宗教观念有关，同时也体现了人类早期的审美与造型能力。",
+        "sections": [
+          1
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 42,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "origins-art",
+      "ancient-civilizations"
+    ]
+  },
+  {
+    "id": "w-002",
+    "unit": "w-c1",
+    "sections": [
+      1
+    ],
+    "type": "single",
+    "stem": "出土于奥地利威伦道夫的旧石器时代女性小雕像，因夸张女性特征、体现母性生殖崇拜而被称为？",
+    "options": [
+      "原始的维纳斯",
+      "掷铁饼者",
+      "命运三女神",
+      "萨莫色雷斯的胜利女神"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "威伦道夫的维纳斯是旧石器时代晚期圆雕女裸体小雕像的代表，夸张乳房、腹部与大腿，突出母性生殖特征，被称为“原始的维纳斯”。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "原始雕刻多为小型动物雕刻与女性小雕像，与当时狩猎采集生活及生殖崇拜密切相关。",
+        "sections": [
+          1
+        ]
+      }
+    ],
+    "difficulty": 1,
+    "difficultyIndex": 34,
+    "examTypes": [
+      "daily",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "origins-art",
+      "sculpture-art"
+    ]
+  },
+  {
+    "id": "w-003",
+    "unit": "w-c1",
+    "sections": [
+      2
+    ],
+    "type": "single",
+    "stem": "古巴比伦《汉谟拉比法典》石碑上部浮雕中，站立并向汉谟拉比授予权杖的太阳神是？",
+    "options": [
+      "沙马什",
+      "阿蒙",
+      "宙斯",
+      "密特拉"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "《汉谟拉比法典》石碑上部浮雕表现太阳神沙马什向汉谟拉比授予权杖与法典，象征君权神授；下部刻有楔形文字法典条文。",
+        "sections": [
+          2
+        ]
+      },
+      {
+        "text": "古巴比伦美术继承苏美尔—阿卡德传统，法典石碑体现了王权与神权结合的政治观念与高超雕刻水平。",
+        "sections": [
+          2
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 54,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "ancient-civilizations",
+      "sculpture-art",
+      "religious-art"
+    ]
+  },
+  {
+    "id": "w-004",
+    "unit": "w-c1",
+    "sections": [
+      3
+    ],
+    "type": "single",
+    "stem": "古代埃及绘画与浮雕人物造型遵循“正面律”，其典型表现是？",
+    "options": [
+      "头部侧面、眼睛正面、肩胸正面、腰部以下侧面",
+      "全身完全侧面、只画一只眼睛",
+      "人物随透视近大远小",
+      "完全以抽象几何形概括人体"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "埃及美术遵循正面律：人物头部呈侧面，眼睛与肩胸呈正面，腰部以下及双腿呈侧面，以清晰完整地表现人体各部分特征。",
+        "sections": [
+          3
+        ]
+      },
+      {
+        "text": "这种程式化法则服务于来世信仰与等级秩序，人物大小、姿态还遵循尊卑比例，体现埃及艺术的稳定与永恒追求。",
+        "sections": [
+          3
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 46,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "ancient-civilizations",
+      "portrait-art",
+      "art-theory"
+    ]
+  },
+  {
+    "id": "w-005",
+    "unit": "w-c1",
+    "sections": [
+      4
+    ],
+    "type": "single",
+    "stem": "古希腊雅典卫城的帕特农神庙主要采用哪种柱式？",
+    "options": [
+      "多立克柱式",
+      "爱奥尼柱式",
+      "科林斯柱式",
+      "塔司干柱式"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "帕特农神庙是古希腊古典时期多立克柱式的典范，柱身粗壮、无柱础、柱头简洁，比例严谨庄重。",
+        "sections": [
+          4
+        ]
+      },
+      {
+        "text": "爱奥尼柱式柱身修长、有涡卷柱头；科林斯柱式柱头饰以茛苕叶，二者在希腊化与罗马时期更为流行。",
+        "sections": [
+          4
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 48,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "ancient-civilizations",
+      "religious-art"
+    ]
+  },
+  {
+    "id": "w-006",
+    "unit": "w-c1",
+    "sections": [
+      4
+    ],
+    "type": "single",
+    "stem": "古希腊雕塑群像《拉奥孔》以父子被巨蛇缠绕的痛苦挣扎为主题，它属于哪个时期的代表作？",
+    "options": [
+      "古风时期",
+      "古典时期",
+      "希腊化时期",
+      "罗马帝国时期"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": [
+      {
+        "text": "希腊化时期（约公元前323—前30年）美术转向剧烈的情感表现与戏剧性动态，《拉奥孔》群像表现人物在极端痛苦中的挣扎，是这一时期的代表作。",
+        "sections": [
+          4
+        ]
+      },
+      {
+        "text": "古典时期雕塑以《掷铁饼者》《持矛者》及帕特农神庙雕塑为代表，追求和谐、均衡的理想美。",
+        "sections": [
+          4
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 50,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "ancient-civilizations",
+      "sculpture-art"
+    ]
+  },
+  {
+    "id": "w-007",
+    "unit": "w-c1",
+    "sections": [
+      5
+    ],
+    "type": "single",
+    "stem": "古罗马建筑对西方建筑史最重要的贡献之一是广泛使用拱券结构并发明了哪种建筑材料？",
+    "options": [
+      "混凝土（天然火山灰混凝土）",
+      "钢筋混凝土",
+      "玻璃幕墙",
+      "烧制青砖"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "古罗马人广泛运用拱券、穹隆结构，并利用火山灰制成天然混凝土，使大型公共建筑与穹顶空间成为可能，如万神庙、科洛西姆竞技场。",
+        "sections": [
+          5
+        ]
+      },
+      {
+        "text": "罗马建筑在继承希腊柱式的基础上注重实用、宏大与工程技术，奠定了西方古典建筑传统的重要基础。",
+        "sections": [
+          5
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 52,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "ancient-civilizations"
+    ]
+  },
+  {
+    "id": "w-008",
+    "unit": "w-c2",
+    "sections": [
+      2
+    ],
+    "type": "single",
+    "stem": "拜占庭美术最具代表性的艺术形式之一是教堂内的镶嵌画，其典型风格特征是？",
+    "options": [
+      "人物平面化、庄严对称，色彩绚丽并大量使用金色背景",
+      "强调焦点透视与解剖写实",
+      "以水墨写意表现自然风景",
+      "以黑白木刻线条表现世俗生活"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "拜占庭美术服务于东正教信仰，镶嵌画常用金色底与彩色玻璃、石块镶嵌，人物造型平面化、程式化，构图庄严对称，具有神秘神圣的氛围。",
+        "sections": [
+          2
+        ]
+      },
+      {
+        "text": "圣索菲亚大教堂与拉文纳圣维他尔教堂镶嵌画是拜占庭艺术的代表。",
+        "sections": [
+          2
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 44,
+    "examTypes": [
+      "daily",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "religious-art",
+      "medieval-art"
+    ]
+  },
+  {
+    "id": "w-009",
+    "unit": "w-c2",
+    "sections": [
+      3,
+      4
+    ],
+    "type": "single",
+    "stem": "欧洲中世纪罗马式建筑的主要结构特征是？",
+    "options": [
+      "尖拱、飞扶壁与大面积彩色玻璃窗",
+      "半圆拱、厚墙、小窗与筒形拱顶或十字拱顶",
+      "穹顶集中式平面与金色马赛克",
+      "钢筋混凝土框架与玻璃幕墙"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": [
+      {
+        "text": "罗马式建筑盛行于11—12世纪，采用半圆拱、厚实墙体、小窗和筒形拱顶、十字拱顶，外观厚重稳固，内部光线幽暗，如法国克吕尼修道院、意大利比萨大教堂建筑群。",
+        "sections": [
+          4
+        ]
+      },
+      {
+        "text": "尖拱、肋架拱顶、飞扶壁与彩色玻璃窗是哥特式建筑的典型特征。",
+        "sections": [
+          5
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 48,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "religious-art",
+      "medieval-art"
+    ]
+  },
+  {
+    "id": "w-010",
+    "unit": "w-c2",
+    "sections": [
+      5
+    ],
+    "type": "single",
+    "stem": "哥特式建筑使用尖拱、肋架拱顶和飞扶壁，其最直接的结构与视觉效果是？",
+    "options": [
+      "墙体厚重、窗户狭小、内部昏暗",
+      "骨架券承重使墙体变薄，可开设大面积彩色玻璃窗，内部高耸明亮",
+      "建筑平面强调水平延展与低矮空间",
+      "以穹顶为唯一覆盖方式"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": [
+      {
+        "text": "哥特式建筑以尖拱、肋架拱顶和飞扶壁构成骨架结构，将重量集中于柱墩与扶壁，释放墙面，从而开设大面积彩色玻璃窗，营造高耸、轻盈、神秘的宗教空间。",
+        "sections": [
+          5
+        ]
+      },
+      {
+        "text": "法国巴黎圣母院、沙特尔大教堂、兰斯大教堂是哥特式建筑的代表。",
+        "sections": [
+          5
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 46,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "religious-art",
+      "medieval-art"
+    ]
+  },
+  {
+    "id": "w-011",
+    "unit": "w-c2",
+    "sections": [
+      3
+    ],
+    "type": "single",
+    "stem": "查理曼帝国时期（8—9世纪）倡导复兴古典文化，推动抄本插图与宫廷艺术发展的运动被称为？",
+    "options": [
+      "加洛林文艺复兴",
+      "意大利文艺复兴",
+      "罗马式复兴",
+      "巴洛克艺术"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "查理曼大帝统一西欧大部分地区后，提倡学习古典拉丁文化，兴办宫廷学校与修道院抄本工坊，形成“加洛林文艺复兴”，加洛林小写体与抄本插图影响深远。",
+        "sections": [
+          3
+        ]
+      },
+      {
+        "text": "加洛林文艺复兴是欧洲中世纪早期的重要文化复兴，为后世罗马式与哥特式艺术奠定基础。",
+        "sections": [
+          3
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 54,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "religious-art",
+      "medieval-art"
+    ]
+  },
+  {
+    "id": "w-012",
+    "unit": "w-c3",
+    "sections": [
+      1
+    ],
+    "type": "single",
+    "stem": "右图《The Adoration of the Magi》的作者被视为意大利文艺复兴绘画先驱，其艺术特征是？",
+    "imageSlug": "giotto-adoration-magi",
+    "options": [
+      "乔托；以有体积感的人物与真实空间感打破拜占庭程式",
+      "波提切利；以优美线条描绘神话爱情",
+      "提香；以丰富色彩表现威尼斯画派风格",
+      "达·芬奇；以渐隐法营造神秘氛围"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "乔托是佛罗伦萨画派先驱，被视为文艺复兴绘画的奠基者之一；他笔下人物具有体积与重量感，注重情感表达与真实空间，打破拜占庭艺术的平面程式。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "乔托的代表作包括斯克罗维尼礼拜堂壁画《哀悼基督》等，对后世意大利绘画影响深远。",
+        "sections": [
+          1
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 52,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "renaissance-art",
+      "religious-art",
+      "portrait-art"
+    ]
+  },
+  {
+    "id": "w-013",
+    "unit": "w-c3",
+    "sections": [
+      1
+    ],
+    "type": "single",
+    "stem": "右图《圣母加冕》的作者是文艺复兴时期佛罗伦萨画派画家，其另一代表作《维纳斯的诞生》以优美线条与诗意装饰性著称。他是？",
+    "imageSlug": "botticelli-coronation",
+    "options": [
+      "波提切利",
+      "拉斐尔",
+      "米开朗基罗",
+      "乔托"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "波提切利是15世纪佛罗伦萨画派代表，受美第奇宫廷人文主义氛围影响，作品线条优美、色彩清丽、富有诗意与装饰性，《春》《维纳斯的诞生》最为著名。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "《圣母加冕》等宗教题材作品同样体现其优雅的线条与理想化人物造型。",
+        "sections": [
+          1
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 46,
+    "examTypes": [
+      "daily",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "renaissance-art",
+      "portrait-art",
+      "religious-art"
+    ]
+  },
+  {
+    "id": "w-014",
+    "unit": "w-c3",
+    "sections": [
+      1
+    ],
+    "type": "multiple",
+    "stem": "关于意大利文艺复兴盛期“美术三杰”，下列对应正确的有？",
+    "options": [
+      "达·芬奇——《蒙娜丽莎》",
+      "米开朗基罗——西斯廷礼拜堂天顶画《创世纪》",
+      "拉斐尔——《雅典学院》",
+      "提香——《雅典学院》"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": [
+      {
+        "text": "达·芬奇、米开朗基罗、拉斐尔并称文艺复兴盛期三杰：达·芬奇有《蒙娜丽莎》《最后的晚餐》；米开朗基罗创作西斯廷天顶画《创世纪》及雕塑《大卫》；拉斐尔以《雅典学院》等展现和谐典雅的古典理想。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "提香是威尼斯画派代表，以色彩表现著称，代表作有《乌尔比诺的维纳斯》等，并非《雅典学院》作者。",
+        "sections": [
+          1
+        ]
+      }
+    ],
+    "difficulty": 1,
+    "difficultyIndex": 38,
+    "examTypes": [
+      "daily",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "renaissance-art",
+      "portrait-art"
+    ]
+  },
+  {
+    "id": "w-015",
+    "unit": "w-c3",
+    "sections": [
+      1
+    ],
+    "type": "single",
+    "stem": "右图《Venus and Adonis》的作者是威尼斯画派巨匠，该画派最突出的艺术特色是？",
+    "imageSlug": "titian-venus-adonis",
+    "options": [
+      "以丰富绚丽的色彩和光线表现见长",
+      "以严谨的素描和纪念碑式雕塑感见长",
+      "以单色水墨渲染见长",
+      "以精细的铜版雕刻线条见长"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "提香是威尼斯画派盛期代表，善用丰富而温暖的色彩、自由的笔触和光线表现肉体与织物质感，对后世欧洲油画影响深远。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "威尼斯画派重视色彩与感官美，与佛罗伦萨画派偏重素描结构的传统形成互补；提香代表作有《乌尔比诺的维纳斯》《天上的爱与地上的爱》等。",
+        "sections": [
+          1
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 50,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "renaissance-art",
+      "portrait-art"
+    ]
+  },
+  {
+    "id": "w-016",
+    "unit": "w-c3",
+    "sections": [
+      2
+    ],
+    "type": "single",
+    "stem": "右图《The Crucifixion; The Last Judgment》的作者是尼德兰文艺复兴代表画家，他最重要的技法贡献是？",
+    "imageSlug": "van-eyck-crucifixion",
+    "options": [
+      "改进并推广油画技法，精于细节与质感表现",
+      "发明石版印刷术",
+      "创立焦点透视理论",
+      "首创明暗对照的酒窖光线"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "扬·凡·艾克是尼德兰文艺复兴绘画代表，长期被视为油画技法的改进者与推广者，作品以极其精细的写实、丰富的质感与象征细节著称，代表作《根特祭坛画》。",
+        "sections": [
+          2
+        ]
+      },
+      {
+        "text": "尼德兰文艺复兴重视细节真实与宗教象征，与意大利文艺复兴对古典人体和透视的追求各具特色。",
+        "sections": [
+          2
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 48,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "renaissance-art",
+      "religious-art"
+    ]
+  },
+  {
+    "id": "w-017",
+    "unit": "w-c3",
+    "sections": [
+      3
+    ],
+    "type": "single",
+    "stem": "右图版画《忧郁 I》出自德国文艺复兴艺术家之手，其作者是？",
+    "imageSlug": "durer-melencolia",
+    "options": [
+      "丢勒",
+      "小汉斯·霍尔拜因",
+      "博斯",
+      "老彼得·勃鲁盖尔"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "丢勒是德国文艺复兴代表，兼擅油画、版画与素描，《忧郁 I》《骑士、死神与魔鬼》《书斋中的圣哲罗姆》并称“三大铜版画”。",
+        "sections": [
+          3
+        ]
+      },
+      {
+        "text": "《忧郁 I》以寓意性形象、精密线条和丰富象征展现人文主义者的沉思，体现北方文艺复兴重细节、重象征的特质。",
+        "sections": [
+          3
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 46,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "renaissance-art",
+      "printmaking-art"
+    ]
+  },
+  {
+    "id": "w-018",
+    "unit": "w-c3",
+    "sections": [
+      4
+    ],
+    "type": "single",
+    "stem": "十六世纪西班牙文艺复兴画家埃尔·格列柯长期活跃于托莱多，其艺术风格最显著的特征是？",
+    "options": [
+      "拉长变形的人物、强烈色彩与神秘宗教激情",
+      "严谨的焦点透视与平静对称的古典构图",
+      "精确的解剖结构与自然主义光影",
+      "以几何色块构成的抽象画面"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "埃尔·格列柯生于克里特岛，受拜占庭与威尼斯画派影响，后定居西班牙托莱多；其作品人物比例拉长、色彩对比强烈、笔触奔放，充满宗教神秘感与激情，代表作《奥尔加斯伯爵的葬礼》。",
+        "sections": [
+          4
+        ]
+      },
+      {
+        "text": "他的风格体现了样式主义与西班牙宗教反 reform 背景下的独特精神性。",
+        "sections": [
+          4
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 56,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "renaissance-art",
+      "religious-art",
+      "portrait-art"
+    ]
+  },
+  {
+    "id": "w-019",
+    "unit": "w-c3",
+    "sections": [
+      5
+    ],
+    "type": "single",
+    "stem": "十六世纪法国宫廷形成的、融合意大利样式主义与法国优雅趣味的艺术流派是？",
+    "options": [
+      "枫丹白露画派",
+      "巴比松画派",
+      "佛罗伦萨画派",
+      "尼德兰画派"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "枫丹白露画派是16世纪法国宫廷艺术流派，以枫丹白露宫装饰工程为中心，融合意大利样式主义与法国审美，风格优雅精致、富有装饰性与感官魅力。",
+        "sections": [
+          5
+        ]
+      },
+      {
+        "text": "法国文艺复兴建筑与绘画在吸收意大利成果的同时逐渐形成本民族特色。",
+        "sections": [
+          5
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 54,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "renaissance-art",
+      "portrait-art"
+    ]
+  },
+  {
+    "id": "w-020",
+    "unit": "w-c4",
+    "sections": [
+      1
+    ],
+    "type": "single",
+    "stem": "右图《圣彼得不认主》的作者是巴洛克时期以强烈明暗对比和“酒窖光线”著称的画家，他是？",
+    "imageSlug": "caravaggio-denial",
+    "options": [
+      "卡拉瓦乔",
+      "安尼巴莱·卡拉奇",
+      "贝尼尼",
+      "鲁本斯"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "卡拉瓦乔是17世纪意大利巴洛克绘画先驱，以强烈明暗对照法和近距离戏剧化构图著称，常以平民形象表现宗教题材，对欧洲现实主义绘画影响深远。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "《圣彼得不认主》描绘彼得在鸡叫前不认耶稣的瞬间，暗背景中人物被一束光照亮，体现其戏剧性光影与心理刻画。",
+        "sections": [
+          1
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 48,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "baroque-art",
+      "religious-art",
+      "portrait-art"
+    ]
+  },
+  {
+    "id": "w-021",
+    "unit": "w-c4",
+    "sections": [
+      1
+    ],
+    "type": "single",
+    "stem": "右图《Head of Proserpina》的作者是17世纪意大利巴洛克雕塑大师，其代表作还有？",
+    "imageSlug": "bernini-proserpina",
+    "options": [
+      "贝尼尼；《圣德列萨的狂喜》",
+      "米开朗基罗；《大卫》",
+      "罗丹；《思想者》",
+      "多纳泰罗；《大卫》"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "贝尼尼是巴洛克雕塑与建筑大师，作品强调运动感、戏剧性光线与强烈情感，代表作有《圣德列萨的狂喜》《阿波罗与达芙妮》以及梵蒂冈圣彼得广场柱廊。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "巴洛克雕塑追求动态、空间感与情感张力，与文艺复兴时期追求静穆和谐的古典理想形成对比。",
+        "sections": [
+          1
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 50,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "baroque-art",
+      "sculpture-art"
+    ]
+  },
+  {
+    "id": "w-022",
+    "unit": "w-c4",
+    "sections": [
+      2
+    ],
+    "type": "single",
+    "stem": "右图《Rubens, Helena Fourment, and Their Son Frans》的作者是17世纪佛兰德斯画派代表，其艺术风格是？",
+    "imageSlug": "rubens-helena-son",
+    "options": [
+      "色彩饱满明亮、构图富于动感，充满生命力与感官热情",
+      "以沉郁的明暗对比表现内省人物",
+      "以单色水墨表现静谧山水",
+      "以几何化色块构建抽象结构"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "鲁本斯是佛兰德斯巴洛克画派代表，作品构图宏大、动势强烈，色彩饱满华丽，善于表现人体丰满的质感与世俗生命力，代表作有《劫夺留西帕斯的女儿》等。",
+        "sections": [
+          2
+        ]
+      },
+      {
+        "text": "佛兰德斯画派与荷兰画派同属17世纪低地国家艺术，但前者多服务于天主教宫廷与教会，风格更趋华丽外向。",
+        "sections": [
+          2
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 48,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "baroque-art",
+      "portrait-art"
+    ]
+  },
+  {
+    "id": "w-023",
+    "unit": "w-c4",
+    "sections": [
+      3
+    ],
+    "type": "single",
+    "stem": "右图《亚里士多德对荷马半身像的沉思》的作者是17世纪荷兰画派大师，他是？",
+    "imageSlug": "rembrandt-aristotle",
+    "options": [
+      "伦勃朗",
+      "维米尔",
+      "哈尔斯",
+      "凡·戴克"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "伦勃朗是17世纪荷兰黄金时代最重要画家之一，以聚光式明暗、厚涂笔触与深刻心理刻画著称，代表作《夜巡》《杜尔普医生的解剖课》及大量自画像。",
+        "sections": [
+          3
+        ]
+      },
+      {
+        "text": "《亚里士多德对荷马半身像的沉思》借古代哲人形象表现对艺术、知识与名誉的沉思，体现其晚年内省而厚重的艺术境界。",
+        "sections": [
+          3
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 48,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "baroque-art",
+      "portrait-art"
+    ]
+  },
+  {
+    "id": "w-024",
+    "unit": "w-c4",
+    "sections": [
+      3
+    ],
+    "type": "single",
+    "stem": "右图《持水壶的年轻女子》以宁静的室内光线和细腻质感见长，其作者是荷兰“代尔夫特画派”的代表画家？",
+    "imageSlug": "vermeer-young-woman",
+    "options": [
+      "维米尔",
+      "弗兰斯·哈尔斯",
+      "霍贝玛",
+      "凡·戴克"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "维米尔是17世纪荷兰“荷兰小画派”与代尔夫特画派代表，善用窗边侧光、柠檬黄与群青蓝，作品多描绘市民室内生活，存世作品不多却件件精妙。",
+        "sections": [
+          3
+        ]
+      },
+      {
+        "text": "《持水壶的年轻女子》以简洁构图、柔和光线与精致质感表现日常瞬间的诗意，是其成熟期代表作之一。",
+        "sections": [
+          3
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 46,
+    "examTypes": [
+      "daily",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "baroque-art",
+      "portrait-art"
+    ]
+  },
+  {
+    "id": "w-025",
+    "unit": "w-c4",
+    "sections": [
+      4
+    ],
+    "type": "single",
+    "stem": "右图《Juan de Pareja》以传神的心理刻画和松动笔触著称，其作者是17世纪西班牙宫廷画家？",
+    "imageSlug": "velazquez-juan-pareja",
+    "options": [
+      "委拉斯开兹",
+      "埃尔·格列柯",
+      "戈雅",
+      "牟利罗"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "委拉斯开兹是17世纪西班牙巴洛克绘画大师，长期任腓力四世宫廷画师，善于以松动笔触和微妙光影刻画人物心理，《宫娥》《教皇英诺森十世像》等最为著名。",
+        "sections": [
+          4
+        ]
+      },
+      {
+        "text": "《Juan de Pareja》是委拉斯开兹为其混血助手所绘肖像，人物自尊而沉静，笔触洒脱，体现其高超的写实与心理表现力。",
+        "sections": [
+          4
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 48,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "baroque-art",
+      "portrait-art"
+    ]
+  },
+  {
+    "id": "w-026",
+    "unit": "w-c4",
+    "sections": [
+      5
+    ],
+    "type": "single",
+    "stem": "右图《The Abduction of the Sabine Women》构图严谨、人物动态如雕塑般凝练，其作者是法国古典主义代表画家？",
+    "imageSlug": "poussin-sabine-women",
+    "options": [
+      "普桑",
+      "华托",
+      "布歇",
+      "夏尔丹"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "普桑是17世纪法国古典主义绘画代表，长期旅居罗马，推崇古希腊罗马艺术与拉斐尔传统，作品构图严谨、轮廓清晰、色彩克制，强调理性与秩序。",
+        "sections": [
+          5
+        ]
+      },
+      {
+        "text": "法国古典主义与巴洛克、洛可可形成对照，对法国学院派艺术影响深远。",
+        "sections": [
+          5
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 52,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "baroque-art",
+      "portrait-art"
+    ]
+  },
+  {
+    "id": "w-027",
+    "unit": "w-c4",
+    "sections": [
+      5
+    ],
+    "type": "single",
+    "stem": "18世纪法国洛可可画家华托擅长描绘贵族男女在园林中谈情游乐的场景，这类题材被称为？",
+    "options": [
+      "雅宴画（fête galante）",
+      "历史画",
+      "静物画",
+      "宗教祭坛画"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "华托是洛可可绘画代表，创“雅宴画”体裁，描绘贵族男女在幽静园林中宴游、音乐与恋爱的梦幻场景，《舟发西苔岛》为代表作。",
+        "sections": [
+          5
+        ]
+      },
+      {
+        "text": "洛可可艺术风格纤巧华丽、色彩柔美，多表现贵族享乐生活，布歇、弗拉戈纳尔亦为代表。",
+        "sections": [
+          5
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 46,
+    "examTypes": [
+      "daily",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "baroque-art",
+      "landscape-nature"
+    ]
+  },
+  {
+    "id": "w-028",
+    "unit": "w-c5",
+    "sections": [
+      1
+    ],
+    "type": "single",
+    "stem": "法国画家大卫的《荷加斯兄弟的宣誓》以严谨构图与庄严英雄气概著称，它属于哪个艺术流派？",
+    "options": [
+      "新古典主义",
+      "浪漫主义",
+      "印象主义",
+      "野兽主义"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "大卫是法国新古典主义绘画代表，作品借古希腊罗马英雄题材宣扬公民责任与牺牲精神，构图严谨、素描精确、色彩克制，《荷加斯兄弟的宣誓》《马拉之死》为代表作。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "新古典主义与法国大革命时代紧密相连，强调理性、秩序与古典规范。",
+        "sections": [
+          1
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 46,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "19c-art",
+      "portrait-art"
+    ]
+  },
+  {
+    "id": "w-029",
+    "unit": "w-c5",
+    "sections": [
+      2
+    ],
+    "type": "single",
+    "stem": "德拉克洛瓦的《自由引导人民》以奔放的笔触、强烈的色彩和动态构图著称，它属于哪个艺术流派？",
+    "options": [
+      "浪漫主义",
+      "新古典主义",
+      "现实主义",
+      "立体主义"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "德拉克洛瓦是法国浪漫主义绘画领袖，强调情感、想象与色彩表现，反对新古典主义的僵化规范；《自由引导人民》以1830年七月革命为背景，将象征性的自由女神与起义群众结合。",
+        "sections": [
+          2
+        ]
+      },
+      {
+        "text": "浪漫主义绘画重视个性、激情与动态，常取材文学、历史与现实事件。",
+        "sections": [
+          2
+        ]
+      }
+    ],
+    "difficulty": 1,
+    "difficultyIndex": 38,
+    "examTypes": [
+      "daily",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "19c-art",
+      "portrait-art"
+    ]
+  },
+  {
+    "id": "w-030",
+    "unit": "w-c5",
+    "sections": [
+      3
+    ],
+    "type": "single",
+    "stem": "库尔贝是19世纪法国现实主义绘画代表，下列主张中最符合他艺术观念的是？",
+    "options": [
+      "艺术家应描绘自己时代真实可见的生活，不虚构理想化形象",
+      "绘画应只表现神话与宗教题材",
+      "色彩应服从于古典素描的绝对规范",
+      "艺术应完全脱离社会现实"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "库尔贝是现实主义绘画代表，主张“现实主义”，只画眼睛所见、描绘普通劳动者与当代生活，反对古典主义和浪漫主义的理想化虚构；代表作《石工》《奥南的葬礼》。",
+        "sections": [
+          3
+        ]
+      },
+      {
+        "text": "现实主义强调客观真实与社会批判意识，对印象派及后世艺术产生重要影响。",
+        "sections": [
+          3
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 44,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "19c-art",
+      "portrait-art",
+      "art-theory"
+    ]
+  },
+  {
+    "id": "w-031",
+    "unit": "w-c5",
+    "sections": [
+      4
+    ],
+    "type": "single",
+    "stem": "右图《The Red Kerchief》的作者是印象派代表画家，印象派之名源于其哪件作品？",
+    "imageSlug": "monet-red-kerchief",
+    "options": [
+      "莫奈；《日出·印象》",
+      "德加；《舞蹈教室》",
+      "雷诺阿；《煎饼磨坊的舞会》",
+      "马奈；《草地上的午餐》"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "莫奈是印象派核心人物，“印象派”之名源于其1872年创作的《日出·印象》，该画以松散笔触与朦胧色彩表现勒阿弗尔港口的晨雾日出。",
+        "sections": [
+          4
+        ]
+      },
+      {
+        "text": "印象派画家走出画室，追求户外自然光色的瞬间变化，莫奈晚年创作《睡莲》系列。",
+        "sections": [
+          4
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 42,
+    "examTypes": [
+      "daily",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "19c-art",
+      "landscape-nature",
+      "portrait-art"
+    ]
+  },
+  {
+    "id": "w-032",
+    "unit": "w-c5",
+    "sections": [
+      4
+    ],
+    "type": "single",
+    "stem": "右图《舞蹈教室》的作者是法国印象派团体中以描绘芭蕾舞女和赛马题材著称的画家，他是？",
+    "imageSlug": "degas-dance-class",
+    "options": [
+      "德加",
+      "莫奈",
+      "雷诺阿",
+      "毕沙罗"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "德加是印象派重要成员，但与莫奈等偏重外光不同，他更强调素描结构与室内人造光，常以芭蕾舞女、赛马、沐浴为题材。",
+        "sections": [
+          4
+        ]
+      },
+      {
+        "text": "《舞蹈教室》以俯视对角线构图和轻盈笔触捕捉排练瞬间，体现印象派对瞬间动态与光影的兴趣。",
+        "sections": [
+          4
+        ]
+      }
+    ],
+    "difficulty": 1,
+    "difficultyIndex": 36,
+    "examTypes": [
+      "daily",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "19c-art",
+      "portrait-art"
+    ]
+  },
+  {
+    "id": "w-033",
+    "unit": "w-c5",
+    "sections": [
+      4
+    ],
+    "type": "single",
+    "stem": "修拉的《大碗岛星期天的下午》以无数细小的纯色色点并置构成画面，这种画法属于？",
+    "options": [
+      "新印象主义（点彩派）",
+      "浪漫主义",
+      "表现主义",
+      "超现实主义"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "修拉是新印象主义（点彩派）代表，依据色彩光学原理，将细小的纯色色点并置于画面，让观者眼睛在一定距离外自行调和色彩，代表作《大碗岛星期天的下午》。",
+        "sections": [
+          4
+        ]
+      },
+      {
+        "text": "新印象主义又称分割主义，追求科学化的色彩与构图秩序，与强调瞬间直觉的莫奈等印象派画家有所不同。",
+        "sections": [
+          4
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 46,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "19c-art",
+      "landscape-nature",
+      "art-theory"
+    ]
+  },
+  {
+    "id": "w-034",
+    "unit": "w-c5",
+    "sections": [
+      4
+    ],
+    "type": "single",
+    "stem": "右图《圣维克多山》以几何化的色块和近乎建筑般的结构反复描绘同一座山，其作者被称为“现代绘画之父”，他是？",
+    "imageSlug": "cezanne-sainte-victoire",
+    "options": [
+      "塞尚",
+      "高更",
+      "修拉",
+      "梵高"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "塞尚是后印象派代表，主张用圆柱体、球体、圆锥体处理自然，通过色彩的冷暖关系与结构秩序重建画面，被誉为“现代绘画之父”。",
+        "sections": [
+          4
+        ]
+      },
+      {
+        "text": "《圣维克多山》系列以几何化色块与平行笔触表现山体结构，摆脱传统焦点透视，直接启发20世纪立体主义。",
+        "sections": [
+          4
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 46,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "19c-art",
+      "landscape-nature"
+    ]
+  },
+  {
+    "id": "w-035",
+    "unit": "w-c5",
+    "sections": [
+      4
+    ],
+    "type": "multiple",
+    "stem": "关于右图《Irises》的作者梵高，下列说法正确的有？",
+    "imageSlug": "van-gogh-irises",
+    "options": [
+      "荷兰后印象派画家",
+      "代表作有《星月夜》《向日葵》《吃土豆的人》",
+      "以强烈的主观色彩、旋转笔触和厚涂法表达情感",
+      "是野兽派的核心成员"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": [
+      {
+        "text": "梵高是荷兰后印象派画家，代表作有《星月夜》《向日葵》《吃土豆的人》《鸢尾花》等；他早期受荷兰画派与印象派影响，到法国南部后色彩趋于强烈明快，以厚涂与流动笔触表达主观情感。",
+        "sections": [
+          4
+        ]
+      },
+      {
+        "text": "野兽派以马蒂斯等为代表，梵高本人并非野兽派成员，故第四项错误；但其表现性色彩与笔触对野兽派、表现主义产生重要启发。",
+        "sections": [
+          4
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 50,
+    "examTypes": [
+      "daily",
+      "teacher_qualification",
+      "postgraduate"
+    ],
+    "modules": [
+      "19c-art",
+      "portrait-art"
+    ]
+  },
+  {
+    "id": "w-036",
+    "unit": "w-c5",
+    "sections": [
+      5
+    ],
+    "type": "single",
+    "stem": "右图雕塑《思想者》最初是为哪件大型作品构思的组成部分？",
+    "imageSlug": "rodin-thinker",
+    "options": [
+      "《地狱之门》",
+      "《加莱义民》",
+      "《巴尔扎克》",
+      "《吻》"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "罗丹是19世纪法国雕塑大师，被视为现代雕塑先驱。《思想者》最初构思为巨作《地狱之门》门楣上的但丁形象，后独立放大成为不朽名作。",
+        "sections": [
+          5
+        ]
+      },
+      {
+        "text": "罗丹突破古典雕塑的理想化程式，以肌肉张力与起伏表面表现人物内在精神；《加莱义民》《巴尔扎克》《吻》均为其代表作。",
+        "sections": [
+          5
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 44,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "19c-art",
+      "sculpture-art"
+    ]
+  },
+  {
+    "id": "w-037",
+    "unit": "w-c5",
+    "sections": [
+      10
+    ],
+    "type": "single",
+    "stem": "俄国画家列宾的《伏尔加河上的纤夫》以深刻的社会关怀和写实技巧著称，他是哪个画派的代表？",
+    "options": [
+      "巡回展览画派",
+      "印象派",
+      "立体主义",
+      "洛可可"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "列宾是19世纪俄国巡回展览画派代表画家，作品关注社会现实与民众疾苦，《伏尔加河上的纤夫》《意外归来》等具有强烈的批判现实主义精神。",
+        "sections": [
+          10
+        ]
+      },
+      {
+        "text": "巡回展览画派由克拉姆斯柯依等发起，强调民族性与现实主义，对俄国美术发展影响深远。",
+        "sections": [
+          10
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 46,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "19c-art",
+      "portrait-art"
+    ]
+  },
+  {
+    "id": "w-038",
+    "unit": "w-c6",
+    "sections": [
+      1
+    ],
+    "type": "single",
+    "stem": "马蒂斯是20世纪哪个现代艺术流派的领袖？该流派以大胆、强烈的纯色和奔放笔触得名。",
+    "options": [
+      "野兽派",
+      "立体主义",
+      "未来主义",
+      "达达主义"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "马蒂斯是野兽派领袖，1905年巴黎秋季沙龙上其作品因色彩狂野、笔触奔放被评论家称为“野兽”，野兽派由此得名。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "野兽派强调色彩的表现力与装饰性，追求绘画的纯粹愉悦，代表作有马蒂斯《舞蹈》《奢华、宁静与愉悦》。",
+        "sections": [
+          1
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 42,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "modern-art",
+      "art-theory"
+    ]
+  },
+  {
+    "id": "w-039",
+    "unit": "w-c6",
+    "sections": [
+      1
+    ],
+    "type": "single",
+    "stem": "毕加索1907年创作的《亚威农少女》被视为哪个现代艺术流派的开端？",
+    "options": [
+      "立体主义",
+      "野兽派",
+      "超现实主义",
+      "抽象表现主义"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "《亚威农少女》标志立体主义的开端，画面将人物与空间分解为几何块面，并受到非洲雕刻与伊比利亚雕塑启发，打破传统焦点透视。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "立体主义由毕加索与布拉克共同开创，主张多视点同时呈现对象，对20世纪艺术产生革命性影响。",
+        "sections": [
+          1
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 44,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "modern-art",
+      "portrait-art"
+    ]
+  },
+  {
+    "id": "w-040",
+    "unit": "w-c6",
+    "sections": [
+      1
+    ],
+    "type": "single",
+    "stem": "蒙克的《呐喊》以扭曲的人物、血色天空与强烈线条表现现代人的焦虑，它通常被归入哪个流派？",
+    "options": [
+      "表现主义",
+      "印象主义",
+      "新古典主义",
+      "现实主义"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "蒙克是表现主义先驱，《呐喊》以夸张变形与强烈色彩表现内心恐惧与存在焦虑，成为现代主义表现性艺术的标志性作品。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "表现主义强调主观情感的外化，而非客观再现，在德国桥社、青骑士等团体中得到进一步发展。",
+        "sections": [
+          1
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 42,
+    "examTypes": [
+      "daily",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "modern-art",
+      "portrait-art"
+    ]
+  },
+  {
+    "id": "w-041",
+    "unit": "w-c6",
+    "sections": [
+      1
+    ],
+    "type": "single",
+    "stem": "杜尚1917年将一个签名的男用小便池命名为《泉》送去参展，这一作品被视为哪个艺术运动的先声？",
+    "options": [
+      "达达主义（现成品艺术）",
+      "印象主义",
+      "立体主义",
+      "浪漫主义"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "杜尚是达达主义代表，提出“现成品”概念，通过选取日常物品并改变其语境挑战传统艺术观念，《泉》最具争议与影响力。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "达达主义产生于第一次世界大战期间，反对理性、传统美学与资产阶级价值观，对超现实主义、波普艺术等产生深远影响。",
+        "sections": [
+          1
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 50,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "modern-art",
+      "art-theory"
+    ]
+  },
+  {
+    "id": "w-042",
+    "unit": "w-c6",
+    "sections": [
+      1
+    ],
+    "type": "single",
+    "stem": "达利的《记忆的永恒》以融化的钟表、荒凉海岸与梦幻般的意象著称，他是哪个艺术流派的代表？",
+    "options": [
+      "超现实主义",
+      "立体主义",
+      "野兽派",
+      "抽象表现主义"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "达利是超现实主义代表，深受弗洛伊德精神分析学说影响，以精确写实的技法描绘梦境、潜意识与荒诞意象，《记忆的永恒》中融化的钟表最为著名。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "超现实主义由布勒东1924年发起，强调超越理性与现实的潜意识世界，代表画家还有米罗、马格利特等。",
+        "sections": [
+          1
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 44,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "modern-art",
+      "art-theory"
+    ]
+  },
+  {
+    "id": "w-043",
+    "unit": "w-c6",
+    "sections": [
+      1
+    ],
+    "type": "single",
+    "stem": "美国画家波洛克将画布铺在地上，以滴洒、泼溅颜料的方式创作，这种“行动绘画”属于哪个流派？",
+    "options": [
+      "抽象表现主义",
+      "立体主义",
+      "野兽派",
+      "超现实主义"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "波洛克是抽象表现主义代表，以“滴画法”进行行动绘画，强调创作过程本身与无意识表达，画面充满自由流动的线条与色迹。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "抽象表现主义使纽约在二战后成为西方现代艺术中心；波普艺术则以沃霍尔等为代表，挪用大众消费图像。",
+        "sections": [
+          1
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 48,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "modern-art",
+      "art-theory"
+    ]
+  },
+  {
+    "id": "w-044",
+    "unit": "w-c7",
+    "sections": [
+      2
+    ],
+    "type": "single",
+    "stem": "右图《舞王湿婆》（那吒罗阇）是印度朱罗王朝青铜雕塑代表作，湿婆在环形火焰中起舞，其脚下踩着的是？",
+    "imageSlug": "shiva-nataraja",
+    "options": [
+      "象征无知的侏儒阿帕斯玛拉",
+      "神牛南迪",
+      "莲花座",
+      "一条巨蛇"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "朱罗王朝青铜造像以失蜡法铸造，《舞王湿婆》表现湿婆在环形火焰中起舞，一足踏住象征愚昧无知的侏儒阿帕斯玛拉，另一足抬起，象征宇宙的创造、维持与毁灭循环。",
+        "sections": [
+          2
+        ]
+      },
+      {
+        "text": "该造像兼具宗教象征与高度和谐的动态美，是印度教美术的经典。",
+        "sections": [
+          2
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 46,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "asian-art",
+      "sculpture-art",
+      "religious-art"
+    ]
+  },
+  {
+    "id": "w-045",
+    "unit": "w-c7",
+    "sections": [
+      4
+    ],
+    "type": "single",
+    "stem": "右图《凯风快晴》（俗称“赤富士”）属于日本江户时代浮世绘风景版画系列《富岳三十六景》，其作者是？",
+    "imageSlug": "hokusai-red-fuji",
+    "options": [
+      "葛饰北斋",
+      "歌川广重",
+      "喜多川歌麿",
+      "东洲斋写乐"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "葛饰北斋是日本江户时代浮世绘大师，《富岳三十六景》以不同季节、天气与视角描绘富士山，《凯风快晴》《神奈川冲浪里》最为著名。",
+        "sections": [
+          4
+        ]
+      },
+      {
+        "text": "浮世绘版画在19世纪传入欧洲，其平面装饰性、大胆构图与鲜明色彩对印象派和后印象派产生重要影响。",
+        "sections": [
+          4
+        ]
+      }
+    ],
+    "difficulty": 1,
+    "difficultyIndex": 36,
+    "examTypes": [
+      "daily",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "asian-art",
+      "printmaking-art",
+      "landscape-nature"
+    ]
+  },
+  {
+    "id": "w-046",
+    "unit": "w-c7",
+    "sections": [
+      4
+    ],
+    "type": "single",
+    "stem": "右图《东海道五十三次·庄野（白雨）》以倾斜雨线表现骤雨中的行旅，其作者是江户时代哪位浮世绘大师？",
+    "imageSlug": "hiroshige-shono-rain",
+    "options": [
+      "歌川广重",
+      "葛饰北斋",
+      "雪舟",
+      "狩野永德"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "歌川广重（安藤广重）是江户时代浮世绘风景版画大师，《东海道五十三次》以各宿场为题材，《庄野（白雨）》以密集斜线表现急雨，构图与抒情氛围极具特色。",
+        "sections": [
+          4
+        ]
+      },
+      {
+        "text": "浮世绘风景版画与葛饰北斋的《富岳三十六景》共同将日本风景版画推向高峰，并深刻影响西方印象派与后印象派。",
+        "sections": [
+          4
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 46,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "asian-art",
+      "printmaking-art",
+      "landscape-nature"
+    ]
+  },
+  {
+    "id": "w-047",
+    "unit": "w-c7",
+    "sections": [
+      1
+    ],
+    "type": "single",
+    "stem": "波斯细密画（伊朗细密画）在15—16世纪达到高峰，其典型艺术特征是？",
+    "options": [
+      "平面化构图、精细线条与浓丽矿物色彩，富于装饰性与叙事性",
+      "严格焦点透视与油画厚涂",
+      "单色水墨写意",
+      "黑白木刻版画"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "波斯细密画多用于书籍插图，构图平面化、不追求焦点透视，线条纤细、色彩浓丽精致，常描绘宫廷生活、史诗与神话场景；赫拉特画派、大不里士画派为代表。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "细密画融合波斯、阿拉伯与中国绘画因素，是伊斯兰美术的重要成就。",
+        "sections": [
+          1
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 50,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "asian-art",
+      "printmaking-art"
+    ]
+  },
+  {
+    "id": "w-048",
+    "unit": "w-c7",
+    "sections": [
+      3
+    ],
+    "type": "single",
+    "stem": "柬埔寨吴哥窟是12世纪上半叶建造的宏伟宗教建筑，它最初主要供奉的是？",
+    "options": [
+      "印度教毗湿奴神",
+      "伊斯兰教真主",
+      "佛教释迦牟尼",
+      "基督教上帝"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "吴哥窟由高棉国王苏利耶跋摩二世主持建造，最初为供奉印度教毗湿奴的庙宇，后逐渐转为佛教寺院，是东南亚印度教—佛教建筑艺术的杰出代表。",
+        "sections": [
+          3
+        ]
+      },
+      {
+        "text": "吴哥窟以层层回廊、中央高塔与精美浮雕著称，体现高棉建筑与宗教艺术的最高成就。",
+        "sections": [
+          3
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 50,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "asian-art",
+      "religious-art"
+    ]
+  },
+  {
+    "id": "w-049",
+    "unit": "w-c8",
+    "sections": [
+      1
+    ],
+    "type": "single",
+    "stem": "右图贝宁饰板（蛇纹）出自西非贝宁王国，这类浮雕饰板主要用于？",
+    "imageSlug": "benin-plaque",
+    "options": [
+      "装饰王宫宫殿，记录宫廷礼仪与历史",
+      "随葬于法老陵墓",
+      "作为教堂祭坛屏风",
+      "用作佛教石窟装饰"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "贝宁王国位于今尼日利亚南部，16—17世纪铸造大量青铜/黄铜浮雕饰板，用于装饰王宫，题材包括国王、廷臣、武士、豹与外来商人等，是西非宫廷艺术杰作。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "非洲黑人美术还包括诺克陶塑、伊费青铜头像等，体现丰富的造型传统。",
+        "sections": [
+          1
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 48,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "african-american-art",
+      "sculpture-art"
+    ]
+  },
+  {
+    "id": "w-050",
+    "unit": "w-c8",
+    "sections": [
+      2
+    ],
+    "type": "single",
+    "stem": "右图壁画残片：贵族男子与龙舌兰，出土于墨西哥特奥蒂瓦坎，它属于哪个古代文明的美术遗存？",
+    "imageSlug": "teotihuacan-mural",
+    "options": [
+      "特奥蒂瓦坎文明（中美洲）",
+      "印加文明（南美洲）",
+      "古埃及文明",
+      "美索不达米亚文明"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "特奥蒂瓦坎位于今墨西哥中部，是美洲古代重要城市文明，其壁画以平面化人物、象征性植物与鲜明色彩著称，此残片描绘贵族男子与龙舌兰。",
+        "sections": [
+          2
+        ]
+      },
+      {
+        "text": "拉丁美洲古代美术还包括奥尔梅克、玛雅、阿兹特克与印加文明；印加的马丘比丘位于南美洲安第斯山区。",
+        "sections": [
+          2
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 48,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "african-american-art",
+      "landscape-nature"
+    ]
+  },
+  {
+    "id": "w-051",
+    "unit": "w-c1",
+    "sections": [
+      4
+    ],
+    "type": "multiple",
+    "options": [
+      "多立克柱式",
+      "爱奥尼亚柱式",
+      "科林斯柱式",
+      "塔司干柱式"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "difficulty": 1,
+    "difficultyIndex": 40,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "ancient-civilizations",
+      "sculpture-art"
+    ],
+    "stem": "古希腊建筑体系中的三大经典柱式包括？",
+    "explanation": [
+      {
+        "text": "古希腊三柱式为多立克、爱奥尼亚和科林斯：多立克柱身粗壮无柱础，爱奥尼亚柱头有涡卷，科林斯柱头装饰莨苕叶。",
+        "sections": [
+          4
+        ]
+      },
+      {
+        "text": "塔司干柱式是古罗马对多立克的简化变体，不属于古希腊三大柱式。",
+        "sections": [
+          4
+        ]
+      }
+    ]
+  },
+  {
+    "id": "w-052",
+    "unit": "w-c4",
+    "sections": [
+      3
+    ],
+    "type": "multiple",
+    "options": [
+      "伦勃朗",
+      "维米尔",
+      "哈尔斯",
+      "鲁本斯"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 52,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "baroque-art",
+      "portrait-art"
+    ],
+    "stem": "下列属于17世纪荷兰画派代表画家的有？",
+    "explanation": [
+      {
+        "text": "17世纪荷兰画派以伦勃朗、维米尔、哈尔斯为代表：伦勃朗善用明暗对照，维米尔描绘宁静的市民室内生活，哈尔斯以生动肖像著称。",
+        "sections": [
+          3
+        ]
+      },
+      {
+        "text": "鲁本斯是17世纪佛兰德斯（今比利时）巴洛克画家，不属于荷兰画派。",
+        "sections": [
+          3
+        ]
+      }
+    ]
+  },
+  {
+    "id": "w-053",
+    "unit": "w-c5",
+    "sections": [
+      4
+    ],
+    "type": "true_false",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "difficulty": 1,
+    "difficultyIndex": 32,
+    "examTypes": [
+      "daily",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "19c-art",
+      "landscape-nature"
+    ],
+    "stem": "判断：莫奈是法国印象派的代表人物，《日出·印象》被视为印象派得名的由来。",
+    "explanation": [
+      {
+        "text": "莫奈于1872年创作《日出·印象》，1874年该画在独立展览中展出后，评论家以“印象派”讥讽，此后成为画派名称。",
+        "sections": [
+          4
+        ]
+      },
+      {
+        "text": "印象派强调户外写生与光色瞬间变化，莫奈的系列作品是其典型代表，因此题干正确。",
+        "sections": [
+          4
+        ]
+      }
+    ]
+  },
+  {
+    "id": "w-054",
+    "unit": "w-c6",
+    "sections": [
+      1
+    ],
+    "type": "true_false",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 56,
+    "examTypes": [
+      "daily",
+      "postgraduate"
+    ],
+    "modules": [
+      "modern-art",
+      "art-theory"
+    ],
+    "stem": "判断：杜尚的《泉》是抽象表现主义的代表作，体现了抽象表现主义对潜意识的自动书写。",
+    "explanation": [
+      {
+        "text": "杜尚的《泉》是1917年的现成品艺术代表作，与达达主义反艺术、反传统的观念密切相关。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "抽象表现主义兴起于20世纪40—50年代的美国，以波洛克、罗斯科等为代表，与杜尚的现成品艺术不属于同一流派，因此题干错误。",
+        "sections": [
+          1
+        ]
+      }
+    ]
+  }
+]

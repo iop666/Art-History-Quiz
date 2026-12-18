@@ -19,13 +19,36 @@ class BookPackageParserTest {
             .firstOrNull { it.isDirectory }
             ?: error("default-bank assets directory not found")
         val files = dir.listFiles { f -> f.extension == "json" }!!.sortedBy { it.name }
-        assertEquals(4, files.size)
+        assertEquals(2, files.size)
 
         val packages: List<ParsedPackage> = files.map { file ->
             BookPackageParser.parse(file.readText(Charsets.UTF_8), isDefault = true)
         }
         val questions = packages.flatMap { it.questions }
-        assertEquals(40, questions.size)
+        assertEquals(95, questions.size)
+        assertEquals(listOf("cn-art-brief", "world-art-brief"), packages.map { it.book.id })
+
+        // The two default books are fully outlined: every TOC section has a knowledge point.
+        val units = packages.flatMap { it.units }
+        val knowledgePoints = packages.flatMap { it.knowledgePoints }
+        assertEquals(41, units.size)
+        assertEquals(174, units.sumOf { it.sections.size })
+        assertEquals(174, knowledgePoints.size)
+        knowledgePoints.forEach { kp ->
+            assertTrue("${kp.uid} missing content", kp.content.isNotBlank() || kp.summary.isNotBlank())
+            assertTrue("${kp.uid} invalid difficulty", kp.difficultyIndex in 1..100)
+        }
+        questions.forEach { q ->
+            assertTrue("${q.uid} invalid difficulty index", q.difficultyIndex in 1..100)
+            assertTrue("${q.uid} missing unit", units.any { it.bookId == q.bookId && it.id == q.unitId })
+            q.knowledgePoints.forEach { kp ->
+                assertTrue("${q.uid} references missing kp $kp", knowledgePoints.any { it.bookId == q.bookId && it.id == kp })
+            }
+        }
+
+        // Every chapter is covered by at least one question.
+        val covered = questions.map { it.unitId }.toSet()
+        units.forEach { unit -> assertTrue("unit without question: ${unit.id}", unit.bookId + "::" + unit.id in covered || unit.id in covered) }
 
         // Every question has at least one key explanation, and every key point cites a source.
         questions.forEach { q ->
@@ -43,26 +66,35 @@ class BookPackageParserTest {
         assertEquals(setOf(QuestionType.SINGLE, QuestionType.MULTIPLE, QuestionType.TRUE_FALSE), questions.map { it.type }.toSet())
         assertEquals(ExamType.entries.toSet(), questions.flatMap { it.examTypes }.toSet())
 
-        // Image sources resolve to compressed files shipped in assets.
+        // Image and cover sources resolve to compressed files shipped in assets.
         val assetRoot = listOf(File("src/main/assets"), File("app/src/main/assets")).first { it.isDirectory }
         val imageQuestions = questions.filter { it.image != null }
-        assertEquals(16, imageQuestions.size)
+        assertEquals(28, imageQuestions.size)
         imageQuestions.forEach { q ->
             val src = q.image!!.src
             assertTrue("unexpected built-in image source: $src", src.startsWith("asset://"))
             val file = File(assetRoot, src.removePrefix("asset://"))
             assertTrue("missing image asset ${file.path}", file.isFile && file.length() > 10_000)
         }
+        packages.forEach { pkg ->
+            val cover = pkg.book.coverImage
+            assertTrue("missing cover image for ${pkg.book.id}", cover != null && cover.startsWith("asset://"))
+            val file = File(assetRoot, cover!!.removePrefix("asset://"))
+            assertTrue("missing cover asset ${file.path}", file.isFile && file.length() > 5_000)
+        }
+        // Questions keep answer ids opaque and never embed option letters in ids.
+        questions.forEach { q ->
+            assertTrue(q.options.all { it.id.startsWith("o") })
+            assertTrue(q.answer.all { it.startsWith("o") })
+        }
 
-        // Cross-book same-module practice is backed by questions from multiple primary books.
+        // Cross-book same-module practice is backed by questions from both books.
         val moduleBooks = questions.flatMap { q -> q.modules.map { it to q.bookId } }.groupBy({ it.first }, { it.second })
             .mapValues { (_, books) -> books.toSet() }
         val crossBookModules = moduleBooks.filterValues { it.size >= 2 }.keys
-        assertTrue("expected several cross-book modules, got $crossBookModules", crossBookModules.size >= 5)
-        assertTrue("song-yuan-art" in crossBookModules)
-        assertTrue("renaissance-art" in crossBookModules)
-        assertTrue("art-origin" in crossBookModules)
-        assertTrue("curriculum-literacy" in crossBookModules)
+        assertEquals(9, crossBookModules.size)
+        listOf("origins-art", "ancient-civilizations", "religious-art", "portrait-art", "landscape-nature", "printmaking-art", "sculpture-art", "modern-art", "art-theory")
+            .forEach { assertTrue("expected cross-book module $it", it in crossBookModules) }
     }
 
     @Test

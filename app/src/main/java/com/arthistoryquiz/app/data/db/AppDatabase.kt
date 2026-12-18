@@ -29,7 +29,10 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
                 repo_url TEXT,
                 version TEXT,
                 installed_at INTEGER NOT NULL DEFAULT 0,
-                sort_order INTEGER NOT NULL DEFAULT 0
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                cover_image TEXT,
+                category TEXT NOT NULL DEFAULT '',
+                isbn TEXT NOT NULL DEFAULT ''
             )
             """.trimIndent(),
         )
@@ -42,6 +45,8 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
                 ord INTEGER NOT NULL DEFAULT 0,
                 summary TEXT NOT NULL DEFAULT '',
                 modules TEXT NOT NULL DEFAULT '[]',
+                sections TEXT NOT NULL DEFAULT '[]',
+                part_title TEXT NOT NULL DEFAULT '',
                 PRIMARY KEY (book_id, id),
                 FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
             )
@@ -67,6 +72,9 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
                 summary TEXT NOT NULL DEFAULT '',
                 modules TEXT NOT NULL DEFAULT '[]',
                 keywords TEXT NOT NULL DEFAULT '[]',
+                unit_id TEXT,
+                content TEXT NOT NULL DEFAULT '',
+                difficulty_index INTEGER NOT NULL DEFAULT 0,
                 FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
             )
             """.trimIndent(),
@@ -83,6 +91,7 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
                 options TEXT NOT NULL,
                 answer TEXT NOT NULL,
                 difficulty INTEGER NOT NULL DEFAULT 2,
+                difficulty_index INTEGER NOT NULL DEFAULT 0,
                 exam_types TEXT NOT NULL,
                 unit_id TEXT NOT NULL,
                 modules TEXT NOT NULL,
@@ -140,25 +149,99 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
                 total INTEGER NOT NULL DEFAULT 0,
                 started_at INTEGER NOT NULL,
                 finished_at INTEGER,
-                status TEXT NOT NULL
+                status TEXT NOT NULL,
+                answer_mode TEXT NOT NULL DEFAULT 'IMMEDIATE',
+                timer_seconds INTEGER NOT NULL DEFAULT 15,
+                endless INTEGER NOT NULL DEFAULT 0,
+                pool_uids TEXT NOT NULL DEFAULT '[]'
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            CREATE TABLE session_items (
+                session_id TEXT NOT NULL,
+                idx INTEGER NOT NULL,
+                question_uid TEXT NOT NULL,
+                selected TEXT NOT NULL DEFAULT '[]',
+                status TEXT NOT NULL DEFAULT 'unseen',
+                is_correct INTEGER,
+                elapsed_ms INTEGER NOT NULL DEFAULT 0,
+                updated_at INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (session_id, idx),
+                FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
             )
             """.trimIndent(),
         )
         db.execSQL("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
-        db.execSQL("CREATE INDEX idx_questions_book ON questions(book_id)")
-        db.execSQL("CREATE INDEX idx_questions_unit ON questions(book_id, unit_id)")
-        db.execSQL("CREATE INDEX idx_attempts_question ON attempts(question_uid)")
-        db.execSQL("CREATE INDEX idx_attempts_session ON attempts(session_id)")
-        db.execSQL("CREATE INDEX idx_attempts_time ON attempts(answered_at)")
-        db.execSQL("CREATE INDEX idx_sessions_status ON sessions(status)")
+        createIndexes(db)
+    }
+
+    private fun createIndexes(db: SQLiteDatabase) {
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_questions_book ON questions(book_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_questions_unit ON questions(book_id, unit_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_attempts_question ON attempts(question_uid)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_attempts_session ON attempts(session_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_attempts_time ON attempts(answered_at)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_sessions_status ON sessions(status)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_session_items_session ON session_items(session_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_session_items_question ON session_items(question_uid)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Version 1 is the initial schema. Future migrations should be additive.
+        if (oldVersion < 2) {
+            addColumnIfMissing(db, "books", "cover_image", "TEXT")
+            addColumnIfMissing(db, "books", "category", "TEXT NOT NULL DEFAULT ''")
+            addColumnIfMissing(db, "books", "isbn", "TEXT NOT NULL DEFAULT ''")
+            addColumnIfMissing(db, "units", "sections", "TEXT NOT NULL DEFAULT '[]'")
+            addColumnIfMissing(db, "units", "part_title", "TEXT NOT NULL DEFAULT ''")
+            addColumnIfMissing(db, "knowledge_points", "unit_id", "TEXT")
+            addColumnIfMissing(db, "knowledge_points", "content", "TEXT NOT NULL DEFAULT ''")
+            addColumnIfMissing(db, "knowledge_points", "difficulty_index", "INTEGER NOT NULL DEFAULT 0")
+            addColumnIfMissing(db, "questions", "difficulty_index", "INTEGER NOT NULL DEFAULT 0")
+            addColumnIfMissing(db, "sessions", "answer_mode", "TEXT NOT NULL DEFAULT 'IMMEDIATE'")
+            addColumnIfMissing(db, "sessions", "timer_seconds", "INTEGER NOT NULL DEFAULT 15")
+            addColumnIfMissing(db, "sessions", "endless", "INTEGER NOT NULL DEFAULT 0")
+            addColumnIfMissing(db, "sessions", "pool_uids", "TEXT NOT NULL DEFAULT '[]'")
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS session_items (
+                    session_id TEXT NOT NULL,
+                    idx INTEGER NOT NULL,
+                    question_uid TEXT NOT NULL,
+                    selected TEXT NOT NULL DEFAULT '[]',
+                    status TEXT NOT NULL DEFAULT 'unseen',
+                    is_correct INTEGER,
+                    elapsed_ms INTEGER NOT NULL DEFAULT 0,
+                    updated_at INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY (session_id, idx),
+                    FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+                )
+                """.trimIndent(),
+            )
+            createIndexes(db)
+        }
+    }
+
+    private fun addColumnIfMissing(db: SQLiteDatabase, table: String, column: String, definition: String) {
+        val exists = db.rawQuery("PRAGMA table_info($table)", null).use { c ->
+            var found = false
+            val nameIndex = c.getColumnIndex("name")
+            while (c.moveToNext()) {
+                if (nameIndex >= 0 && c.getString(nameIndex) == column) {
+                    found = true
+                    break
+                }
+            }
+            found
+        }
+        if (!exists) {
+            db.execSQL("ALTER TABLE $table ADD COLUMN $column $definition")
+        }
     }
 
     companion object {
         private const val DB_NAME = "arthistory.db"
-        private const val DB_VERSION = 1
+        private const val DB_VERSION = 2
     }
 }

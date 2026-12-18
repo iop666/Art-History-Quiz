@@ -7,19 +7,25 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.arthistoryquiz.app.data.model.AnswerMode
 import com.arthistoryquiz.app.data.model.BankData
+import com.arthistoryquiz.app.data.model.PracticeOptions
 import com.arthistoryquiz.app.data.model.PracticeScope
+import com.arthistoryquiz.app.data.model.ScopeKind
 import com.arthistoryquiz.app.domain.PracticePlanner
 import com.arthistoryquiz.app.ui.theme.ArtTheme
 import com.arthistoryquiz.app.ui.theme.ArtType
@@ -49,7 +55,10 @@ fun PracticeSetupSheet(
     scope: PracticeScope,
     data: BankData,
     onDismiss: () -> Unit,
-    onStart: (count: Int?, shuffle: Boolean) -> Unit,
+    onStart: (count: Int?, shuffle: Boolean, options: PracticeOptions) -> Unit,
+    defaultAnswerMode: AnswerMode = AnswerMode.IMMEDIATE,
+    defaultTimerSeconds: Int = 15,
+    onOpenCustomBuilder: (() -> Unit)? = null,
     onBlockedMessage: ((String) -> Unit)? = null,
 ) {
     val colors = ArtTheme.colors
@@ -57,17 +66,28 @@ fun PracticeSetupSheet(
     val options = remember(total) { countOptions(total) }
     var countIndex by remember(scope, total) { mutableIntStateOf(0) }
     var orderIndex by remember(scope) { mutableIntStateOf(0) }
+    var answerMode by remember(defaultAnswerMode) { mutableStateOf(defaultAnswerMode) }
+    val timerChoices = remember(defaultTimerSeconds) {
+        (listOf(0, 10, 15, 30, 60) + defaultTimerSeconds.coerceIn(0, 300)).distinct()
+            .sortedWith(compareBy({ if (it == 0) -1 else it }))
+    }
+    var timerSeconds by remember(defaultTimerSeconds) {
+        mutableIntStateOf(defaultTimerSeconds.coerceIn(0, 300))
+    }
+    var endless by remember(scope) { mutableStateOf(false) }
     val selectedOption = options.getOrNull(countIndex.coerceIn(0, options.lastIndex)) ?: CountOption("全部 $total 题", null)
     val bookCount = remember(scope, data) {
         PracticePlanner.filterQuestions(data, scope).map { it.bookId }.distinct().size
     }
+    val canEndless = answerMode != AnswerMode.RECITE && scope.kind != ScopeKind.DAILY
+    val modeIndex = answerMode.ordinal
 
-    ArtBottomSheet(onDismissRequest = onDismiss) {
+    ArtBottomSheet(onDismissRequest = onDismiss, scrollable = true) {
         SheetHeader(
             title = scope.title,
             subtitle = scope.subtitle.ifBlank {
                 when (scope.kind) {
-                    com.arthistoryquiz.app.data.model.ScopeKind.MODULE -> "覆盖 $bookCount 本书 · 共 $total 题"
+                    ScopeKind.MODULE -> "覆盖 $bookCount 本书 · 共 $total 题"
                     else -> "共 $total 题"
                 }
             },
@@ -96,12 +116,12 @@ fun PracticeSetupSheet(
             }
             Text(
                 text = when (scope.kind) {
-                    com.arthistoryquiz.app.data.model.ScopeKind.EXAM -> "按考试类型筛选真题风格练习，每题附逐条出处解析。"
-                    com.arthistoryquiz.app.data.model.ScopeKind.BOOK -> "覆盖整本书的全部示例题，适合系统回顾。"
-                    com.arthistoryquiz.app.data.model.ScopeKind.UNIT -> "聚焦单个章节或单元，逐题巩固知识点。"
-                    com.arthistoryquiz.app.data.model.ScopeKind.MODULE -> "同一知识模块跨书联刷，对比不同教材的表述与共同考点。"
-                    com.arthistoryquiz.app.data.model.ScopeKind.WRONG -> "重做最近一次作答错误的题目，答对后自动移出错题本。"
-                    com.arthistoryquiz.app.data.model.ScopeKind.FAVORITES -> "集中练习已收藏的题目，查漏补缺。"
+                    ScopeKind.EXAM -> "按考试类型筛选真题风格练习，每题附逐条出处解析。"
+                    ScopeKind.BOOK -> "覆盖整本书的全部示例题，适合系统回顾。"
+                    ScopeKind.UNIT -> "聚焦单个章节或单元，逐题巩固知识点。"
+                    ScopeKind.MODULE -> "同一知识模块跨书联刷，对比不同教材的表述与共同考点。"
+                    ScopeKind.WRONG -> "重做最近一次作答错误的题目，答对后自动移出错题本。"
+                    ScopeKind.FAVORITES -> "集中练习已收藏的题目，查漏补缺。"
                     else -> "开始一组新的练习。"
                 },
                 style = ArtType.Footnote,
@@ -122,7 +142,53 @@ fun PracticeSetupSheet(
             selectedIndex = orderIndex,
             onSelect = { orderIndex = it },
         )
-        if (scope.kind == com.arthistoryquiz.app.data.model.ScopeKind.WRONG) {
+        Spacer(Modifier.height(16.dp))
+        Text("答题模式", style = ArtType.Caption1Medium, color = colors.labelSecondary, modifier = Modifier.padding(start = 4.dp, bottom = 7.dp))
+        SegmentedControl(
+            items = AnswerMode.entries.map { it.shortLabel },
+            selectedIndex = modeIndex.coerceIn(0, AnswerMode.entries.lastIndex),
+            onSelect = { index ->
+                answerMode = AnswerMode.entries[index]
+                if (answerMode == AnswerMode.RECITE) endless = false
+            },
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = answerMode.description,
+            style = ArtType.Footnote,
+            color = colors.labelSecondary,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+        if (answerMode != AnswerMode.RECITE) {
+            Spacer(Modifier.height(16.dp))
+            Text("每题倒计时", style = ArtType.Caption1Medium, color = colors.labelSecondary, modifier = Modifier.padding(start = 4.dp, bottom = 7.dp))
+            val choiceIndex = timerChoices.indexOf(timerSeconds).coerceAtLeast(0)
+            SegmentedControl(
+                items = timerChoices.map { if (it == 0) "关闭" else "${it}秒" },
+                selectedIndex = choiceIndex,
+                onSelect = { timerSeconds = timerChoices[it] },
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "超时未选定任何选项时，底部会提示并可跳过当前题目；跳过的题不计入答对。",
+                style = ArtType.Footnote,
+                color = colors.labelSecondary,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+        }
+        if (canEndless) {
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("无尽模式", style = ArtType.SubheadlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = colors.labelPrimary)
+                    Spacer(Modifier.height(2.dp))
+                    Text("题池用完后自动补充新一轮乱序题，可在总览中结束并查看成绩", style = ArtType.Caption1, color = colors.labelSecondary)
+                }
+                Spacer(Modifier.width(10.dp))
+                ArtSwitch(checked = endless, onCheckedChange = { endless = it })
+            }
+        }
+        if (scope.kind == ScopeKind.WRONG) {
             Spacer(Modifier.height(12.dp))
             Text(
                 "错题按最近答错时间排列；重新答对后，该题会从错题本移出并计入掌握进度。",
@@ -130,11 +196,34 @@ fun PracticeSetupSheet(
                 color = colors.labelSecondary,
             )
         }
-        Spacer(Modifier.height(22.dp))
+        if (onOpenCustomBuilder != null) {
+            Spacer(Modifier.height(14.dp))
+            ArtButton(
+                text = "自定义题型、题量与知识点范围",
+                onClick = onOpenCustomBuilder,
+                modifier = Modifier.fillMaxWidth(),
+                icon = Icons.Rounded.Tune,
+                style = ArtButtonStyle.GLASS,
+                size = ButtonSize.MEDIUM,
+            )
+        }
+        Spacer(Modifier.height(18.dp))
         ArtButton(
-            text = "开始练习 · ${selectedOption.label}",
+            text = "开始练习 · ${if (endless) "无尽" else selectedOption.label}",
             onClick = {
-                if (total == 0) onBlockedMessage?.invoke("该范围暂无题目") else onStart(selectedOption.value, orderIndex == 0)
+                if (total == 0) {
+                    onBlockedMessage?.invoke("该范围暂无题目")
+                } else {
+                    onStart(
+                        selectedOption.value,
+                        orderIndex == 0,
+                        PracticeOptions(
+                            answerMode = answerMode,
+                            timerSeconds = if (answerMode == AnswerMode.RECITE) 0 else timerSeconds,
+                            endless = endless && canEndless,
+                        ),
+                    )
+                }
             },
             icon = Icons.Rounded.PlayArrow,
             modifier = Modifier.fillMaxWidth(),

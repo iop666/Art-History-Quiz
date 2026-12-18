@@ -35,6 +35,31 @@ class BookPackageInstaller(
     private val repository: QuizRepository,
     private val allowInsecureHttp: Boolean = false,
 ) {
+    @Volatile
+    private var activeToken: String? = null
+
+    private fun Request.Builder.withGithubAuth(url: String): Request.Builder {
+        val host = url.toHttpUrlOrNull()?.host?.lowercase()
+        val token = activeToken
+        if (!token.isNullOrBlank() && host != null &&
+            (host == "github.com" || host == "raw.githubusercontent.com" || host == "api.github.com" || host.endsWith(".githubusercontent.com"))
+        ) {
+            header("Authorization", "Bearer $token")
+        }
+        return this
+    }
+
+    private fun Request.Builder.withGithubRawAccept(url: String): Request.Builder {
+        val parsed = url.toHttpUrlOrNull()
+        if (parsed != null && parsed.host.equals("api.github.com", ignoreCase = true) &&
+            parsed.encodedPath.contains("/contents")
+        ) {
+            header("Accept", "application/vnd.github.raw+json")
+            header("X-GitHub-Api-Version", "2022-11-28")
+        }
+        return this
+    }
+
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(35, TimeUnit.SECONDS)
@@ -45,8 +70,10 @@ class BookPackageInstaller(
 
     suspend fun import(
         source: ImportSource,
+        token: String? = null,
         onProgress: (String) -> Unit = {},
     ): ImportedBookSummary = withContext(Dispatchers.IO) {
+        activeToken = token?.trim()?.takeIf { it.isNotBlank() }
         val stagingRoot = File(context.filesDir, "packages")
         if (!stagingRoot.exists()) stagingRoot.mkdirs()
         val tempId = "tmp-${System.nanoTime()}"
@@ -72,6 +99,7 @@ class BookPackageInstaller(
         } catch (e: Exception) {
             throw ImportException("导入失败：${e.message ?: e.javaClass.simpleName}", e)
         } finally {
+            activeToken = null
             workDir.deleteRecursively()
         }
     }
@@ -148,9 +176,17 @@ class BookPackageInstaller(
             if (segments.size >= 5 && segments[2] == "blob") {
                 val branch = segments[3]
                 val restPath = segments.drop(4).joinToString("/")
+                val apiUrl = githubContentsApiUrl("$owner/$repo", restPath, branch)
                 val raw = "https://raw.githubusercontent.com/$owner/$repo/$branch/$restPath"
-                if (raw.endsWith(".zip", ignoreCase = true)) {
-                    return RemoteResource.Zip(downloadBytes(raw, MAX_ZIP_BYTES, onProgress, "正在下载书目包…"), base)
+                if (restPath.endsWith(".zip", ignoreCase = true)) {
+                    val bytes = runCatching { downloadBytes(apiUrl, MAX_ZIP_BYTES, onProgress, "正在下载书目包…") }
+                        .getOrElse { downloadBytes(raw, MAX_ZIP_BYTES, onProgress, "正在下载书目包…") }
+                    return RemoteResource.Zip(bytes, base)
+                }
+                val apiJson = runCatching { downloadText(apiUrl, onProgress, "正在下载书目包描述…") }.getOrNull()
+                if (apiJson != null) {
+                    val dirPath = restPath.substringBeforeLast('/', "")
+                    return RemoteResource.Manifest(apiJson, githubContentsApiUrl("$owner/$repo", dirPath, branch), base)
                 }
                 val json = downloadText(raw, onProgress, "正在下载书目包描述…")
                 return RemoteResource.Manifest(json, raw.substringBeforeLast('/'), base)
@@ -159,6 +195,7 @@ class BookPackageInstaller(
             if (segments.size >= 4 && segments[2] == "tree") {
                 val branch = segments[3]
                 val subPath = segments.drop(4).joinToString("/")
+                tryFetchManifestFromApi(owner, repo, branch, subPath, base, onProgress)?.let { return it }
                 val rawDir = "https://raw.githubusercontent.com/$owner/$repo/$branch" + if (subPath.isNotBlank()) "/$subPath" else ""
                 tryFetchManifest(rawDir, base, onProgress)?.let { return it }
                 throw ImportException("该目录下未找到 book-package.json，请确认书目包已发布到仓库中。")
@@ -167,6 +204,9 @@ class BookPackageInstaller(
             if (segments.size == 2) {
                 val branch = tryGetDefaultBranch(owner, repo)
                 val candidates = listOfNotNull(branch, "main", "master").distinct()
+                for (b in candidates) {
+                    tryFetchManifestFromApi(owner, repo, b, "", base, onProgress)?.let { return it }
+                }
                 for (b in candidates) {
                     val rawDir = "https://raw.githubusercontent.com/$owner/$repo/$b"
                     tryFetchManifest(rawDir, base, onProgress)?.let { return it }
@@ -184,6 +224,21 @@ class BookPackageInstaller(
             throw ImportException("无法识别的 GitHub 链接，请粘贴仓库地址、Release 链接或 raw 文件链接。")
         }
 
+        // GitHub Contents API URL: https://api.github.com/repos/<owner>/<repo>/contents/<path>?ref=<branch>
+        if (host == "api.github.com" && segments.size >= 5 && segments[0] == "repos" && segments[3] == "contents") {
+            val owner = segments[1]
+            val repo = segments[2].removeSuffix(".git")
+            val path = segments.drop(4).joinToString("/")
+            val branch = httpUrl.queryParameter("ref") ?: tryGetDefaultBranch(owner, repo) ?: "main"
+            val repoUrl = "https://github.com/$owner/$repo"
+            if (path.endsWith(".zip", ignoreCase = true)) {
+                return RemoteResource.Zip(downloadBytes(url, MAX_ZIP_BYTES, onProgress, "正在下载书目包…"), repoUrl)
+            }
+            val json = downloadText(url, onProgress, "正在下载书目包描述…") ?: throw ImportException("下载内容为空：$url")
+            val dirPath = path.substringBeforeLast('/', "")
+            return RemoteResource.Manifest(json, githubContentsApiUrl("$owner/$repo", dirPath, branch), repoUrl)
+        }
+
         // raw.githubusercontent.com or any direct HTTPS URL.
         val repoUrl = if (host == "raw.githubusercontent.com" && segments.size >= 2) {
             "https://github.com/${segments[0]}/${segments[1]}"
@@ -193,6 +248,29 @@ class BookPackageInstaller(
         }
         val json = downloadText(url, onProgress, "正在下载书目包描述…")
         return RemoteResource.Manifest(json, url.substringBeforeLast('/'), repoUrl)
+    }
+
+    private suspend fun tryFetchManifestFromApi(
+        owner: String,
+        repo: String,
+        branch: String,
+        subPath: String,
+        repoUrl: String,
+        onProgress: (String) -> Unit,
+    ): RemoteResource.Manifest? {
+        val dir = subPath.trim('/')
+        for (name in listOf("book-package.json", "manifest.json")) {
+            val path = if (dir.isBlank()) name else "$dir/$name"
+            val candidate = githubContentsApiUrl("$owner/$repo", path, branch)
+            val json = try {
+                httpGetText(candidate, allowNotFound = true)
+            } catch (e: Exception) {
+                null
+            } ?: continue
+            report(onProgress, "已找到书目包描述文件")
+            return RemoteResource.Manifest(json, githubContentsApiUrl("$owner/$repo", dir, branch), repoUrl)
+        }
+        return null
     }
 
     private suspend fun tryFetchManifest(
@@ -216,8 +294,10 @@ class BookPackageInstaller(
 
     private fun tryGetDefaultBranch(owner: String, repo: String): String? {
         return runCatching {
+            val apiUrl = "https://api.github.com/repos/$owner/$repo"
             val req = Request.Builder()
-                .url("https://api.github.com/repos/$owner/$repo")
+                .url(apiUrl)
+                .withGithubAuth(apiUrl)
                 .header("Accept", "application/vnd.github+json")
                 .header("User-Agent", USER_AGENT)
                 .build()
@@ -242,6 +322,7 @@ class BookPackageInstaller(
         }
         val req = Request.Builder()
             .url(apiUrl)
+            .withGithubAuth(apiUrl)
             .header("Accept", "application/vnd.github+json")
             .header("User-Agent", USER_AGENT)
             .build()
@@ -272,7 +353,7 @@ class BookPackageInstaller(
     }
 
     private fun httpGetText(url: String, allowNotFound: Boolean): String? {
-        val req = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
+        val req = Request.Builder().url(url).withGithubAuth(url).withGithubRawAccept(url).header("User-Agent", USER_AGENT).build()
         client.newCall(req).execute().use { resp ->
             if (resp.code == 404 && allowNotFound) return null
             if (!resp.isSuccessful) {
@@ -301,7 +382,7 @@ class BookPackageInstaller(
         message: String,
     ): ByteArray {
         report(onProgress, message)
-        val req = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
+        val req = Request.Builder().url(url).withGithubAuth(url).withGithubRawAccept(url).header("User-Agent", USER_AGENT).build()
         return try {
             client.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) throw ImportException("下载失败（HTTP ${resp.code}）。")
@@ -415,7 +496,21 @@ class BookPackageInstaller(
                     q.copy(image = image.copy(src = newSrc))
                 }
             }
-            val prepared = parsed.copy(questions = updatedQuestions)
+            var bookWithCover = parsed.book
+            val coverSrc = parsed.book.coverImage
+            if (!coverSrc.isNullOrBlank()) {
+                report(onProgress, "正在准备封面图…")
+                val newCover = when {
+                    coverSrc.startsWith("asset://") -> throw ImportException("外部书目包不能引用应用内置资源：$coverSrc")
+                    coverSrc.startsWith("https://") || coverSrc.startsWith("http://") -> downloadImageToStaging(coverSrc, stagingDir, null)
+                    else -> {
+                        if (baseUrl == null) throw ImportException("本地 JSON 书目包引用相对路径封面图「$coverSrc」时无法获取图片，请改用 ZIP 书目包或 GitHub 链接。")
+                        downloadRelativeImage(coverSrc, baseUrl, stagingDir)
+                    }
+                }
+                bookWithCover = parsed.book.copy(coverImage = newCover)
+            }
+            val prepared = parsed.copy(book = bookWithCover, questions = updatedQuestions)
             return finalizeInstall(prepared, stagingDir, sourceLabel, repoUrl, onProgress)
         } catch (e: Throwable) {
             stagingDir.deleteRecursively()
@@ -466,7 +561,24 @@ class BookPackageInstaller(
                     q.copy(image = image.copy(src = newSrc))
                 }
             }
-            val prepared = parsed.copy(questions = updatedQuestions)
+            var bookWithCover = parsed.book
+            val coverSrc = parsed.book.coverImage
+            if (!coverSrc.isNullOrBlank()) {
+                report(onProgress, "正在整理封面图…")
+                val newCover = when {
+                    coverSrc.startsWith("asset://") -> throw ImportException("外部书目包不能引用应用内置资源：$coverSrc")
+                    coverSrc.startsWith("https://") || coverSrc.startsWith("http://") -> downloadImageToStaging(coverSrc, stagingDir, null)
+                    else -> {
+                        val rel = safeRelativePath(coverSrc)
+                        val sourceFile = File(manifestDir, rel)
+                        if (!sourceFile.isFile) throw ImportException("ZIP 中缺少封面图文件：$coverSrc")
+                        copyIntoStaging(sourceFile, File(stagingDir, rel))
+                        rel
+                    }
+                }
+                bookWithCover = parsed.book.copy(coverImage = newCover)
+            }
+            val prepared = parsed.copy(book = bookWithCover, questions = updatedQuestions)
             return finalizeInstall(prepared, stagingDir, sourceLabel, repoUrl, onProgress)
         } catch (e: Throwable) {
             stagingDir.deleteRecursively()
@@ -541,9 +653,7 @@ class BookPackageInstaller(
 
     private fun downloadRelativeImage(src: String, baseUrl: String, stagingDir: File): String {
         val rel = safeRelativePath(src)
-        val base = baseUrl.trimEnd('/') + "/"
-        val httpBase = base.toHttpUrlOrNull() ?: throw ImportException("无法解析书目包图片基地址。")
-        val resolved = httpBase.resolve(rel)?.toString() ?: throw ImportException("图片路径无效：$src")
+        val resolved = resolveRelativeUrl(baseUrl, rel)
         val dest = File(stagingDir, rel)
         dest.parentFile?.mkdirs()
         val bytes = downloadBytesBlocking(resolved)
@@ -553,8 +663,25 @@ class BookPackageInstaller(
         return rel
     }
 
+    private fun resolveRelativeUrl(baseUrl: String, rel: String): String {
+        val base = baseUrl.toHttpUrlOrNull() ?: throw ImportException("无法解析书目包图片基地址。")
+        if (base.host.equals("api.github.com", ignoreCase = true) && base.encodedPath.contains("/contents")) {
+            val segments = base.pathSegments.filter { it.isNotBlank() }
+            if (segments.size >= 4 && segments[0] == "repos" && segments[3] == "contents") {
+                val owner = segments[1]
+                val repo = segments[2]
+                val dirPath = segments.drop(4).joinToString("/")
+                val fullPath = listOf(dirPath, rel).filter { it.isNotBlank() }.joinToString("/")
+                val ref = base.queryParameter("ref") ?: "main"
+                return githubContentsApiUrl("$owner/$repo", fullPath, ref)
+            }
+        }
+        val httpBase = (baseUrl.trimEnd('/') + "/").toHttpUrlOrNull() ?: throw ImportException("无法解析书目包图片基地址。")
+        return httpBase.resolve(rel)?.toString() ?: throw ImportException("图片路径无效：$rel")
+    }
+
     private fun downloadBytesBlocking(url: String): ByteArray {
-        val req = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
+        val req = Request.Builder().url(url).withGithubAuth(url).withGithubRawAccept(url).header("User-Agent", USER_AGENT).build()
         client.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) throw ImportException("配图下载失败（HTTP ${resp.code}）：$url")
             val body = resp.body ?: throw ImportException("配图下载为空：$url")

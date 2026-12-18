@@ -1,0 +1,570 @@
+package com.arthistoryquiz.app.ui.practice
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.arthistoryquiz.app.data.model.AnswerMode
+import com.arthistoryquiz.app.data.model.BankData
+import com.arthistoryquiz.app.data.model.PracticeOptions
+import com.arthistoryquiz.app.data.model.Question
+import com.arthistoryquiz.app.data.model.QuestionType
+import com.arthistoryquiz.app.data.model.UserSettings
+import com.arthistoryquiz.app.domain.CustomPracticePlanner
+import com.arthistoryquiz.app.domain.CustomPracticeSpec
+import com.arthistoryquiz.app.domain.CustomScopeType
+import com.arthistoryquiz.app.ui.components.ArtButton
+import com.arthistoryquiz.app.ui.components.ArtButtonStyle
+import com.arthistoryquiz.app.ui.components.ArtIconButton
+import com.arthistoryquiz.app.ui.components.ArtSwitch
+import com.arthistoryquiz.app.ui.components.SystemBackground
+import com.arthistoryquiz.app.ui.components.GlassCard
+import com.arthistoryquiz.app.ui.components.GlassDivider
+import com.arthistoryquiz.app.ui.components.PillTag
+import com.arthistoryquiz.app.ui.components.SectionHeader
+import com.arthistoryquiz.app.ui.components.SegmentedControl
+import com.arthistoryquiz.app.ui.components.glassSurface
+import com.arthistoryquiz.app.ui.components.navigationBarBottomPadding
+import com.arthistoryquiz.app.ui.components.shortUnitTitle
+import com.arthistoryquiz.app.ui.components.statusBarTopPadding
+import com.arthistoryquiz.app.ui.theme.ArtShapes
+import com.arthistoryquiz.app.ui.theme.ArtTheme
+import com.arthistoryquiz.app.ui.theme.ArtType
+import com.arthistoryquiz.app.ui.theme.ButtonSize
+import kotlin.math.abs
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun CustomPracticeScreen(
+    data: BankData,
+    settings: UserSettings,
+    onBack: () -> Unit,
+    onStart: (
+        questions: List<Question>,
+        pool: List<Question>,
+        options: PracticeOptions,
+        summary: String,
+    ) -> Unit,
+) {
+    val colors = ArtTheme.colors
+    BackHandler(onBack = onBack)
+
+    val allUnitKeys = remember(data.units) { data.units.map { "${it.bookId}::${it.id}" }.toSet() }
+    val allKpKeys = remember(data.knowledgePoints) { data.knowledgePoints.map { "${it.bookId}::${it.id}" }.toSet() }
+    var scopeType by remember { mutableStateOf(CustomScopeType.ALL) }
+    var selectedUnits by remember(data.units) { mutableStateOf(allUnitKeys) }
+    var selectedKps by remember(data.knowledgePoints) { mutableStateOf(allKpKeys) }
+    var order by remember { mutableStateOf(QuestionType.entries.toList()) }
+    var enabled by remember {
+        mutableStateOf(QuestionType.entries.associateWith { true })
+    }
+    val initialAvailable = remember(data.questions) {
+        QuestionType.entries.associateWith { type -> data.questions.count { it.type == type } }
+    }
+    var rawCounts by remember {
+        mutableStateOf(QuestionType.entries.associateWith { type -> initialAvailable.getValue(type).coerceIn(0, 10).coerceAtLeast(if (initialAvailable.getValue(type) > 0) 1 else 0) })
+    }
+    var shuffleWithinType by remember { mutableStateOf(true) }
+    var answerMode by remember(settings.defaultAnswerMode) { mutableStateOf(settings.defaultAnswerMode) }
+    val timerChoices = remember(settings.timerSeconds) {
+        (listOf(0, 10, 15, 30, 60) + settings.timerSeconds.coerceIn(0, 300)).distinct()
+            .sortedWith(compareBy({ if (it == 0) -1 else it }))
+    }
+    var timerSeconds by remember(settings.timerSeconds) { mutableIntStateOf(settings.timerSeconds.coerceIn(0, 300)) }
+    var endless by remember { mutableStateOf(false) }
+    val canEndless = answerMode != AnswerMode.RECITE
+
+    val baseSpec = CustomPracticeSpec(
+        scopeType = scopeType,
+        unitKeys = selectedUnits,
+        knowledgePointKeys = selectedKps,
+        orderedTypes = order.filter { enabled[it] == true },
+        typeCounts = emptyMap(),
+        endless = endless && canEndless,
+        shuffleWithinType = shuffleWithinType,
+    )
+    val available = remember(data, scopeType, selectedUnits, selectedKps) {
+        CustomPracticePlanner.availableCounts(data, baseSpec)
+    }
+    val scopePool = remember(data, scopeType, selectedUnits, selectedKps) {
+        CustomPracticePlanner.filterScope(data, baseSpec)
+    }
+    val effectiveCounts = order.associateWith { type ->
+        val avail = available[type] ?: 0
+        when {
+            avail <= 0 -> 0
+            endless && canEndless -> avail
+            else -> (rawCounts[type] ?: 0).coerceIn(1, avail)
+        }
+    }
+    val enabledOrdered = order.filter { enabled[it] == true && (available[it] ?: 0) > 0 }
+    val previewTotal = if (endless && canEndless) scopePool.count { it.type in enabledOrdered } else enabledOrdered.sumOf { effectiveCounts[it] ?: 0 }
+    val summaryOrder = enabledOrdered.joinToString(" → ") { type -> "${type.label.removeSuffix("题")} ${effectiveCounts[type] ?: 0}" }
+
+    fun currentSpec(): CustomPracticeSpec = CustomPracticeSpec(
+        scopeType = scopeType,
+        unitKeys = selectedUnits,
+        knowledgePointKeys = selectedKps,
+        orderedTypes = enabledOrdered,
+        typeCounts = effectiveCounts,
+        endless = endless && canEndless,
+        shuffleWithinType = shuffleWithinType,
+    )
+
+    SystemBackground {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(start = 14.dp, end = 18.dp, top = 8.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ArtIconButton(
+                    icon = Icons.Rounded.ArrowBack,
+                    contentDescription = "返回",
+                    onClick = onBack,
+                    style = ArtButtonStyle.GLASS,
+                    size = 42.dp,
+                )
+                Spacer(Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("自定义组卷", style = ArtType.Title2, color = colors.labelPrimary)
+                    Text("范围、题型、题量与顺序都由你决定", style = ArtType.Caption1, color = colors.labelSecondary)
+                }
+            }
+
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item { SectionHeader(title = "1 · 范围筛选", subtitle = "全部题库 / 按书目单元 / 按知识点（跨书）") }
+                item {
+                    GlassCard(modifier = Modifier.fillMaxWidth(), elevation = 10.dp, padding = PaddingValues(14.dp)) {
+                        SegmentedControl(
+                            items = CustomScopeType.entries.map { it.label },
+                            selectedIndex = scopeType.ordinal,
+                            onSelect = { scopeType = CustomScopeType.entries[it] },
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        when (scopeType) {
+                            CustomScopeType.ALL -> Text(
+                                "将使用全部 ${data.questions.size} 道题，可在下方按题型控制题量与顺序。",
+                                style = ArtType.Footnote,
+                                color = colors.labelSecondary,
+                            )
+                            CustomScopeType.BOOKS -> {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("已选 ${selectedUnits.size} / ${allUnitKeys.size} 个单元", style = ArtType.Caption1Medium, color = colors.labelSecondary, modifier = Modifier.weight(1f))
+                                    SmallTextAction("全选", onClick = { selectedUnits = allUnitKeys })
+                                    Spacer(Modifier.width(10.dp))
+                                    SmallTextAction("清空", onClick = { selectedUnits = emptySet() })
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                data.books.forEachIndexed { bookIndex, book ->
+                                    if (bookIndex > 0) {
+                                        Spacer(Modifier.height(10.dp))
+                                        GlassDivider(inset = 0.dp)
+                                        Spacer(Modifier.height(10.dp))
+                                    }
+                                    val units = data.unitsOfBook(book.id)
+                                    val keys = units.map { "${book.id}::${it.id}" }
+                                    val selectedInBook = keys.count { it in selectedUnits }
+                                    val allInBook = keys.isNotEmpty() && selectedInBook == keys.size
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(book.title, style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.labelPrimary)
+                                            Text("$selectedInBook / ${keys.size} 个单元", style = ArtType.Caption1, color = colors.labelSecondary)
+                                        }
+                                        ArtSwitch(
+                                            checked = allInBook,
+                                            onCheckedChange = { checked ->
+                                                selectedUnits = if (checked) selectedUnits + keys else selectedUnits - keys.toSet()
+                                            },
+                                        )
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        units.forEach { unit ->
+                                            val key = "${book.id}::${unit.id}"
+                                            val selected = key in selectedUnits
+                                            FilterChip(
+                                                text = shortUnitTitle(unit.title),
+                                                selected = selected,
+                                                onClick = {
+                                                    selectedUnits = if (selected) selectedUnits - key else selectedUnits + key
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            CustomScopeType.KNOWLEDGE_POINTS -> {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("已选 ${selectedKps.size} / ${allKpKeys.size} 个知识点", style = ArtType.Caption1Medium, color = colors.labelSecondary, modifier = Modifier.weight(1f))
+                                    SmallTextAction("全选", onClick = { selectedKps = allKpKeys })
+                                    Spacer(Modifier.width(10.dp))
+                                    SmallTextAction("清空", onClick = { selectedKps = emptySet() })
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                if (data.knowledgePoints.isEmpty()) {
+                                    Text("当前书目包没有知识点数据。", style = ArtType.Footnote, color = colors.labelSecondary)
+                                }
+                                data.books.forEach { book ->
+                                    val kps = data.knowledgePoints.filter { it.bookId == book.id }
+                                    if (kps.isNotEmpty()) {
+                                        Text("《${book.title}》 · ${kps.size} 个知识点", style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.SemiBold), color = colors.labelSecondary)
+                                        Spacer(Modifier.height(6.dp))
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            kps.forEach { kp ->
+                                                val key = "${kp.bookId}::${kp.id}"
+                                                FilterChip(
+                                                    text = kp.title,
+                                                    selected = key in selectedKps,
+                                                    onClick = {
+                                                        selectedKps = if (key in selectedKps) selectedKps - key else selectedKps + key
+                                                    },
+                                                )
+                                            }
+                                        }
+                                        Spacer(Modifier.height(10.dp))
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "当前范围内可用：${scopePool.size} 道题",
+                            style = ArtType.Caption1,
+                            color = colors.accent,
+                        )
+                    }
+                }
+
+                item { SectionHeader(title = "2 · 题型、题量与顺序", subtitle = "题量不超过可用数量；上下箭头调整出题先后顺序") }
+                item {
+                    GlassCard(modifier = Modifier.fillMaxWidth(), elevation = 10.dp, padding = PaddingValues(14.dp)) {
+                        order.forEachIndexed { index, type ->
+                            if (index > 0) {
+                                Spacer(Modifier.height(10.dp))
+                                GlassDivider(inset = 0.dp)
+                                Spacer(Modifier.height(10.dp))
+                            }
+                            val avail = available[type] ?: 0
+                            val isEnabled = enabled[type] == true && avail > 0
+                            val effective = effectiveCounts[type] ?: 0
+                            Column {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(26.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isEnabled) colors.accent.copy(alpha = 0.16f) else colors.fillQuaternary),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = "${index + 1}",
+                                            style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.Bold),
+                                            color = if (isEnabled) colors.accent else colors.labelTertiary,
+                                        )
+                                    }
+                                    Spacer(Modifier.width(9.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(type.label, style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold), color = if (avail > 0) colors.labelPrimary else colors.labelTertiary)
+                                        Text("可用 $avail 题", style = ArtType.Caption1, color = colors.labelSecondary)
+                                    }
+                                    ArtIconButton(
+                                        icon = Icons.Rounded.KeyboardArrowUp,
+                                        contentDescription = "上移${type.label}",
+                                        onClick = {
+                                            if (index > 0) {
+                                                val mutable = order.toMutableList()
+                                                val tmp = mutable[index - 1]
+                                                mutable[index - 1] = mutable[index]
+                                                mutable[index] = tmp
+                                                order = mutable
+                                            }
+                                        },
+                                        style = ArtButtonStyle.PLAIN,
+                                        size = 30.dp,
+                                        iconSize = 18.dp,
+                                        enabled = index > 0,
+                                        tint = colors.labelSecondary,
+                                    )
+                                    ArtIconButton(
+                                        icon = Icons.Rounded.KeyboardArrowDown,
+                                        contentDescription = "下移${type.label}",
+                                        onClick = {
+                                            if (index < order.lastIndex) {
+                                                val mutable = order.toMutableList()
+                                                val tmp = mutable[index + 1]
+                                                mutable[index + 1] = mutable[index]
+                                                mutable[index] = tmp
+                                                order = mutable
+                                            }
+                                        },
+                                        style = ArtButtonStyle.PLAIN,
+                                        size = 30.dp,
+                                        iconSize = 18.dp,
+                                        enabled = index < order.lastIndex,
+                                        tint = colors.labelSecondary,
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    ArtSwitch(
+                                        checked = enabled[type] == true && avail > 0,
+                                        onCheckedChange = { checked ->
+                                            enabled = enabled + (type to checked)
+                                        },
+                                        enabled = avail > 0,
+                                    )
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 35.dp)) {
+                                    ArtIconButton(
+                                        icon = Icons.Rounded.Remove,
+                                        contentDescription = "减少${type.label}题量",
+                                        onClick = {
+                                            if (avail > 0) rawCounts = rawCounts + (type to (effective - 1).coerceAtLeast(1))
+                                        },
+                                        style = ArtButtonStyle.TINTED,
+                                        size = 32.dp,
+                                        iconSize = 16.dp,
+                                        enabled = isEnabled && !(endless && canEndless) && effective > 1,
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(
+                                        text = when {
+                                            avail == 0 -> "暂无题目"
+                                            endless && canEndless -> "全部 $avail 题（无尽循环）"
+                                            else -> "$effective 题"
+                                        },
+                                        style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = if (isEnabled) colors.labelPrimary else colors.labelTertiary,
+                                        modifier = Modifier.width(118.dp),
+                                    )
+                                    ArtIconButton(
+                                        icon = Icons.Rounded.Add,
+                                        contentDescription = "增加${type.label}题量",
+                                        onClick = {
+                                            if (avail > 0) rawCounts = rawCounts + (type to (effective + 1).coerceAtMost(avail))
+                                        },
+                                        style = ArtButtonStyle.TINTED,
+                                        size = 32.dp,
+                                        iconSize = 16.dp,
+                                        enabled = isEnabled && !(endless && canEndless) && effective < avail,
+                                    )
+                                    Spacer(Modifier.weight(1f))
+                                    if (isEnabled) {
+                                        PillTag(text = if (endless && canEndless) "循环" else "第 ${index + 1} 组", color = colors.accent)
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        GlassDivider(inset = 0.dp)
+                        Spacer(Modifier.height(12.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("同题型内随机顺序", style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.labelPrimary)
+                                Text("关闭后按题库原始顺序出题；题型之间始终按上面的先后顺序排列", style = ArtType.Caption1, color = colors.labelSecondary)
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            ArtSwitch(checked = shuffleWithinType, onCheckedChange = { shuffleWithinType = it })
+                        }
+                    }
+                }
+
+                item { SectionHeader(title = "3 · 答题设置", subtitle = "答题模式、倒计时与无尽模式") }
+                item {
+                    GlassCard(modifier = Modifier.fillMaxWidth(), elevation = 10.dp, padding = PaddingValues(14.dp)) {
+                        SegmentedControl(
+                            items = AnswerMode.entries.map { it.shortLabel },
+                            selectedIndex = answerMode.ordinal,
+                            onSelect = {
+                                answerMode = AnswerMode.entries[it]
+                                if (answerMode == AnswerMode.RECITE) endless = false
+                            },
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(answerMode.description, style = ArtType.Footnote, color = colors.labelSecondary)
+                        if (answerMode != AnswerMode.RECITE) {
+                            Spacer(Modifier.height(14.dp))
+                            Text("每题倒计时", style = ArtType.Caption1Medium, color = colors.labelSecondary)
+                            Spacer(Modifier.height(6.dp))
+                            val choiceIndex = timerChoices.indexOf(timerSeconds).coerceAtLeast(0)
+                            SegmentedControl(
+                                items = timerChoices.map { if (it == 0) "关闭" else "${it}秒" },
+                                selectedIndex = choiceIndex,
+                                onSelect = { timerSeconds = timerChoices[it] },
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text("超时未选择时底部提示并可跳过当前题目。", style = ArtType.Caption1, color = colors.labelSecondary)
+                        }
+                        if (canEndless) {
+                            Spacer(Modifier.height(14.dp))
+                            GlassDivider(inset = 0.dp)
+                            Spacer(Modifier.height(12.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("无尽模式", style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.labelPrimary)
+                                    Text("忽略题量上限，题池用完后自动补充新一轮乱序题；可在总览结束并查看成绩", style = ArtType.Caption1, color = colors.labelSecondary)
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                ArtSwitch(checked = endless, onCheckedChange = { endless = it })
+                            }
+                        }
+                    }
+                }
+                item { Spacer(Modifier.height(64.dp)) }
+            }
+
+            // Bottom summary bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .glassSurface(
+                        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+                        elevation = 18.dp,
+                    )
+                    .navigationBarsPadding()
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = when {
+                            endless && canEndless -> "无尽模式 · 题池 $previewTotal 题"
+                            else -> "已选 $previewTotal 题"
+                        },
+                        style = ArtType.Headline,
+                        color = colors.labelPrimary,
+                    )
+                    Text(
+                        text = if (summaryOrder.isBlank()) "请至少选择一种有题目的题型" else summaryOrder,
+                        style = ArtType.Caption1,
+                        color = colors.labelSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                ArtButton(
+                    text = if (endless && canEndless) "开始无尽刷题" else "开始练习",
+                    onClick = {
+                        val spec = currentSpec()
+                        val questions = CustomPracticePlanner.buildQuestions(data, spec, seed = System.nanoTime())
+                        if (questions.isNotEmpty()) {
+                            val pool = if (spec.endless) questions else emptyList()
+                            val summary = if (spec.endless) "无尽模式 · 题池 ${questions.size} 题 · $summaryOrder"
+                            else "自定义组卷 · $summaryOrder"
+                            onStart(
+                                questions,
+                                pool,
+                                PracticeOptions(
+                                    answerMode = answerMode,
+                                    timerSeconds = if (answerMode == AnswerMode.RECITE) 0 else timerSeconds,
+                                    endless = spec.endless,
+                                ),
+                                summary,
+                            )
+                        }
+                    },
+                    icon = Icons.Rounded.PlayArrow,
+                    style = ArtButtonStyle.PRIMARY,
+                    size = ButtonSize.MEDIUM,
+                    enabled = previewTotal > 0 && enabledOrdered.isNotEmpty(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SmallTextAction(text: String, onClick: () -> Unit) {
+    Text(
+        text = text,
+        style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.SemiBold),
+        color = ArtTheme.colors.accent,
+        modifier = Modifier
+            .clip(ArtShapes.pill)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+    )
+}
+
+@Composable
+private fun FilterChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = ArtTheme.colors
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .clip(ArtShapes.pill)
+            .background(if (selected) colors.accent.copy(alpha = if (colors.dark) 0.22f else 0.13f) else colors.fillQuaternary)
+            .border(1.dp, if (selected) colors.accent.copy(alpha = 0.6f) else colors.separator, ArtShapes.pill)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    ) {
+        Text(
+            text = text,
+            style = ArtType.Caption1Medium.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
+            color = if (selected) colors.accent else colors.labelSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}

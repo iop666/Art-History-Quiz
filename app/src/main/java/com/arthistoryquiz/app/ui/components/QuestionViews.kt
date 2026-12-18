@@ -185,6 +185,7 @@ fun ExplanationSection(
     data: BankData,
     modifier: Modifier = Modifier,
     onCitationClick: ((Citation) -> Unit)? = null,
+    textScale: Float = 1f,
 ) {
     val colors = ArtTheme.colors
     Column(modifier = modifier.fillMaxWidth()) {
@@ -204,7 +205,11 @@ fun ExplanationSection(
         Spacer(Modifier.height(10.dp))
         Text(
             text = "正确答案：${question.correctAnswerText()}",
-            style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold),
+            style = ArtType.SubheadlineMedium.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontSize = (15f * textScale).coerceIn(13f, 21f).sp,
+                lineHeight = (21f * textScale).coerceIn(18f, 29f).sp,
+            ),
             color = colors.green,
         )
         Spacer(Modifier.height(12.dp))
@@ -228,7 +233,10 @@ fun ExplanationSection(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = point.text,
-                        style = ArtType.Subheadline.copy(lineHeight = 22.sp),
+                        style = ArtType.Subheadline.copy(
+                            fontSize = (15f * textScale).coerceIn(13f, 21f).sp,
+                            lineHeight = (22f * textScale).coerceIn(19f, 31f).sp,
+                        ),
                         color = colors.labelPrimary,
                     )
                     if (point.citations.isNotEmpty()) {

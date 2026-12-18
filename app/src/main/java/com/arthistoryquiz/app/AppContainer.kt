@@ -1,6 +1,7 @@
 package com.arthistoryquiz.app
 
 import android.content.Context
+import com.arthistoryquiz.app.data.ArtBooksCatalogClient
 import com.arthistoryquiz.app.data.BookPackageInstaller
 import com.arthistoryquiz.app.data.QuizRepository
 import com.arthistoryquiz.app.data.SettingsRepository
@@ -20,6 +21,7 @@ class AppContainer(context: Context) {
     val repository: QuizRepository by lazy { QuizRepository(appContext, database) }
     val settingsRepository: SettingsRepository by lazy { SettingsRepository(appContext) }
     val packageInstaller: BookPackageInstaller by lazy { BookPackageInstaller(appContext, repository) }
+    val artBooksCatalog: ArtBooksCatalogClient by lazy { ArtBooksCatalogClient() }
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages = _messages.asSharedFlow()

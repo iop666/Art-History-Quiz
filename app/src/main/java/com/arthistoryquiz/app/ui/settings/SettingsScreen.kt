@@ -19,12 +19,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,13 +48,14 @@ import androidx.compose.ui.unit.dp
 import com.arthistoryquiz.app.BuildConfig
 import com.arthistoryquiz.app.data.SettingsRepository
 import com.arthistoryquiz.app.data.model.AccentChoice
+import com.arthistoryquiz.app.data.model.AnswerMode
 import com.arthistoryquiz.app.data.model.BankData
 import com.arthistoryquiz.app.data.model.ThemeMode
 import com.arthistoryquiz.app.data.model.UserSettings
 import com.arthistoryquiz.app.ui.components.ArtAlertDialog
 import com.arthistoryquiz.app.ui.components.ArtSlider
 import com.arthistoryquiz.app.ui.components.ArtSwitch
-import com.arthistoryquiz.app.ui.components.AuroraBackground
+import com.arthistoryquiz.app.ui.components.SystemBackground
 import com.arthistoryquiz.app.ui.components.GlassCard
 import com.arthistoryquiz.app.ui.components.GlassDivider
 import com.arthistoryquiz.app.ui.components.GlassListRow
@@ -77,6 +80,8 @@ fun SettingsScreen(
     data: BankData,
     settingsRepository: SettingsRepository,
     onOpenImport: () -> Unit,
+    onOpenArtBooks: () -> Unit,
+    onImportBackup: () -> Unit,
     onExportBackup: () -> Unit,
     onClearData: () -> Unit,
     onResetDefaults: () -> Unit,
@@ -88,7 +93,7 @@ fun SettingsScreen(
     var goalSlider by remember { mutableFloatStateOf(settings.dailyGoal.toFloat()) }
     LaunchedEffect(settings.dailyGoal) { goalSlider = settings.dailyGoal.toFloat() }
 
-    AuroraBackground {
+    SystemBackground {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
@@ -232,6 +237,50 @@ fun SettingsScreen(
                         checked = settings.haptics,
                         onChange = { scope.launch { settingsRepository.setHaptics(it) } },
                     )
+                    Spacer(Modifier.height(12.dp))
+                    GlassDivider(inset = 0.dp)
+                    Spacer(Modifier.height(14.dp))
+                    Text("刷题字号", style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.labelPrimary)
+                    Spacer(Modifier.height(4.dp))
+                    Text("答题过程中也可点击右上角“Aa”随时调整，实时保存", style = ArtType.Caption1, color = colors.labelSecondary)
+                    Spacer(Modifier.height(8.dp))
+                    val fontOptions = listOf(0.88f to "小", 1.0f to "标准", 1.16f to "大", 1.32f to "特大")
+                    SegmentedControl(
+                        items = fontOptions.map { it.second },
+                        selectedIndex = fontOptions.indices.minByOrNull { kotlin.math.abs(fontOptions[it].first - settings.practiceFontScale) } ?: 1,
+                        onSelect = { index -> scope.launch { settingsRepository.setPracticeFontScale(fontOptions[index].first) } },
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    GlassDivider(inset = 0.dp)
+                    Spacer(Modifier.height(14.dp))
+                    Text("默认答题模式", style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.labelPrimary)
+                    Spacer(Modifier.height(8.dp))
+                    SegmentedControl(
+                        items = AnswerMode.entries.map { it.shortLabel },
+                        selectedIndex = settings.defaultAnswerMode.ordinal.coerceIn(0, AnswerMode.entries.lastIndex),
+                        onSelect = { scope.launch { settingsRepository.setDefaultAnswerMode(AnswerMode.entries[it]) } },
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    GlassDivider(inset = 0.dp)
+                    Spacer(Modifier.height(14.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("默认每题倒计时", style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.labelPrimary)
+                            Text("超时未选择时底部提示并可跳过当前题目", style = ArtType.Caption1, color = colors.labelSecondary)
+                        }
+                        Text(
+                            text = if (settings.timerSeconds == 0) "关闭" else "${settings.timerSeconds} 秒",
+                            style = ArtType.Headline,
+                            color = colors.accent,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    val timerOptions = (listOf(0, 10, 15, 30, 60) + settings.timerSeconds).distinct().sortedWith(compareBy({ if (it == 0) -1 else it }))
+                    SegmentedControl(
+                        items = timerOptions.map { if (it == 0) "关闭" else "${it}秒" },
+                        selectedIndex = timerOptions.indexOf(settings.timerSeconds).coerceAtLeast(0),
+                        onSelect = { scope.launch { settingsRepository.setTimerSeconds(timerOptions[it]) } },
+                    )
                 }
             }
 
@@ -240,11 +289,28 @@ fun SettingsScreen(
             item {
                 GlassCard(modifier = Modifier.fillMaxWidth(), elevation = 12.dp, padding = PaddingValues(0.dp)) {
                     GlassListRow(
+                        title = "Art-Books 在线书库",
+                        subtitle = "内置私有书库目录：按分类浏览，一键下载并导入/更新书目包",
+                        detail = if (settings.githubToken.isNotBlank()) "Token 已配置" else "未配置 Token",
+                        leading = { SettingIcon(Icons.Rounded.Book, colors.purple) },
+                        showChevron = true,
+                        onClick = onOpenArtBooks,
+                    )
+                    GlassDivider(inset = 62.dp)
+                    GlassListRow(
                         title = "导入书目包",
                         subtitle = "GitHub 仓库 / raw 链接 / Release ZIP / 本地文件",
                         leading = { SettingIcon(Icons.Rounded.Download, colors.accent) },
                         showChevron = true,
                         onClick = onOpenImport,
+                    )
+                    GlassDivider(inset = 62.dp)
+                    GlassListRow(
+                        title = "导入学习数据",
+                        subtitle = "从 JSON 备份恢复进度、错题、收藏与练习，自动检测缺失书目",
+                        leading = { SettingIcon(Icons.Rounded.Upload, colors.teal) },
+                        showChevron = true,
+                        onClick = onImportBackup,
                     )
                     GlassDivider(inset = 62.dp)
                     GlassListRow(
@@ -298,7 +364,7 @@ fun SettingsScreen(
                     AboutLine("设计规范", "iOS 27 · Liquid Glass（本地 Figma 组件库）")
                     AboutLine("数据存储", "全部学习数据仅保存在本机 SQLite")
                     AboutLine("题库格式", "arthistory.book-package/1")
-                    AboutLine("当前题库", "${data.books.size} 本书目 · ${data.units.size} 个单元 · ${data.questions.size} 道题 · ${data.modules.size} 个模块")
+                    AboutLine("当前题库", "${data.books.size} 本书目 · ${data.units.size} 个章节 · ${data.questions.size} 道题 · ${data.knowledgePoints.size} 个知识点 · ${data.modules.size} 个模块")
                 }
             }
             item {

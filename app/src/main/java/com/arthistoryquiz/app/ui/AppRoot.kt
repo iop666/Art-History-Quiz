@@ -3,6 +3,8 @@ package com.arthistoryquiz.app.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -12,6 +14,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -21,6 +24,7 @@ import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,9 +49,14 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.arthistoryquiz.app.AppContainer
+import com.arthistoryquiz.app.data.BackupAnalysis
+import com.arthistoryquiz.app.data.BackupCodec
+import com.arthistoryquiz.app.data.BackupFormatException
+import com.arthistoryquiz.app.data.model.PracticeOptions
 import com.arthistoryquiz.app.data.model.PracticeScope
 import com.arthistoryquiz.app.data.model.UserSettings
-import com.arthistoryquiz.app.ui.components.AuroraBackground
+import com.arthistoryquiz.app.ui.components.ArtAlertDialog
+import com.arthistoryquiz.app.ui.components.SystemBackground
 import com.arthistoryquiz.app.ui.components.FloatingTabBar
 import com.arthistoryquiz.app.ui.components.GlassToast
 import com.arthistoryquiz.app.ui.components.LoadingState
@@ -55,13 +64,17 @@ import com.arthistoryquiz.app.ui.components.TabBarItem
 import com.arthistoryquiz.app.ui.components.statusBarTopPadding
 import com.arthistoryquiz.app.ui.home.HomeScreen
 import com.arthistoryquiz.app.ui.library.BookDetailScreen
+import com.arthistoryquiz.app.ui.library.KnowledgePointsScreen
 import com.arthistoryquiz.app.ui.library.LibraryScreen
+import com.arthistoryquiz.app.ui.practice.CustomPracticeScreen
 import com.arthistoryquiz.app.ui.practice.PracticeScreen
 import com.arthistoryquiz.app.ui.practice.ResultScreen
 import com.arthistoryquiz.app.ui.records.RecordsScreen
+import com.arthistoryquiz.app.ui.settings.ArtBooksSheet
 import com.arthistoryquiz.app.ui.settings.BookImportSheet
 import com.arthistoryquiz.app.ui.settings.SettingsScreen
 import com.arthistoryquiz.app.ui.theme.ArtHistoryTheme
+import com.arthistoryquiz.app.ui.theme.ArtTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -77,10 +90,13 @@ object Routes {
     const val RECORDS = "records"
     const val SETTINGS = "settings"
     const val BOOK = "book/{bookId}"
+    const val KNOWLEDGE = "knowledge/{bookId}"
     const val PRACTICE = "practice/{sessionId}"
     const val RESULT = "result/{sessionId}"
+    const val CUSTOM = "custom-practice"
 
     fun book(bookId: String): String = "book/$bookId"
+    fun knowledge(bookId: String): String = "knowledge/$bookId"
     fun practice(sessionId: String): String = "practice/$sessionId"
     fun result(sessionId: String): String = "result/$sessionId"
 }
@@ -101,6 +117,9 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
 
         var libraryTab by rememberSaveable { mutableIntStateOf(0) }
         var showImportSheet by remember { mutableStateOf(false) }
+        var showArtBooksSheet by remember { mutableStateOf(false) }
+        var pendingBackup by remember { mutableStateOf<BackupAnalysis?>(null) }
+        var backupErrorMessage by remember { mutableStateOf<String?>(null) }
         var toastMessage by remember { mutableStateOf<String?>(null) }
 
         LaunchedEffect(Unit) {
@@ -131,15 +150,19 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
             }
         }
 
-        fun startPractice(scopeRequest: PracticeScope, count: Int?, shuffle: Boolean) {
+        fun startPractice(scopeRequest: PracticeScope, count: Int?, shuffle: Boolean, options: PracticeOptions) {
             scope.launch {
-                val session = container.repository.createSession(scopeRequest, count, shuffle)
+                val session = container.repository.createSession(scopeRequest, count, shuffle, options = options)
                 if (session == null) {
                     container.showMessage("该范围暂时没有题目")
                 } else {
                     navController.navigate(Routes.practice(session.id))
                 }
             }
+        }
+
+        fun openCustomPractice() {
+            navController.navigate(Routes.CUSTOM)
         }
 
         fun toggleFavorite(uid: String) {
@@ -169,9 +192,41 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
             }
         }
 
-        Box(modifier = Modifier.fillMaxSize()) {
+        val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                scope.launch {
+                    try {
+                        val json = withContext(Dispatchers.IO) {
+                            val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                                val out = java.io.ByteArrayOutputStream()
+                                val buffer = ByteArray(16 * 1024)
+                                var total = 0L
+                                while (true) {
+                                    val read = input.read(buffer)
+                                    if (read < 0) break
+                                    total += read
+                                    if (total > 10L * 1024 * 1024) throw BackupFormatException("备份文件超过 10MB 限制。")
+                                    out.write(buffer, 0, read)
+                                }
+                                out.toByteArray()
+                            } ?: throw BackupFormatException("无法读取所选备份文件。")
+                            bytes.toString(Charsets.UTF_8)
+                        }
+                        val installedIds = data.books.map { it.id }.toSet()
+                        pendingBackup = BackupCodec.parse(json, installedIds)
+                    } catch (e: BackupFormatException) {
+                        backupErrorMessage = e.message ?: "备份文件格式不正确。"
+                    } catch (e: Exception) {
+                        backupErrorMessage = "读取备份失败：" + (e.message ?: e.javaClass.simpleName)
+                    }
+                }
+            }
+        }
+
+        val rootBackground = ArtTheme.colors.background
+        Box(modifier = Modifier.fillMaxSize().background(rootBackground)) {
             if (!ready) {
-                AuroraBackground {
+                SystemBackground {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         LoadingState(label = "正在展开书目与题库…", size = 32.dp)
                     }
@@ -212,6 +267,7 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                                 navigateTop(Routes.LIBRARY)
                             },
                             onOpenRecords = { navigateTop(Routes.RECORDS) },
+                            onOpenCustomPractice = ::openCustomPractice,
                             onMessage = container::showMessage,
                         )
                     }
@@ -225,6 +281,7 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                             onOpenBook = { bookId -> navController.navigate(Routes.book(bookId)) },
                             onStartPractice = ::startPractice,
                             onOpenImport = { showImportSheet = true },
+                            onOpenCustomPractice = ::openCustomPractice,
                             onToggleFavorite = ::toggleFavorite,
                             onMessage = container::showMessage,
                         )
@@ -236,6 +293,7 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                             settings = settings,
                             onStartPractice = ::startPractice,
                             onOpenLibrary = { navigateTop(Routes.LIBRARY) },
+                            onOpenCustomPractice = ::openCustomPractice,
                             onToggleFavorite = ::toggleFavorite,
                             onMessage = container::showMessage,
                         )
@@ -247,6 +305,8 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                             data = data,
                             settingsRepository = container.settingsRepository,
                             onOpenImport = { showImportSheet = true },
+                            onOpenArtBooks = { showArtBooksSheet = true },
+                            onImportBackup = { backupPicker.launch(arrayOf("application/json", "text/plain", "*/*")) },
                             onExportBackup = ::exportBackup,
                             onClearData = {
                                 scope.launch {
@@ -271,8 +331,11 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                         BookDetailScreen(
                             bookId = bookId,
                             data = data,
+                            settings = settings,
                             onBack = { navController.popBackStack() },
                             onStartPractice = ::startPractice,
+                            onOpenCustomPractice = ::openCustomPractice,
+                            onOpenKnowledgePoints = { id -> navController.navigate(Routes.knowledge(id)) },
                             onDeleteBook = { id ->
                                 scope.launch {
                                     val removed = container.repository.deleteBook(id)
@@ -285,6 +348,43 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                                 }
                             },
                             onMessage = container::showMessage,
+                        )
+                    }
+
+                    composable(
+                        route = Routes.KNOWLEDGE,
+                        arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
+                    ) { entry ->
+                        val bookId = entry.arguments?.getString("bookId").orEmpty()
+                        KnowledgePointsScreen(
+                            bookId = bookId,
+                            data = data,
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
+
+                    composable(Routes.CUSTOM) {
+                        CustomPracticeScreen(
+                            data = data,
+                            settings = settings,
+                            onBack = { navController.popBackStack() },
+                            onStart = { questions, pool, options, summary ->
+                                scope.launch {
+                                    val session = container.repository.createSessionFromQuestions(
+                                        mode = "CUSTOM",
+                                        title = if (options.endless) "无尽刷题" else "自定义组卷",
+                                        subtitle = summary,
+                                        questions = questions,
+                                        options = options,
+                                        pool = pool,
+                                    )
+                                    if (session == null) {
+                                        container.showMessage("请至少选择一道题目")
+                                    } else {
+                                        navController.navigate(Routes.practice(session.id))
+                                    }
+                                }
+                            },
                         )
                     }
 
@@ -383,6 +483,62 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                     )
                     navController.navigate(Routes.book(summary.bookId))
                 },
+            )
+        }
+
+        if (showArtBooksSheet) {
+            ArtBooksSheet(
+                data = data,
+                settings = settings,
+                catalogClient = container.artBooksCatalog,
+                installer = container.packageInstaller,
+                onSaveToken = { token -> scope.launch { container.settingsRepository.setGithubToken(token) } },
+                onImported = { summary ->
+                    container.showMessage(
+                        if (summary.updated) "已更新《" + summary.title + "》，共 " + summary.questionCount + " 道题"
+                        else "已导入《" + summary.title + "》，共 " + summary.questionCount + " 道题",
+                    )
+                },
+                onDismiss = { showArtBooksSheet = false },
+            )
+        }
+
+        pendingBackup?.let { analysis ->
+            val missingLines = analysis.missingBooks.joinToString("\n") { "·《" + it.title + "》（" + it.id + "）" }
+            val missingMessage = if (analysis.missingBooks.isNotEmpty()) {
+                "\n\n检测到 " + analysis.missingBooks.size + " 本未安装书目：\n" + missingLines +
+                    "\n来自缺失书目的 " + analysis.missingRecords + " 条记录将被跳过；安装对应书目包后可重新导入备份。"
+            } else ""
+            ArtAlertDialog(
+                title = "导入学习数据？",
+                message = "备份包含 " + analysis.totalAttempts + " 条作答、" + analysis.totalFavorites + " 条收藏、" +
+                    analysis.totalProgress + " 条题目进度、" + analysis.totalSessions + " 个练习会话。导入将覆盖当前学习记录（保留题库与设置）。" + missingMessage,
+                confirmText = "确认导入",
+                onConfirm = {
+                    val payload = analysis.payload
+                    pendingBackup = null
+                    scope.launch {
+                        runCatching { container.repository.importLearningBackup(payload) }
+                            .onSuccess { result ->
+                                val skippedNote = if (result.skippedRecords > 0) "，跳过 " + result.skippedRecords + " 条缺失书目记录" else ""
+                                container.showMessage("已恢复 " + result.importedAttempts + " 条作答、" + result.importedFavorites + " 条收藏、" + result.importedProgress + " 条进度" + skippedNote)
+                            }
+                            .onFailure { container.showMessage("导入学习数据失败：" + (it.message ?: "未知错误")) }
+                    }
+                },
+                onDismiss = { pendingBackup = null },
+                icon = Icons.Rounded.Upload,
+            )
+        }
+
+        backupErrorMessage?.let { message ->
+            ArtAlertDialog(
+                title = "备份文件无法导入",
+                message = message,
+                confirmText = "知道了",
+                onConfirm = { backupErrorMessage = null },
+                onDismiss = { backupErrorMessage = null },
+                dismissText = "关闭",
             )
         }
     }

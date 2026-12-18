@@ -10,6 +10,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import com.arthistoryquiz.app.data.model.AccentChoice
+import com.arthistoryquiz.app.data.model.AnswerMode
 import com.arthistoryquiz.app.data.model.ThemeMode
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -46,8 +47,11 @@ class DeviceFlowTest {
             settings.setAutoNext(false)
             settings.setShuffleOptions(true)
             settings.setHaptics(true)
+            settings.setPracticeFontScale(1f)
+            settings.setTimerSeconds(15)
+            settings.setDefaultAnswerMode(AnswerMode.IMMEDIATE)
         }
-        device.executeShellCommand("am start -n com.arthistoryquiz.app/.MainActivity")
+        device.executeShellCommand("am start -f 0x10008000 -n com.arthistoryquiz.app/.MainActivity")
         SystemClock.sleep(900)
         device.waitForIdle()
     }
@@ -193,15 +197,24 @@ class DeviceFlowTest {
     }
 
     private fun scrollToLabel(text: String, substring: Boolean = false) {
-        val deadline = SystemClock.uptimeMillis() + 15_000
+        val deadline = SystemClock.uptimeMillis() + 18_000
+        val cx = device.displayWidth / 2
+        val cy = (device.displayHeight * 0.68f).toInt()
         while (SystemClock.uptimeMillis() < deadline) {
             if (findUiObject(text, substring, 250) != null && findLabel(text, substring) != null) return
-            val scrollable = allNodes().firstOrNull { it.isScrollable && it.isVisibleToUser }
-            if (scrollable != null) {
-                scrollable.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+            val candidates = allNodes().mapNotNull { node ->
+                if (!node.isScrollable || !node.isVisibleToUser) return@mapNotNull null
+                val rect = Rect()
+                node.getBoundsInScreen(rect)
+                if (!rect.contains(cx, cy)) return@mapNotNull null
+                Triple(node, rect.width().toLong() * rect.height().toLong(), "${rect.left},${rect.top},${rect.right},${rect.bottom}")
+            }.distinctBy { it.third }.sortedBy { it.second }
+            // One scroll per step, preferring the smallest (topmost sheet) scrollable under the touch point.
+            candidates.firstOrNull()?.first?.let { scrollable ->
+                runCatching { scrollable.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) }
             }
             device.waitForIdle()
-            SystemClock.sleep(350)
+            SystemClock.sleep(450)
         }
         waitText(text, substring)
     }
@@ -214,54 +227,55 @@ class DeviceFlowTest {
         clickLabel("题库")
         clickLabel("书目")
         waitText("中国美术简史")
+        waitText("外国美术简史")
         shot("02-library-books")
-        clickLabel("中国美术简史")
+        clickLabel("外国美术简史")
         waitText("书目详情")
         shot("03-book-detail")
 
-        scrollToLabel("第四编 五代宋元美术")
-        clickLabel("第四编 五代宋元美术")
+        clickLabel("一键查看全部知识点", substring = true)
+        waitText("知识点总览")
+        waitText("原始美术")
+        shot("04-knowledge-points")
+        clickLabel("返回")
+        waitText("书目详情")
+
+        scrollToLabel("第二章 欧洲中世纪美术")
+        clickLabel("第二章 欧洲中世纪美术")
         waitText("出题顺序")
         clickLabel("顺序练习")
-        shot("04-practice-setup")
-        clickLabel("开始练习 · 全部 5 题")
+        shot("05-practice-setup")
+        clickLabel("开始练习 · 全部 4 题")
 
-        waitText("第 1 / 5 题", substring = true)
-        waitText("郭熙", substring = true)
-        shot("05-practice-question")
+        waitText("第 1 / 4 题", substring = true)
+        waitText("拜占庭", substring = true)
+        shot("06-practice-question")
         clickLabel("收藏本题")
-        clickLabel("《林泉高致》")
+        clickLabel("人物平面化、庄严对称，色彩绚丽并大量使用金色背景")
         waitText("回答正确")
-        shot("06-practice-explanation")
-        clickLabel("第四编 五代宋元美术 · 郭熙与《林泉高致》")
+        shot("07-practice-explanation")
+        scrollToLabel("第二章 欧洲中世纪美术 · 第二节 拜占庭美术")
+        clickLabel("第二章 欧洲中世纪美术 · 第二节 拜占庭美术")
         waitText("解析依据")
-        shot("07-citation-sheet")
+        shot("08-citation-sheet")
         clickLabel("知道了")
         SystemClock.sleep(500)
 
         clickLabel("下一题")
-        waitText("第 2 / 5 题", substring = true)
-        clickLabel("披麻皴")
+        waitText("第 2 / 4 题", substring = true)
+        clickLabel("半圆拱、厚墙、小窗与筒形拱顶或十字拱顶")
         waitText("回答正确")
 
         clickLabel("下一题")
-        waitText("第 3 / 5 题", substring = true)
-        shot("08-practice-multiple")
-        clickLabel("为“元四家”之一")
-        clickLabel("提出“逸笔草草，不求形似”的绘画主张")
-        clickLabel("提交答案（已选 2 项）")
+        waitText("第 3 / 4 题", substring = true)
+        clickLabel("骨架券承重使墙体变薄，可开设大面积彩色玻璃窗，内部高耸明亮")
+        waitText("回答正确")
+
+        clickLabel("下一题")
+        waitText("第 4 / 4 题", substring = true)
+        clickLabel("意大利文艺复兴")
         waitText("回答错误")
         shot("09-practice-wrong")
-
-        clickLabel("下一题")
-        waitText("第 4 / 5 题", substring = true)
-        clickLabel("减笔写意")
-        waitText("回答正确")
-
-        clickLabel("下一题")
-        waitText("第 5 / 5 题", substring = true)
-        clickLabel("正确")
-        waitText("回答正确")
         clickLabel("查看结果")
         waitText("练习报告")
         shot("10-result")
@@ -280,17 +294,18 @@ class DeviceFlowTest {
 
         clickLabel("设置")
         clickLabel("浅色")
-        SystemClock.sleep(600)
+        SystemClock.sleep(700)
         device.waitForIdle()
         shot("14-settings-light")
         clickLabel("首页")
         waitText("艺术史刷题")
         shot("15-home-light")
         clickLabel("题库")
-        waitText("中国美术简史")
+        waitText("外国美术简史")
+        shot("16-library-light")
         clickLabel("导入书目包")
         waitText("从 GitHub 导入")
-        shot("16-import-sheet")
+        shot("17-import-sheet")
 
         runCatching {
             File(outDir, "gfxinfo.txt").writeText(
@@ -298,6 +313,79 @@ class DeviceFlowTest {
             )
             File(outDir, "meminfo.txt").writeText(
                 device.executeShellCommand("dumpsys meminfo com.arthistoryquiz.app"),
+            )
+        }
+    }
+
+    @Test
+    fun practiceModesOverviewTimerAndFontOnDevice() {
+        waitText("艺术史刷题")
+        clickLabel("题库")
+        clickLabel("书目")
+        waitText("外国美术简史")
+        clickLabel("外国美术简史")
+        waitText("书目详情")
+        clickLabel("第一章 原始、古代美术")
+        waitText("出题顺序")
+        clickLabel("延后看答案")
+        clickLabel("顺序练习")
+        clickLabel("10秒")
+        shot("20-setup-deferred")
+        clickLabel("开始练习 · 全部 8 题")
+
+        waitText("第 1 / 8 题", substring = true)
+        // Font sheet: switch to large and close.
+        clickLabel("刷题字号")
+        waitText("实时应用到题干", substring = true)
+        clickLabel("大")
+        clickLabel("完成")
+        SystemClock.sleep(400)
+        shot("21-practice-font-large")
+
+        // Let the 10s countdown expire without choosing, then skip the question.
+        waitText("跳过本题", timeout = 20_000)
+        shot("22-timer-expired-skip")
+        clickLabel("跳过本题")
+        waitText("第 2 / 8 题", substring = true)
+        clickLabel("原始的维纳斯")
+        SystemClock.sleep(500)
+        // Deferred mode never reveals correctness before submission.
+        if (findLabel("回答正确") != null || findLabel("回答错误") != null) {
+            dumpFailure("deferred-revealed")
+            throw AssertionError("Deferred mode must not reveal correctness before submission")
+        }
+
+        // Overview sheet: jump/finish controls and current-question grid.
+        clickLabel("题目总览")
+        waitText("交卷并查看结果")
+        shot("23-practice-overview")
+        clickLabel("交卷并查看结果")
+        waitText("练习报告")
+        waitText("未答 / 跳过")
+        shot("24-deferred-result")
+
+        clickLabel("完成并返回")
+        waitText("艺术史刷题")
+
+        // Recite mode reveals answers and explanations immediately.
+        clickLabel("题库")
+        if (findUiObject("外国美术简史", substring = false, timeout = 2_500) == null) {
+            clickLabel("书目")
+        }
+        waitText("外国美术简史")
+        clickLabel("外国美术简史")
+        waitText("书目详情")
+        clickLabel("第一章 原始、古代美术")
+        waitText("出题顺序")
+        clickLabel("背题模式")
+        clickLabel("开始练习 · 全部 8 题")
+        waitText("第 1 / 8 题", substring = true)
+        waitText("答案与解析")
+        shot("25-recite-mode")
+
+        runCatching {
+            File(outDir, "gfxinfo-modes.txt").writeText(
+                device.executeShellCommand("dumpsys gfxinfo com.arthistoryquiz.app framestats"),
             )
         }
     }

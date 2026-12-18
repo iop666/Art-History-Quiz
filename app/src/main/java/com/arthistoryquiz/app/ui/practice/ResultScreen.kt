@@ -47,7 +47,7 @@ import com.arthistoryquiz.app.domain.StatsCalculator
 import com.arthistoryquiz.app.ui.components.ArtButton
 import com.arthistoryquiz.app.ui.components.ArtButtonStyle
 import com.arthistoryquiz.app.ui.components.ArtIconButton
-import com.arthistoryquiz.app.ui.components.AuroraBackground
+import com.arthistoryquiz.app.ui.components.SystemBackground
 import com.arthistoryquiz.app.ui.components.ConfettiBurst
 import com.arthistoryquiz.app.ui.components.EmptyState
 import com.arthistoryquiz.app.ui.components.GlassCard
@@ -84,7 +84,7 @@ fun ResultScreen(
     var confettiTriggered by remember { mutableStateOf(false) }
 
     if (session == null) {
-        AuroraBackground {
+        SystemBackground {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -108,8 +108,10 @@ fun ResultScreen(
 
     val attempts = remember(data.attempts, sessionId) { data.attempts.filter { it.sessionId == sessionId } }
     val total = session.total.coerceAtLeast(attempts.size).coerceAtLeast(1)
-    val correct = session.correctCount.coerceIn(0, total)
-    val accuracy = if (total == 0) 0f else correct.toFloat() / total
+    val correct = session.correctCount.coerceAtMost(attempts.size).coerceIn(0, total)
+    val wrongCount = attempts.count { !it.isCorrect }
+    val skippedCount = (total - attempts.size).coerceAtLeast(0)
+    val accuracy = correct.toFloat() / total.toFloat()
     val totalTime = attempts.sumOf { it.elapsedMs }
     val wrongUids = attempts.filter { !it.isCorrect }.map { it.questionUid }.distinct()
     val wrongQuestions = wrongUids.mapNotNull { uid -> data.questions.firstOrNull { it.uid == uid } }
@@ -136,7 +138,7 @@ fun ResultScreen(
         if (accuracy >= 0.75f) confettiTriggered = true
     }
 
-    AuroraBackground {
+    SystemBackground {
         Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -210,11 +212,21 @@ fun ResultScreen(
                                 Box(modifier = Modifier.width(0.6.dp).height(44.dp).background(colors.separator))
                                 MetricBlock(
                                     label = "答错",
-                                    value = "${(total - correct).coerceAtLeast(0)}",
-                                    valueColor = if (total - correct > 0) colors.red else colors.labelSecondary,
+                                    value = "$wrongCount",
+                                    valueColor = if (wrongCount > 0) colors.red else colors.labelSecondary,
                                     align = Alignment.CenterHorizontally,
                                     modifier = Modifier.weight(1f),
                                 )
+                                if (skippedCount > 0) {
+                                    Box(modifier = Modifier.width(0.6.dp).height(44.dp).background(colors.separator))
+                                    MetricBlock(
+                                        label = "未答 / 跳过",
+                                        value = "$skippedCount",
+                                        valueColor = colors.orange,
+                                        align = Alignment.CenterHorizontally,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
                                 Box(modifier = Modifier.width(0.6.dp).height(44.dp).background(colors.separator))
                                 MetricBlock(
                                     label = "用时",
@@ -302,9 +314,18 @@ fun ResultScreen(
                                 }
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("全部答对", style = ArtType.Headline, color = colors.labelPrimary)
+                                    Text(
+                                        text = if (skippedCount > 0) "已答题目全部正确" else "全部答对",
+                                        style = ArtType.Headline,
+                                        color = colors.labelPrimary,
+                                    )
                                     Spacer(Modifier.height(2.dp))
-                                    Text("本轮没有错题。想再巩固，可返回首页挑战新一组题目。", style = ArtType.Footnote, color = colors.labelSecondary)
+                                    Text(
+                                        text = if (skippedCount > 0) "本轮有 $skippedCount 题未作答或跳过，可返回首页再挑战一组。"
+                                        else "本轮没有错题。想再巩固，可返回首页挑战新一组题目。",
+                                        style = ArtType.Footnote,
+                                        color = colors.labelSecondary,
+                                    )
                                 }
                             }
                         }

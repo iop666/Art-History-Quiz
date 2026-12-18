@@ -52,6 +52,7 @@ import com.arthistoryquiz.app.data.model.Attempt
 import com.arthistoryquiz.app.data.model.BankData
 import com.arthistoryquiz.app.data.model.Book
 import com.arthistoryquiz.app.data.model.BookUnit
+import com.arthistoryquiz.app.data.model.PracticeOptions
 import com.arthistoryquiz.app.data.model.PracticeScope
 import com.arthistoryquiz.app.data.model.Question
 import com.arthistoryquiz.app.data.model.ScopeKind
@@ -60,7 +61,7 @@ import com.arthistoryquiz.app.domain.StatsCalculator
 import com.arthistoryquiz.app.ui.components.ArtButton
 import com.arthistoryquiz.app.ui.components.ArtButtonStyle
 import com.arthistoryquiz.app.ui.components.ArtIconButton
-import com.arthistoryquiz.app.ui.components.AuroraBackground
+import com.arthistoryquiz.app.ui.components.SystemBackground
 import com.arthistoryquiz.app.ui.components.EmptyState
 import com.arthistoryquiz.app.ui.components.GlassCard
 import com.arthistoryquiz.app.ui.components.GlassDivider
@@ -94,8 +95,9 @@ import kotlin.math.roundToInt
 fun RecordsScreen(
     data: BankData,
     settings: UserSettings,
-    onStartPractice: (PracticeScope, Int?, Boolean) -> Unit,
+    onStartPractice: (PracticeScope, Int?, Boolean, PracticeOptions) -> Unit,
     onOpenLibrary: () -> Unit,
+    onOpenCustomPractice: () -> Unit,
     onToggleFavorite: (String) -> Unit,
     onMessage: (String) -> Unit,
 ) {
@@ -108,7 +110,7 @@ fun RecordsScreen(
         StatsCalculator.compute(data, today)
     }
 
-    AuroraBackground {
+    SystemBackground {
         Column(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
@@ -192,10 +194,16 @@ fun RecordsScreen(
         PracticeSetupSheet(
             scope = scope,
             data = data,
+            defaultAnswerMode = settings.defaultAnswerMode,
+            defaultTimerSeconds = settings.timerSeconds,
             onDismiss = { setupScope = null },
-            onStart = { count, shuffle ->
+            onStart = { count, shuffle, options ->
                 setupScope = null
-                onStartPractice(scope, count, shuffle)
+                onStartPractice(scope, count, shuffle, options)
+            },
+            onOpenCustomBuilder = {
+                setupScope = null
+                onOpenCustomPractice()
             },
             onBlockedMessage = onMessage,
         )

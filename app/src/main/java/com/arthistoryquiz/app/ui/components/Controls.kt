@@ -43,12 +43,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -73,6 +74,17 @@ fun SegmentedControl(
     enabled: Boolean = true,
 ) {
     val colors = ArtTheme.colors
+    val count = items.size.coerceAtLeast(1)
+    val safeSelected = selectedIndex.coerceIn(0, count - 1)
+    val dragState = rememberIndexDragState(safeSelected, count)
+    val activeIndex by remember(safeSelected) {
+        androidx.compose.runtime.derivedStateOf { dragState.activeIndex(safeSelected) }
+    }
+    val pressScale by animateFloatAsState(
+        targetValue = if (dragState.pressed) 0.94f else 1f,
+        animationSpec = if (dragState.pressed) tween(110, easing = PressEaseOut) else tween(300, easing = ReleaseEaseOutBack),
+        label = "segmentedPressScale",
+    )
     val selectedFill = if (colors.dark) Color(0x45FFFFFF) else Color(0xFFFFFFFF)
     Box(
         modifier = modifier
@@ -84,56 +96,82 @@ fun SegmentedControl(
             .padding(3.dp),
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val count = items.size.coerceAtLeast(1)
-            val itemWidth = maxWidth / count
-            val safeIndex = selectedIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
-            val indicatorOffset by animateDpAsState(
-                targetValue = itemWidth * safeIndex,
-                animationSpec = ArtMotion.springDp(),
-                label = "segmentedOffset",
-            )
-            if (items.isNotEmpty()) {
+            val capW = if (count == 1) maxWidth else maxWidth / count + 12.dp
+            val step = if (count > 1) (maxWidth - capW) / (count - 1) else 0.dp
+            val sideGap = if (count > 1) ((capW - step) / 2f).coerceAtLeast(0.dp) else 0.dp
+            val stepPx = with(LocalDensity.current) { step.toPx() }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .indexDragGesture(
+                        state = dragState,
+                        stepPx = stepPx,
+                        selectedIndex = safeSelected,
+                        onSelect = { index -> if (enabled) onSelect(index) },
+                    ),
+            ) {
                 Box(
                     modifier = Modifier
-                        .offset(x = indicatorOffset)
-                        .width(itemWidth)
-                        .fillMaxHeight()
-                        .shadow(3.dp, ArtShapes.pill, ambientColor = colors.glassShadow, spotColor = colors.glassShadow)
-                        .clip(ArtShapes.pill)
-                        .background(selectedFill)
-                        .border(1.dp, colors.glassStrokeTop.copy(alpha = 0.6f), ArtShapes.pill),
-                )
-            }
-            Row(modifier = Modifier.fillMaxSize()) {
-                items.forEachIndexed { index, label ->
-                    val selected = index == selectedIndex
-                    val textColor by animateColorAsState(
-                        targetValue = if (selected) colors.labelPrimary else colors.labelSecondary,
-                        animationSpec = tween(180),
-                        label = "segmentedText",
-                    )
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clip(ArtShapes.pill)
-                            .selectable(
-                                selected = selected,
-                                enabled = enabled,
-                                role = Role.Tab,
-                                onClick = { onSelect(index) },
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = label,
-                            style = ArtType.SubheadlineMedium.copy(
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            ),
-                            color = textColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = pressScale
+                            scaleY = pressScale
+                        },
+                ) {
+                    if (items.isNotEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .width(capW)
+                                .fillMaxHeight()
+                                .graphicsLayer {
+                                    translationX = dragState.displayPosition * stepPx
+                                }
+                                .shadow(3.dp, ArtShapes.pill, ambientColor = colors.glassShadow, spotColor = colors.glassShadow)
+                                .clip(ArtShapes.pill)
+                                .background(selectedFill)
+                                .border(1.dp, colors.glassStrokeTop.copy(alpha = 0.6f), ArtShapes.pill),
                         )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = sideGap),
+                    ) {
+                        items.forEachIndexed { index, label ->
+                            val selected = index == safeSelected
+                            val highlighted = index == activeIndex
+                            val textColor by animateColorAsState(
+                                targetValue = if (highlighted) colors.labelPrimary else colors.labelSecondary,
+                                animationSpec = tween(160),
+                                label = "segmentedText",
+                            )
+                            val interaction = remember(index, label) { MutableInteractionSource() }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clip(ArtShapes.pill)
+                                    .selectable(
+                                        selected = selected,
+                                        interactionSource = interaction,
+                                        indication = null,
+                                        enabled = enabled,
+                                        role = Role.Tab,
+                                        onClick = { if (!selected) onSelect(index) },
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = ArtType.SubheadlineMedium.copy(
+                                        fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Medium,
+                                    ),
+                                    color = textColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -251,7 +289,7 @@ fun ArtSlider(
                     .width((usable * fraction).coerceAtLeast(0.dp))
                     .height(trackHeight)
                     .clip(ArtShapes.pill)
-                    .background(Brush.horizontalGradient(listOf(colors.accent.copy(alpha = 0.72f), colors.accent))),
+                    .background(colors.accent),
             )
             Box(
                 modifier = Modifier
@@ -327,7 +365,7 @@ fun LinearProgressBar(
                     .fillMaxHeight()
                     .fillMaxWidth(shown)
                     .clip(ArtShapes.pill)
-                    .background(Brush.horizontalGradient(listOf(color.copy(alpha = 0.72f), color))),
+                    .background(color),
             )
         }
     }
@@ -366,12 +404,8 @@ fun MasteryRing(
                 style = Stroke(width = strokePx, cap = StrokeCap.Round),
             )
             if (shown > 0.002f) {
-                val brush = Brush.sweepGradient(
-                    colors = listOf(color.copy(alpha = 0.55f), color, color),
-                    center = Offset(this.size.width / 2f, this.size.height / 2f),
-                )
                 drawArc(
-                    brush = brush,
+                    color = color,
                     startAngle = -90f,
                     sweepAngle = 360f * shown,
                     useCenter = false,

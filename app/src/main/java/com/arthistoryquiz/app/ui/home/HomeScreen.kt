@@ -1,6 +1,5 @@
 package com.arthistoryquiz.app.ui.home
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -44,18 +43,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.arthistoryquiz.app.data.model.AnswerMode
 import com.arthistoryquiz.app.data.model.BankData
 import com.arthistoryquiz.app.data.model.ExamType
+import com.arthistoryquiz.app.data.model.PracticeOptions
 import com.arthistoryquiz.app.data.model.PracticeScope
 import com.arthistoryquiz.app.data.model.PracticeSession
 import com.arthistoryquiz.app.data.model.ScopeKind
@@ -65,7 +63,7 @@ import com.arthistoryquiz.app.domain.StatsCalculator
 import com.arthistoryquiz.app.ui.components.ArtButton
 import com.arthistoryquiz.app.ui.components.ArtButtonStyle
 import com.arthistoryquiz.app.ui.components.ArtworkImage
-import com.arthistoryquiz.app.ui.components.AuroraBackground
+import com.arthistoryquiz.app.ui.components.SystemBackground
 import com.arthistoryquiz.app.ui.components.BookCoverArt
 import com.arthistoryquiz.app.ui.components.GlassCard
 import com.arthistoryquiz.app.ui.components.GlassDivider
@@ -93,13 +91,19 @@ import kotlin.math.roundToInt
 fun HomeScreen(
     data: BankData,
     settings: UserSettings,
-    onStartPractice: (PracticeScope, Int?, Boolean) -> Unit,
+    onStartPractice: (PracticeScope, Int?, Boolean, PracticeOptions) -> Unit,
     onResumePractice: (String) -> Unit,
     onOpenBook: (String) -> Unit,
     onOpenLibrary: (Int) -> Unit,
     onOpenRecords: () -> Unit,
+    onOpenCustomPractice: () -> Unit,
     onMessage: (String) -> Unit,
 ) {
+    val defaultOptions = PracticeOptions(
+        answerMode = settings.defaultAnswerMode,
+        timerSeconds = if (settings.defaultAnswerMode == AnswerMode.RECITE) 0 else settings.timerSeconds,
+        endless = false,
+    )
     val colors = ArtTheme.colors
     val today = LocalDate.now()
     val stats = remember(data.progress, data.attempts, data.favorites, data.questions, today) {
@@ -115,7 +119,7 @@ fun HomeScreen(
     }
     var setupScope by remember { mutableStateOf<PracticeScope?>(null) }
 
-    AuroraBackground {
+    SystemBackground {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
@@ -160,6 +164,7 @@ fun HomeScreen(
             item {
                 if (activeSession != null) {
                     ResumeHero(
+                        data = data,
                         session = activeSession,
                         onResume = { onResumePractice(activeSession.id) },
                     )
@@ -179,6 +184,7 @@ fun HomeScreen(
                                     ),
                                     10,
                                     true,
+                                    defaultOptions,
                                 )
                             }
                         },
@@ -267,6 +273,11 @@ fun HomeScreen(
                                 ),
                                 1,
                                 false,
+                                PracticeOptions(
+                                    answerMode = AnswerMode.IMMEDIATE,
+                                    timerSeconds = settings.timerSeconds,
+                                    endless = false,
+                                ),
                             )
                         },
                     )
@@ -375,10 +386,16 @@ fun HomeScreen(
         PracticeSetupSheet(
             scope = scope,
             data = data,
+            defaultAnswerMode = settings.defaultAnswerMode,
+            defaultTimerSeconds = settings.timerSeconds,
             onDismiss = { setupScope = null },
-            onStart = { count, shuffle ->
+            onStart = { count, shuffle, options ->
                 setupScope = null
-                onStartPractice(scope, count, shuffle)
+                onStartPractice(scope, count, shuffle, options)
+            },
+            onOpenCustomBuilder = {
+                setupScope = null
+                onOpenCustomPractice()
             },
             onBlockedMessage = onMessage,
         )
@@ -421,43 +438,31 @@ private fun GoalHero(
 ) {
     val colors = ArtTheme.colors
     val fraction = (todayCount.toFloat() / goal.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
-    val shape = RoundedCornerShape(32.dp)
-    val tertiary = lerp(colors.accent, Color(0xFF6B46E8), 0.42f)
+    val shape = ArtShapes.cardLarge
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(22.dp, shape, ambientColor = colors.accent.copy(alpha = 0.38f), spotColor = colors.accent.copy(alpha = 0.38f))
             .clip(shape)
-            .background(Brush.linearGradient(listOf(colors.accentStrong, colors.accent, tertiary)))
-            .border(
-                1.dp,
-                Brush.linearGradient(listOf(Color.White.copy(alpha = 0.5f), Color.White.copy(alpha = 0.06f))),
-                shape,
-            ),
+            .background(colors.groupedSecondary),
     ) {
-        Canvas(modifier = Modifier.matchParentSize()) {
-            drawCircle(color = Color.White.copy(alpha = 0.08f), radius = size.width * 0.38f, center = Offset(size.width * 0.96f, -size.height * 0.08f))
-            drawCircle(color = Color.White.copy(alpha = 0.06f), radius = size.width * 0.24f, center = Offset(size.width * 0.74f, size.height * 0.95f))
-            drawCircle(color = Color.White.copy(alpha = 0.05f), radius = size.width * 0.16f, center = Offset(size.width * 0.05f, size.height * 1.05f))
-        }
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("今日学习", style = ArtType.Caption1Medium, color = Color.White.copy(alpha = 0.78f))
+                Text("今日学习", style = ArtType.Caption1Medium, color = colors.labelSecondary)
                 Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         text = todayCount.toString(),
                         style = ArtType.Metric.copy(fontSize = 38.sp, lineHeight = 42.sp),
-                        color = Color.White,
+                        color = colors.labelPrimary,
                     )
                     Spacer(Modifier.width(5.dp))
                     Text(
                         text = "/ $goal 题",
                         style = ArtType.Title3,
-                        color = Color.White.copy(alpha = 0.78f),
+                        color = colors.labelSecondary,
                         modifier = Modifier.padding(bottom = 4.dp),
                     )
                 }
@@ -465,14 +470,14 @@ private fun GoalHero(
                 Text(
                     text = if (todayCount >= goal) "今日目标已达成，保持节奏" else "再刷 ${goal - todayCount} 题达成今日目标",
                     style = ArtType.Footnote,
-                    color = Color.White.copy(alpha = 0.84f),
+                    color = colors.labelSecondary,
                 )
                 Spacer(Modifier.height(14.dp))
                 ArtButton(
                     text = "开始刷题",
                     onClick = onStart,
                     icon = Icons.Rounded.PlayArrow,
-                    style = ArtButtonStyle.ON_HERO,
+                    style = ArtButtonStyle.PRIMARY,
                     size = ButtonSize.MEDIUM,
                 )
             }
@@ -481,16 +486,16 @@ private fun GoalHero(
                 progress = fraction,
                 size = 94.dp,
                 strokeWidth = 9.dp,
-                color = Color.White,
-                trackColor = Color.White.copy(alpha = 0.22f),
+                color = colors.accent,
+                trackColor = colors.fillTertiary,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = "${(fraction * 100).roundToInt()}%",
                         style = ArtType.Title3.copy(fontWeight = FontWeight.Bold),
-                        color = Color.White,
+                        color = colors.labelPrimary,
                     )
-                    Text("今日", style = ArtType.Caption2, color = Color.White.copy(alpha = 0.72f))
+                    Text("今日", style = ArtType.Caption2, color = colors.labelSecondary)
                 }
             }
         }
@@ -499,47 +504,46 @@ private fun GoalHero(
 
 @Composable
 private fun ResumeHero(
+    data: BankData,
     session: PracticeSession,
     onResume: () -> Unit,
 ) {
     val colors = ArtTheme.colors
-    val shape = RoundedCornerShape(32.dp)
-    val fraction = if (session.total == 0) 0f else session.currentIndex.toFloat() / session.total
-    val deep = lerp(colors.accentStrong, Color(0xFF1B1F3B), 0.38f)
+    val shape = ArtShapes.cardLarge
+    val processed = data.sessionProcessedCount(session.id)
+    val fraction = if (session.total == 0) 0f else processed.toFloat() / session.total
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(22.dp, shape, ambientColor = colors.accent.copy(alpha = 0.35f), spotColor = colors.accent.copy(alpha = 0.35f))
             .clip(shape)
-            .background(Brush.linearGradient(listOf(deep, colors.accentStrong, colors.accent)))
-            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.48f), Color.White.copy(alpha = 0.05f))), shape),
+            .background(colors.groupedSecondary),
     ) {
-        Canvas(modifier = Modifier.matchParentSize()) {
-            drawCircle(color = Color.White.copy(alpha = 0.07f), radius = size.width * 0.4f, center = Offset(size.width * 0.94f, 0f))
-            drawCircle(color = Color.White.copy(alpha = 0.05f), radius = size.width * 0.22f, center = Offset(size.width * 0.7f, size.height))
-        }
         Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
-            Text("继续上次练习", style = ArtType.Caption1Medium, color = Color.White.copy(alpha = 0.78f))
+            Text("继续上次练习", style = ArtType.Caption1Medium, color = colors.labelSecondary)
             Spacer(Modifier.height(5.dp))
             Text(
                 text = session.title,
                 style = ArtType.Title2,
-                color = Color.White,
+                color = colors.labelPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "已完成 ${session.currentIndex} / ${session.total} 题 · 答对 ${session.correctCount} 题",
+                text = if (session.answerMode == AnswerMode.RECITE) {
+                    "已浏览 ${(session.currentIndex + 1).coerceAtMost(session.total)} / ${session.total} 题 · 背题模式"
+                } else {
+                    "已完成 $processed / ${session.total} 题 · 答对 ${session.correctCount} 题"
+                },
                 style = ArtType.Footnote,
-                color = Color.White.copy(alpha = 0.84f),
+                color = colors.labelSecondary,
             )
             Spacer(Modifier.height(12.dp))
             LinearProgressBar(
                 progress = fraction,
                 height = 6.dp,
-                color = Color.White,
-                trackColor = Color.White.copy(alpha = 0.22f),
+                color = colors.accent,
+                trackColor = colors.fillTertiary,
             )
             Spacer(Modifier.height(15.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -547,14 +551,14 @@ private fun ResumeHero(
                     text = "继续练习",
                     onClick = onResume,
                     icon = Icons.Rounded.PlayArrow,
-                    style = ArtButtonStyle.ON_HERO,
+                    style = ArtButtonStyle.PRIMARY,
                     size = ButtonSize.MEDIUM,
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(
                     text = session.subtitle,
                     style = ArtType.Caption1,
-                    color = Color.White.copy(alpha = 0.72f),
+                    color = colors.labelSecondary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )

@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arthistoryquiz.app.ui.theme.ArtShapes
@@ -53,6 +54,7 @@ fun ArtTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions(imeAction = if (singleLine) ImeAction.Done else ImeAction.Default),
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     minHeight: Int = 50,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     val colors = ArtTheme.colors
     val interaction = remember { MutableInteractionSource() }
@@ -73,6 +75,7 @@ fun ArtTextField(
         enabled = enabled,
         singleLine = singleLine,
         textStyle = ArtType.Body.copy(color = colors.labelPrimary),
+        visualTransformation = visualTransformation,
         cursorBrush = SolidColor(colors.accent),
         interactionSource = interaction,
         keyboardOptions = keyboardOptions,

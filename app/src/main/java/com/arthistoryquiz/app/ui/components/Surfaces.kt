@@ -1,14 +1,7 @@
 package com.arthistoryquiz.app.ui.components
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,8 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -41,10 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.arthistoryquiz.app.ui.theme.ArtShapes
 import com.arthistoryquiz.app.ui.theme.ArtTheme
 
-/**
- * Liquid Glass base surface derived from the iOS 27 Materials kit:
- * translucent fill, specular top/bottom stroke and a soft ambient shadow.
- */
+/** Translucent material surface with a restrained stroke and ambient shadow. */
 @Composable
 fun Modifier.glassSurface(
     shape: Shape = ArtShapes.card,
@@ -67,13 +55,11 @@ fun Modifier.glassSurface(
     }
     modifier = modifier
         .clip(shape)
-        .background(Brush.verticalGradient(listOf(top, bottom)))
+        .background(top)
     if (border) {
         modifier = modifier.border(
             width = 1.dp,
-            brush = Brush.linearGradient(
-                listOf(colors.glassStrokeTop, colors.glassStrokeBottom),
-            ),
+            color = colors.glassStrokeTop.copy(alpha = minOf(colors.glassStrokeTop.alpha, 0.36f)),
             shape = shape,
         )
     }
@@ -135,50 +121,14 @@ fun GlassCard(
     }
 }
 
-/**
- * Soft, slowly drifting color field behind glass surfaces so translucency reads clearly.
- * Only the draw phase reads the animated phase, keeping recomposition costs at zero.
- */
+/** Neutral system background behind grouped content and translucent materials. */
 @Composable
-fun AuroraBackground(
+fun SystemBackground(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = ArtTheme.colors
-    val transition = rememberInfiniteTransition(label = "aurora")
-    val phase = transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 21000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "auroraPhase",
-    )
     Box(modifier = modifier.fillMaxSize().background(colors.background)) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val p = phase.value
-            val w = size.width
-            val h = size.height
-            val blueAlpha = if (colors.dark) 0.27f else 0.20f
-            val warmAlpha = if (colors.dark) 0.13f else 0.14f
-            val violetAlpha = if (colors.dark) 0.14f else 0.10f
-
-            fun blob(color: Color, cx: Float, cy: Float, radius: Float) {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(color, color.copy(alpha = color.alpha * 0.35f), Color.Transparent),
-                        center = Offset(cx, cy),
-                        radius = radius,
-                    ),
-                    radius = radius,
-                    center = Offset(cx, cy),
-                )
-            }
-            blob(colors.accent.copy(alpha = blueAlpha), w * (0.05f + 0.14f * p), h * (0.02f + 0.05f * p), w * 0.86f)
-            blob(colors.orange.copy(alpha = warmAlpha), w * (0.98f - 0.18f * p), h * (0.15f + 0.07f * p), w * 0.70f)
-            blob(colors.purple.copy(alpha = violetAlpha), w * (0.42f + 0.20f * (p - 0.5f)), h * (0.58f - 0.06f * p), w * 0.78f)
-        }
         content()
     }
 }

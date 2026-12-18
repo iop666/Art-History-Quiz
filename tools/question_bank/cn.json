@@ -1,0 +1,1819 @@
+[
+  {
+    "id": "cn-001",
+    "unit": "cn-p1-c1",
+    "sections": [
+      4
+    ],
+    "type": "single",
+    "stem": "仰韶文化半坡类型彩陶的代表器物“人面鱼纹彩陶盆”，其装饰纹样主要绘于器物的哪一部位？",
+    "options": [
+      "器物内壁",
+      "器物外壁腹部",
+      "器物底部外侧",
+      "器物口沿上面"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "仰韶文化半坡类型彩陶以细泥红陶为主，人面鱼纹彩陶盆的纹饰绘于敞口盆的内壁，可能与图腾信仰或巫术仪式有关。",
+        "sections": [
+          4,
+          5
+        ]
+      },
+      {
+        "text": "仰韶彩陶常见鱼纹、人面纹和几何纹，器形与纹样的组合反映了新石器时代渔猎经济与审美意识的发展。",
+        "sections": [
+          4
+        ]
+      }
+    ],
+    "tip": "记忆要点：人面鱼纹在盆内壁。",
+    "difficulty": 1,
+    "difficultyIndex": 32,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "origins-art",
+      "chinese-craft"
+    ]
+  },
+  {
+    "id": "cn-002",
+    "unit": "cn-p1-c2",
+    "sections": [
+      1
+    ],
+    "type": "single",
+    "stem": "商周青铜礼器造型厚重、纹饰繁缛，其中商代晚期代表性重器“司母戊鼎”（后母戊鼎）主要体现了青铜器的哪种社会功能？",
+    "options": [
+      "日常生活炊煮用具",
+      "王权与礼制的象征",
+      "农业生产工具",
+      "单纯赏玩的陈设品"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": [
+      {
+        "text": "青铜礼器在商周社会是等级、权力与祭祀礼制的物化象征，所谓“藏礼于器”；司母戊鼎体量巨大、铸造成熟，体现了商代晚期青铜礼器的高超水平与王权礼制功能。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "商代青铜器种类趋于完备，包括礼器、乐器、兵器、工具及车马器等，其中礼器居于核心地位。",
+        "sections": [
+          1
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 48,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "ancient-civilizations",
+      "chinese-craft",
+      "sculpture-art"
+    ]
+  },
+  {
+    "id": "cn-003",
+    "unit": "cn-p2-c1",
+    "sections": [
+      3
+    ],
+    "type": "single",
+    "stem": "湖南长沙马王堆一号汉墓出土的“T”字形帛画，其主题内容主要表现的是？",
+    "options": [
+      "墓主生活宴饮场景",
+      "引魂升天与天上、人间、地下三界",
+      "战争凯旋场面",
+      "农耕纺织生产过程"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": [
+      {
+        "text": "马王堆一号汉墓出土的T字形帛画上部绘天上世界，中部绘墓主人出行及侍从，下部绘地下与神话形象，具有引魂升天的丧葬观念与神话色彩。",
+        "sections": [
+          3
+        ]
+      },
+      {
+        "text": "汉代帛画线条流畅、设色浓丽，是研究汉代绘画水平与丧葬信仰的重要实物资料。",
+        "sections": [
+          3
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 55,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "portrait-art",
+      "chinese-painting"
+    ]
+  },
+  {
+    "id": "cn-004",
+    "unit": "cn-p2-c2",
+    "sections": [
+      1
+    ],
+    "type": "single",
+    "stem": "汉代画像石主要是用于哪类建筑上的装饰性石刻？",
+    "options": [
+      "宫殿正殿的屋顶",
+      "墓室、祠堂、石阙等丧葬祭祀建筑",
+      "城市桥梁栏杆",
+      "佛教石窟寺中心塔柱"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": [
+      {
+        "text": "汉画像石是汉代墓室、祠堂、石阙等丧葬祭祀建筑上的装饰性石刻，山东、河南、陕西、四川等地发现最为丰富。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "画像石题材涵盖神话传说、历史故事、现实生活与祥瑞图案，采用线刻、浅浮雕等手法，具有绘画与雕塑结合的特点。",
+        "sections": [
+          1
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 45,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "chinese-painting",
+      "sculpture-art",
+      "religious-art"
+    ]
+  },
+  {
+    "id": "cn-005",
+    "unit": "cn-p2-c3",
+    "sections": [
+      2
+    ],
+    "type": "single",
+    "stem": "汉代书体演变中，隶书逐渐成熟并成为官方通行书体，其字形与笔画的典型特征是？",
+    "options": [
+      "字形修长、笔画圆转、具象形意味",
+      "字形扁方、横画出现蚕头燕尾、一波三折",
+      "字形方正、笔画平直、横细竖粗",
+      "字字独立、笔画连绵、飞动奔放"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": [
+      {
+        "text": "隶书由篆书演变而来，汉代成熟后的隶书字形扁方，横画起笔如蚕头、收笔似燕尾，波磔分明，结构平稳舒展。",
+        "sections": [
+          2
+        ]
+      },
+      {
+        "text": "隶变是汉字发展史上的重要转折，使汉字由古文字阶段进入今文字阶段，书写效率显著提高。",
+        "sections": [
+          1,
+          2
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 42,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "chinese-calligraphy",
+      "art-theory"
+    ]
+  },
+  {
+    "id": "cn-006",
+    "unit": "cn-p2-c4",
+    "sections": [
+      1
+    ],
+    "type": "single",
+    "stem": "秦始皇陵兵马俑的艺术特色，下列表述最准确的是？",
+    "options": [
+      "高度程式化、人物形象千篇一律",
+      "规模宏大、写实性强、人物神态各异且排列严整",
+      "以夸张变形和抽象几何形为主",
+      "以佛教造像仪轨为依据"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": [
+      {
+        "text": "秦始皇陵兵马俑以数量众多、排列严整的军阵形式呈现，陶俑比例准确、写实性强，面容神态与服饰细节各不相同。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "兵马俑将雕塑与实用军阵观念结合，体现了秦代统一帝国的恢宏气势与高超的陶塑工艺水平。",
+        "sections": [
+          1
+        ]
+      }
+    ],
+    "difficulty": 1,
+    "difficultyIndex": 38,
+    "examTypes": [
+      "daily",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "sculpture-art",
+      "chinese-craft"
+    ]
+  },
+  {
+    "id": "cn-007",
+    "unit": "cn-p2-c5",
+    "sections": [
+      1,
+      2
+    ],
+    "type": "single",
+    "stem": "关于秦汉都城与宫苑建筑的主要特点，下列表述正确的是？",
+    "options": [
+      "规模宏大，盛行高台建筑与大型宫苑",
+      "以小型封闭式四合院为唯一形式",
+      "普遍采用砖石拱券结构取代木构",
+      "宗教寺塔成为城市建筑主体"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "秦汉都城与宫苑规模宏大，宫殿多建于高台之上以彰显皇权，如上林苑等皇家苑囿规模空前。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "秦汉建筑以木构架为主体，结合夯土台基与高台建筑，形成雄浑质朴的时代风格。",
+        "sections": [
+          1,
+          3
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 55,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "chinese-architecture"
+    ]
+  },
+  {
+    "id": "cn-008",
+    "unit": "cn-p2-c6",
+    "sections": [
+      3
+    ],
+    "type": "single",
+    "stem": "西汉长信宫灯在青铜工艺与设计上的突出成就是？",
+    "options": [
+      "采用失蜡法一次铸成不可拆卸的整体",
+      "灯体可拆卸、灯罩可开合调节光照，并能导烟保持室内清洁",
+      "以釉下彩绘装饰灯身",
+      "完全仿照青铜礼器造型而忽视实用功能"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": [
+      {
+        "text": "长信宫灯通体鎏金，造型为宫女执灯，灯体可拆卸，灯罩可开合调节灯光方向与亮度；宫女右臂与中空身躯构成烟道，将烟气导入体内，兼具实用与环保意识。",
+        "sections": [
+          3
+        ]
+      },
+      {
+        "text": "它体现了汉代青铜工艺在造型、分铸焊接与实用功能设计上的高度水平。",
+        "sections": [
+          3
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 52,
+    "examTypes": [
+      "daily",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "chinese-craft",
+      "craft-design"
+    ]
+  },
+  {
+    "id": "cn-009",
+    "unit": "cn-p3-c1",
+    "sections": [
+      1
+    ],
+    "type": "single",
+    "stem": "东晋画家顾恺之在人物画创作中强调“传神写照，正在阿堵中”，“阿堵”指的是？",
+    "options": [
+      "衣纹褶皱",
+      "眼睛",
+      "手势姿态",
+      "背景环境"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": [
+      {
+        "text": "“阿堵”是六朝口语“这个”之意，顾恺之认为人物传神的关键在眼睛，因此点睛极为审慎，体现其“以形写神”的绘画主张。",
+        "sections": [
+          1,
+          3
+        ]
+      },
+      {
+        "text": "顾恺之线条紧劲连绵，如春蚕吐丝，被称为“高古游丝描”，传世摹本有《女史箴图》《洛神赋图》。",
+        "sections": [
+          1
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 45,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "portrait-art",
+      "chinese-painting",
+      "art-theory"
+    ]
+  },
+  {
+    "id": "cn-010",
+    "unit": "cn-p3-c2",
+    "sections": [
+      1
+    ],
+    "type": "single",
+    "stem": "唐代画家吴道子被后世尊称为“画圣”，其人物画线条与风格的典型特点是？",
+    "options": [
+      "工细匀整、设色浓艳的院体工笔",
+      "笔势遒劲飘举，衣纹有迎风飞舞之感，世称“吴带当风”",
+      "以没骨法直接点染人物面部",
+      "以干笔皴擦表现人物衣纹"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": [
+      {
+        "text": "吴道子擅画道释人物与壁画，用笔遒劲奔放，衣纹线条富有运动感，形成“吴带当风”的典型风格，与北齐曹仲达“曹衣出水”并称。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "吴道子一生创作大量寺观壁画，被后世尊为“画圣”，对唐代及后世人物画影响深远。",
+        "sections": [
+          1
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 52,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "portrait-art",
+      "chinese-painting",
+      "religious-art"
+    ]
+  },
+  {
+    "id": "cn-011",
+    "unit": "cn-p3-c2",
+    "sections": [
+      2
+    ],
+    "type": "single",
+    "stem": "唐代诗人王维在山水画史上的重要贡献是？",
+    "options": [
+      "创立体面透视的画法",
+      "以水墨渲染表现山水，被后世推为文人画（南宗）之祖",
+      "创立青绿山水金碧辉煌的样式",
+      "以界面法精确描绘楼阁建筑"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": [
+      {
+        "text": "王维善画山水，创水墨渲染之法，画风简淡萧疏、富有诗意，苏轼称其“诗中有画，画中有诗”。",
+        "sections": [
+          2
+        ]
+      },
+      {
+        "text": "明代董其昌在南北宗论中把王维推为南宗文人画之祖；青绿山水代表则为李思训、李昭道父子。",
+        "sections": [
+          2
+        ]
+      }
+    ],
+    "difficulty": 3,
+    "difficultyIndex": 62,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "landscape-nature",
+      "chinese-painting",
+      "art-theory"
+    ]
+  },
+  {
+    "id": "cn-012",
+    "unit": "cn-p3-c3",
+    "sections": [
+      2
+    ],
+    "type": "single",
+    "stem": "唐代楷书名家辈出，颜真卿与柳公权的书法并称“颜筋柳骨”，下列属于颜真卿代表作的是？",
+    "options": [
+      "《兰亭序》",
+      "《多宝塔感应碑》",
+      "《玄秘塔碑》",
+      "《九成宫醴泉铭》"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": [
+      {
+        "text": "颜真卿楷书端庄雄伟、笔力浑厚，史称“颜筋”，代表作有《多宝塔感应碑》《颜勤礼碑》等；柳公权楷书骨力遒劲，代表作《玄秘塔碑》，并称“颜筋柳骨”。",
+        "sections": [
+          2
+        ]
+      },
+      {
+        "text": "《兰亭序》为东晋王羲之行书代表作，《九成宫醴泉铭》为初唐欧阳询楷书代表作。",
+        "sections": [
+          1,
+          2
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 50,
+    "examTypes": [
+      "daily",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "chinese-calligraphy",
+      "art-theory"
+    ]
+  },
+  {
+    "id": "cn-013",
+    "unit": "cn-p3-c4",
+    "sections": [
+      2
+    ],
+    "type": "single",
+    "stem": "唐太宗昭陵墓前浮雕“昭陵六骏”所纪念的内容是？",
+    "options": [
+      "唐太宗征战时乘坐的六匹战马",
+      "六位开国功臣的肖像",
+      "六位高僧译经事迹",
+      "六种外来贡兽"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "昭陵六骏是唐太宗为纪念自己征战时先后骑乘的六匹战马而命人刻制的浮雕，原置于昭陵北阙。",
+        "sections": [
+          2
+        ]
+      },
+      {
+        "text": "六骏造型写实、动态各异，体现了唐代陵墓雕塑的高超水平；其中两骏流失海外，其余藏于西安碑林博物馆等。",
+        "sections": [
+          2
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 48,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "sculpture-art",
+      "religious-art"
+    ]
+  },
+  {
+    "id": "cn-014",
+    "unit": "cn-p3-c5",
+    "sections": [
+      2
+    ],
+    "type": "single",
+    "stem": "位于甘肃敦煌、集建筑、雕塑与壁画于一体，被誉为“沙漠中的美术馆”的佛教石窟是？",
+    "options": [
+      "云冈石窟",
+      "龙门石窟",
+      "莫高窟",
+      "麦积山石窟"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": [
+      {
+        "text": "莫高窟位于甘肃敦煌鸣沙山东麓，开凿于十六国时期，历经北魏、隋唐至元代不断营建，是规模宏大、内容丰富的佛教艺术宝库。",
+        "sections": [
+          2
+        ]
+      },
+      {
+        "text": "莫高窟保存大量壁画与彩塑，生动反映了中古时期的社会生活、宗教信仰与中外文化交流。",
+        "sections": [
+          2
+        ]
+      }
+    ],
+    "difficulty": 1,
+    "difficultyIndex": 36,
+    "examTypes": [
+      "daily",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "religious-art",
+      "sculpture-art"
+    ]
+  },
+  {
+    "id": "cn-015",
+    "unit": "cn-p3-c6",
+    "sections": [
+      2
+    ],
+    "type": "single",
+    "stem": "唐代为保存玄奘从印度带回的佛经而修建的佛塔是？",
+    "options": [
+      "大雁塔",
+      "应县木塔",
+      "嵩岳寺塔",
+      "开封铁塔"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "大雁塔位于唐长安大慈恩寺内，为保存玄奘自印度取回的佛经而建，是唐代佛塔与楼阁式砖塔的重要代表。",
+        "sections": [
+          2
+        ]
+      },
+      {
+        "text": "嵩岳寺塔为北魏密檐式砖塔代表；应县木塔为辽代木构楼阁式塔；开封铁塔为北宋琉璃砖塔。",
+        "sections": [
+          2
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 55,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "chinese-architecture",
+      "religious-art"
+    ]
+  },
+  {
+    "id": "cn-016",
+    "unit": "cn-p3-c7",
+    "sections": [
+      2
+    ],
+    "type": "single",
+    "stem": "盛唐时期盛行、以黄、绿、白等釉色为主并用于随葬明器的低温铅釉陶器是？",
+    "options": [
+      "青花瓷",
+      "唐三彩",
+      "秘色瓷",
+      "釉里红"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": [
+      {
+        "text": "唐三彩是盛行于唐代的低温铅釉陶器，以黄、绿、白、褐等色釉交融流淌为特色，多用作随葬明器，人物、马、骆驼等造型生动。",
+        "sections": [
+          2
+        ]
+      },
+      {
+        "text": "唐三彩主要流行于盛唐，安史之乱后逐渐衰落；它属于陶器而非瓷器。",
+        "sections": [
+          2
+        ]
+      }
+    ],
+    "difficulty": 1,
+    "difficultyIndex": 35,
+    "examTypes": [
+      "daily",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "chinese-craft",
+      "craft-design"
+    ]
+  },
+  {
+    "id": "cn-017",
+    "unit": "cn-p4-c1",
+    "sections": [
+      4
+    ],
+    "type": "single",
+    "stem": "右图为北宋画家郭熙的《树色平远图》。下列画论著作中，最能集中体现其山水画创作主张的是？",
+    "imageSlug": "guo-xi-shuse-pingyuan",
+    "options": [
+      "《林泉高致》",
+      "《画云台山记》",
+      "《历代名画记》",
+      "《苦瓜和尚画语录》"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "郭熙是北宋神宗朝画院重要山水画家，其子郭思整理其画论为《林泉高致》，书中提出高远、深远、平远“三远法”以及“身即山川而取之”等主张。",
+        "sections": [
+          4
+        ]
+      },
+      {
+        "text": "《树色平远图》以平远构图展开开阔旷远的平野景象，与郭熙所论“平远”之境相呼应。",
+        "sections": [
+          4
+        ]
+      }
+    ],
+    "tip": "郭熙 = 《林泉高致》 + 三远法。",
+    "difficulty": 2,
+    "difficultyIndex": 52,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "landscape-nature",
+      "chinese-painting",
+      "art-theory"
+    ]
+  },
+  {
+    "id": "cn-018",
+    "unit": "cn-p4-c1",
+    "sections": [
+      3,
+      4
+    ],
+    "type": "single",
+    "stem": "北宋画家张择端的《清明上河图》在题材与艺术上的主要特点是？",
+    "options": [
+      "以全景式风俗长卷描绘北宋都城汴京的市井生活",
+      "以青绿重彩描绘宫廷苑囿",
+      "以水墨写意表现文人隐逸",
+      "以界画精确描绘宗教寺观"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "《清明上河图》为北宋张择端所作风俗画长卷，以散点透视与界画技法细致描绘汴京清明时节的城郊、汴河与市井百态。",
+        "sections": [
+          3,
+          4
+        ]
+      },
+      {
+        "text": "作品兼具极高的艺术价值与历史文献价值，是宋代风俗画的杰出代表。",
+        "sections": [
+          3
+        ]
+      }
+    ],
+    "difficulty": 1,
+    "difficultyIndex": 40,
+    "examTypes": [
+      "daily",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "portrait-art",
+      "chinese-painting",
+      "landscape-nature"
+    ]
+  },
+  {
+    "id": "cn-019",
+    "unit": "cn-p4-c1",
+    "sections": [
+      4
+    ],
+    "type": "single",
+    "stem": "右图册页《Drinking in the Moonlight》的作者是南宋四家之一，其山水画常取一角半边之景，人称“马一角”。他是？",
+    "imageSlug": "ma-yuan-moonlight",
+    "options": [
+      "马远",
+      "夏圭",
+      "李唐",
+      "刘松年"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "南宋四家指李唐、刘松年、马远、夏圭。马远山水常截取一角之景，构图简练、留白空灵，人称“马一角”；夏圭则多作“夏半边”。",
+        "sections": [
+          4
+        ]
+      },
+      {
+        "text": "马远、夏圭等南宋画家多用斧劈皴表现江南山石，画风刚健简括，与北宋全景式山水形成鲜明对比。",
+        "sections": [
+          4
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 56,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "landscape-nature",
+      "chinese-painting"
+    ]
+  },
+  {
+    "id": "cn-020",
+    "unit": "cn-p4-c2",
+    "sections": [
+      3
+    ],
+    "type": "single",
+    "stem": "右图《Woods and Valleys of Mount Yu》的作者是“元四家”之一，其山水多作一河两岸、萧疏简淡之景，并主张“逸笔草草，不求形似”。他是？",
+    "imageSlug": "ni-zan-woods-valleys",
+    "options": [
+      "倪瓒",
+      "王蒙",
+      "黄公望",
+      "吴镇"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "倪瓒为元四家之一，山水画多采用一河两岸式构图，笔墨简淡萧疏，善用折带皴，强调抒发胸中逸气，提出“逸笔草草，不求形似”。",
+        "sections": [
+          3
+        ]
+      },
+      {
+        "text": "元四家指黄公望、吴镇、倪瓒、王蒙，他们以文人山水寄托情志，对明清文人画影响深远；王蒙画风则以繁密苍郁见长。",
+        "sections": [
+          3
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 58,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "landscape-nature",
+      "chinese-painting",
+      "art-theory"
+    ]
+  },
+  {
+    "id": "cn-021",
+    "unit": "cn-p4-c3",
+    "sections": [
+      2
+    ],
+    "type": "multiple",
+    "stem": "宋代书法突破唐代法度，形成尚意书风。下列属于“宋四家”的有？",
+    "options": [
+      "苏轼",
+      "黄庭坚",
+      "米芾",
+      "蔡襄",
+      "颜真卿"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": [
+      {
+        "text": "宋四家指苏轼、黄庭坚、米芾、蔡襄，他们注重个性抒发与书卷气息，形成“尚意”书风。",
+        "sections": [
+          2
+        ]
+      },
+      {
+        "text": "颜真卿为唐代楷书大家，不属于宋四家。",
+        "sections": [
+          2
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 46,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "chinese-calligraphy",
+      "art-theory"
+    ]
+  },
+  {
+    "id": "cn-022",
+    "unit": "cn-p4-c4",
+    "sections": [
+      1
+    ],
+    "type": "single",
+    "stem": "北宋时期由官方编修、系统总结木构建筑营造经验与规范的著作是？",
+    "options": [
+      "《营造法式》",
+      "《考工记》",
+      "《园冶》",
+      "《天工开物》"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "《营造法式》由北宋李诫奉敕编修，系统总结了木构建筑的设计、做法、工料与装饰规范，是中国古代最完整的建筑技术典籍之一。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "《园冶》为明代计成所著造园理论著作；《考工记》为先秦工艺技术文献。",
+        "sections": [
+          1
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 54,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "chinese-architecture",
+      "art-theory"
+    ]
+  },
+  {
+    "id": "cn-023",
+    "unit": "cn-p4-c5",
+    "sections": [
+      1
+    ],
+    "type": "single",
+    "stem": "下列瓷器名窑中，不属于宋代“五大名窑”的是？",
+    "options": [
+      "汝窑",
+      "官窑",
+      "钧窑",
+      "景德镇窑"
+    ],
+    "answer": [
+      3
+    ],
+    "explanation": [
+      {
+        "text": "宋代五大名窑通常指汝、官、哥、定、钧五窑，以单色釉与典雅造型著称，体现宋代文人审美趣味。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "景德镇窑至元代才烧造出成熟的青花瓷，并逐渐成为全国制瓷中心，不在宋代五大名窑之列。",
+        "sections": [
+          1,
+          2
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 45,
+    "examTypes": [
+      "daily",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "chinese-craft",
+      "craft-design"
+    ]
+  },
+  {
+    "id": "cn-024",
+    "unit": "cn-p5-c1",
+    "sections": [
+      2
+    ],
+    "type": "single",
+    "stem": "右图《The Thousand Acres of Clouds》的作者是明代吴门四家之一的沈周。下列不属于“吴门四家”的是？",
+    "imageSlug": "shen-zhou-thousand-acres",
+    "options": [
+      "沈周",
+      "文徵明",
+      "唐寅",
+      "石涛"
+    ],
+    "answer": [
+      3
+    ],
+    "explanation": [
+      {
+        "text": "吴门四家（明四家）指沈周、文徵明、唐寅、仇英，他们活跃于苏州吴门地区，兼擅诗文书画，代表明代中期文人画的繁荣。",
+        "sections": [
+          2
+        ]
+      },
+      {
+        "text": "石涛为清初四僧之一，生活于明末清初，不属于明代吴门四家。",
+        "sections": [
+          2,
+          5
+        ]
+      }
+    ],
+    "difficulty": 1,
+    "difficultyIndex": 38,
+    "examTypes": [
+      "daily",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "chinese-painting",
+      "landscape-nature"
+    ]
+  },
+  {
+    "id": "cn-025",
+    "unit": "cn-p5-c1",
+    "sections": [
+      5
+    ],
+    "type": "single",
+    "stem": "右图《鱼石图》的作者是清初“四僧”之一的八大山人（朱耷），其大写意花鸟画的突出特点是？",
+    "imageSlug": "bada-shanren-fish-rocks",
+    "options": [
+      "工细写实、设色浓艳",
+      "笔墨简练夸张，鱼鸟造型冷峻，寄托孤傲之情",
+      "以没骨法直接晕染花卉",
+      "以界画法精细描绘楼阁"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": [
+      {
+        "text": "八大山人是明宗室后裔，明亡后出家，为清初四僧之一；其大写意花鸟以极简笔墨、夸张变形和冷峻眼神著称，具有强烈抒情性。",
+        "sections": [
+          5
+        ]
+      },
+      {
+        "text": "清初四僧指石涛、八大山人、弘仁、髡残，他们借画抒怀、强调个性，与清初四王的正统画风形成对照。",
+        "sections": [
+          5
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 50,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "chinese-painting",
+      "art-theory"
+    ]
+  },
+  {
+    "id": "cn-026",
+    "unit": "cn-p5-c2",
+    "sections": [
+      5
+    ],
+    "type": "single",
+    "stem": "清代碑学兴起，篆隶书法复兴。被尊为“皖派”篆刻开创者、以“印从书出”著称的书法篆刻家是？",
+    "options": [
+      "邓石如",
+      "丁敬",
+      "赵之谦",
+      "吴昌硕"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "邓石如是清代碑学书法的代表书家，篆隶功力深厚，并将书法笔意融入篆刻，开创“皖派”，主张“印从书出”。",
+        "sections": [
+          4,
+          5
+        ]
+      },
+      {
+        "text": "丁敬为“浙派”篆刻创始人；赵之谦、吴昌硕为晚清篆刻大家，均在邓石如之后。",
+        "sections": [
+          5
+        ]
+      }
+    ],
+    "difficulty": 3,
+    "difficultyIndex": 64,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "chinese-calligraphy",
+      "art-theory"
+    ]
+  },
+  {
+    "id": "cn-027",
+    "unit": "cn-p5-c3",
+    "sections": [
+      4
+    ],
+    "type": "single",
+    "stem": "明清时期，苏州桃花坞、天津杨柳青等地盛行，于新年时张贴、寓意吉祥的木版画是？",
+    "options": [
+      "年画",
+      "月份牌画",
+      "石印画报",
+      "连环图画"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "明清年画以木版套色印制，苏州桃花坞、天津杨柳青、山东杨家埠等地最为著名，题材多取吉祥喜庆、风俗故事与戏曲人物。",
+        "sections": [
+          4
+        ]
+      },
+      {
+        "text": "年画是民间绘画的重要门类，反映民众审美趣味与节庆风俗。",
+        "sections": [
+          4
+        ]
+      }
+    ],
+    "difficulty": 1,
+    "difficultyIndex": 30,
+    "examTypes": [
+      "daily",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "printmaking-art",
+      "chinese-painting"
+    ]
+  },
+  {
+    "id": "cn-028",
+    "unit": "cn-p5-c4",
+    "sections": [
+      2
+    ],
+    "type": "single",
+    "stem": "明清江南私家园林追求“虽由人作，宛自天开”的意境，这一造园思想出自明代计成的哪部著作？",
+    "options": [
+      "《园冶》",
+      "《长物志》",
+      "《闲情偶寄》",
+      "《营造法式》"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "《园冶》为明代计成所著，系统总结造园理论与手法，提出“虽由人作，宛自天开”的造园原则，强调因借体宜、巧于因借。",
+        "sections": [
+          2
+        ]
+      },
+      {
+        "text": "明清私家园林以苏州拙政园、留园等为代表，融合建筑、叠山、理水、花木与书画意境，体现文人审美理想。",
+        "sections": [
+          2
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 50,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "chinese-architecture",
+      "art-theory"
+    ]
+  },
+  {
+    "id": "cn-029",
+    "unit": "cn-p5-c5",
+    "sections": [
+      1
+    ],
+    "type": "single",
+    "stem": "明代景德镇瓷器生产达到高峰，其中以进口钴料“苏麻离青”绘制的哪一种瓷器最负盛名？",
+    "options": [
+      "青花瓷",
+      "汝窑青瓷",
+      "唐三彩",
+      "龙泉青瓷"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "青花瓷在元代成熟，明代永乐、宣德时期成为景德镇主流产品，以钴料在胎上绘纹后罩透明釉高温一次烧成，色调幽菁典雅。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "明代景德镇还创烧斗彩、五彩等彩瓷，形成丰富多彩的瓷器品种。",
+        "sections": [
+          1
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 44,
+    "examTypes": [
+      "daily",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "chinese-craft",
+      "craft-design"
+    ]
+  },
+  {
+    "id": "cn-030",
+    "unit": "cn-p6-c1",
+    "sections": [
+      2
+    ],
+    "type": "single",
+    "stem": "右图《Zhong Kui》的作者任颐（任伯年）是近代哪个画派的代表人物？",
+    "imageSlug": "ren-bonian-zhong-kui",
+    "options": [
+      "海上画派（上海画派）",
+      "岭南画派",
+      "扬州八怪",
+      "清初四王"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "任伯年是清末“海上画派”代表画家，擅长人物、花鸟与肖像，画风清新明快，将民间趣味与文人画传统相结合；吴昌硕亦为海上画派巨擘。",
+        "sections": [
+          2
+        ]
+      },
+      {
+        "text": "海上画派活跃于开埠后的上海，以卖画为生，题材通俗、色彩鲜明，适应新兴市民阶层的审美需求。",
+        "sections": [
+          2
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 45,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "chinese-painting",
+      "modern-art",
+      "portrait-art"
+    ]
+  },
+  {
+    "id": "cn-031",
+    "unit": "cn-p6-c2",
+    "sections": [
+      3
+    ],
+    "type": "single",
+    "stem": "近代碑学理论的重要著作《广艺舟双楫》的作者是？",
+    "options": [
+      "康有为",
+      "包世臣",
+      "阮元",
+      "梁启超"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "康有为《广艺舟双楫》系统阐发碑学主张，尊崇汉魏碑刻，对晚清至民国书法风尚产生重要影响。",
+        "sections": [
+          3
+        ]
+      },
+      {
+        "text": "阮元《南北书派论》《北碑南帖论》与包世臣《艺舟双楫》也是清代碑学的重要理论文献。",
+        "sections": [
+          3
+        ]
+      }
+    ],
+    "difficulty": 3,
+    "difficultyIndex": 66,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "chinese-calligraphy",
+      "art-theory"
+    ]
+  },
+  {
+    "id": "cn-032",
+    "unit": "cn-p6-c3",
+    "sections": [
+      3
+    ],
+    "type": "multiple",
+    "stem": "关于近代画家、美术教育家徐悲鸿，下列说法正确的有？",
+    "options": [
+      "倡导以西方写实素描改造中国画",
+      "创作有《愚公移山》《田横五百士》等作品",
+      "主张中西融合，强调写实造型与社会关怀",
+      "主张完全排斥西方绘画，只临摹古人"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": [
+      {
+        "text": "徐悲鸿是中国现代美术教育奠基人之一，倡导素描为基础、写实造型，推动中国画革新，创作《愚公移山》《田横五百士》《奔马》等。",
+        "sections": [
+          3
+        ]
+      },
+      {
+        "text": "他主张吸收西方写实技法并融合中国传统，并非排斥西画或只知临摹古人，故第四项错误。",
+        "sections": [
+          3
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 48,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "modern-art",
+      "chinese-painting",
+      "art-theory"
+    ]
+  },
+  {
+    "id": "cn-033",
+    "unit": "cn-p6-c4",
+    "sections": [
+      2
+    ],
+    "type": "single",
+    "stem": "二十世纪初盛行于上海，融合擦笔水彩画法、以时装美女与日历为主要内容的大众美术样式是？",
+    "options": [
+      "月份牌画",
+      "木刻版画",
+      "文人山水画",
+      "石印画报"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "月份牌画盛行于20世纪初的上海，采用擦笔水彩等技法描绘时装美女，附印日历，是近代商业美术与市民文化的产物。",
+        "sections": [
+          2
+        ]
+      },
+      {
+        "text": "石印画报以《点石斋画报》为代表，侧重时事新闻与风俗插图，与月份牌画功能不同。",
+        "sections": [
+          1,
+          2
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 42,
+    "examTypes": [
+      "daily",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "modern-art",
+      "printmaking-art"
+    ]
+  },
+  {
+    "id": "cn-034",
+    "unit": "cn-p6-c5",
+    "sections": [
+      1
+    ],
+    "type": "true_false",
+    "stem": "判断：1931年鲁迅在上海举办木刻讲习会，推动了中国新兴木刻运动的兴起。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "1931年鲁迅在上海举办木刻讲习会，聘请内山嘉吉讲授木刻技法，培养了一批青年木刻作者，标志着中国新兴木刻运动的开端。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "新兴木刻借鉴欧洲创作版画传统，关注社会现实与民众生活，在抗战与革命美术中发挥了重要作用。",
+        "sections": [
+          1
+        ]
+      }
+    ],
+    "difficulty": 1,
+    "difficultyIndex": 36,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "printmaking-art",
+      "modern-art"
+    ]
+  },
+  {
+    "id": "cn-035",
+    "unit": "cn-p6-c6",
+    "sections": [
+      2
+    ],
+    "type": "single",
+    "stem": "中国现代雕塑先驱中，创作《淞沪抗日阵亡将士纪念碑》等作品、推动西方雕塑教学的代表人物是？",
+    "options": [
+      "刘开渠",
+      "吴昌硕",
+      "齐白石",
+      "张大千"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "刘开渠是中国现代雕塑事业的重要奠基人，曾留学法国，回国后创作《淞沪抗日阵亡将士纪念碑》等大型纪念碑雕塑，并长期从事雕塑教育。",
+        "sections": [
+          2
+        ]
+      },
+      {
+        "text": "近代以后，西洋雕塑体系被引入中国，李金发、刘开渠等先驱推动了中国现代雕塑的早期发展。",
+        "sections": [
+          2
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 52,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "sculpture-art",
+      "modern-art"
+    ]
+  },
+  {
+    "id": "cn-036",
+    "unit": "cn-p6-c7",
+    "sections": [
+      1,
+      2
+    ],
+    "type": "true_false",
+    "stem": "判断：中国近代建筑师吕彦直设计了南京中山陵和广州中山纪念堂，其作品体现了近代建筑技术与中国传统建筑形式的结合。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "吕彦直是近代著名建筑师，设计南京中山陵与广州中山纪念堂，运用近代建筑结构技术并借鉴中国传统建筑造型与布局，体现“复兴中国传统建筑艺术”的探索。",
+        "sections": [
+          1,
+          2
+        ]
+      },
+      {
+        "text": "中国近代建筑体系在材料、结构、功能与设计方法上引入西方近代建筑技术，同时出现传统形式复兴的取向。",
+        "sections": [
+          1,
+          2
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 56,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "chinese-architecture",
+      "modern-art"
+    ]
+  },
+  {
+    "id": "cn-037",
+    "unit": "cn-p6-c8",
+    "sections": [
+      2
+    ],
+    "type": "single",
+    "stem": "五四以后，与鲁迅合作、为新文学书籍设计封面并推动中国现代书籍装帧艺术发展的画家是？",
+    "options": [
+      "陶元庆",
+      "吴道子",
+      "董其昌",
+      "任伯年"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": [
+      {
+        "text": "陶元庆是五四以后著名的书籍装帧设计师，曾为鲁迅著作《彷徨》《坟》等设计封面，融合中西装饰手法，开中国现代书籍装帧新风。",
+        "sections": [
+          2
+        ]
+      },
+      {
+        "text": "鲁迅提倡新书籍装帧，推动书籍装帧从传统线装向现代平面设计转变。",
+        "sections": [
+          2
+        ]
+      }
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 58,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "chinese-craft",
+      "modern-art",
+      "printmaking-art"
+    ]
+  },
+  {
+    "id": "cn-038",
+    "unit": "cn-p3-c2",
+    "sections": [
+      2
+    ],
+    "type": "multiple",
+    "options": [
+      "展子虔《游春图》",
+      "李思训《江帆楼阁图》",
+      "王维的水墨山水",
+      "张择端《清明上河图》"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 56,
+    "examTypes": [
+      "daily",
+      "postgraduate",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "landscape-nature",
+      "art-theory"
+    ],
+    "stem": "下列属于隋唐时期山水画代表画家及其作品（或风格）的有？",
+    "explanation": [
+      {
+        "text": "展子虔是隋代画家，传世《游春图》被视为早期青绿山水的代表，画面以俯瞰式构图表现春山游骑。",
+        "sections": [
+          2
+        ]
+      },
+      {
+        "text": "李思训、李昭道父子继承并发展青绿山水，李思训《江帆楼阁图》以工致设色和楼阁界画见长，被后世推为“北宗”之祖。",
+        "sections": [
+          2
+        ]
+      },
+      {
+        "text": "王维以水墨山水和诗意境界著称，后世称“诗中有画，画中有诗”，对文人山水画影响深远。",
+        "sections": [
+          2
+        ]
+      },
+      {
+        "text": "张择端是北宋画家，代表作《清明上河图》属于风俗画长卷，不属于隋唐山水画。",
+        "sections": [
+          2
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cn-039",
+    "unit": "cn-p4-c3",
+    "sections": [
+      2
+    ],
+    "type": "multiple",
+    "options": [
+      "蔡襄",
+      "苏轼",
+      "黄庭坚",
+      "米芾",
+      "赵孟頫"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "difficulty": 1,
+    "difficultyIndex": 36,
+    "examTypes": [
+      "daily",
+      "teacher_qualification",
+      "teacher_recruitment"
+    ],
+    "modules": [
+      "chinese-calligraphy",
+      "art-theory"
+    ],
+    "stem": "书法史上“宋四家”包括下列哪些书家？",
+    "explanation": [
+      {
+        "text": "“宋四家”指苏轼、黄庭坚、米芾、蔡襄，四人都以行书见长并强调个性表达，代表宋代“尚意”书风。",
+        "sections": [
+          2
+        ]
+      },
+      {
+        "text": "赵孟頫是元代书画家，倡导复古与“书画同源”，不属于宋四家。",
+        "sections": [
+          2
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cn-040",
+    "unit": "cn-p2-c5",
+    "sections": [
+      1
+    ],
+    "type": "true_false",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      0
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 50,
+    "examTypes": [
+      "daily",
+      "teacher_qualification"
+    ],
+    "modules": [
+      "chinese-architecture",
+      "ancient-civilizations"
+    ],
+    "stem": "判断：汉长安城的未央宫是汉代宫殿建筑的重要代表，其宫城布局对后世都城制度产生了深远影响。",
+    "explanation": [
+      {
+        "text": "汉长安城以未央宫、长乐宫等宫殿群为核心，未央宫前殿高台与宫门轴线布局体现了汉代宫殿的宏伟气象。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "汉长安城的宫城与里坊布局为后世都城规划提供了重要范式，因此题干表述正确。",
+        "sections": [
+          1
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cn-041",
+    "unit": "cn-p4-c5",
+    "sections": [
+      1
+    ],
+    "type": "true_false",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": [
+      1
+    ],
+    "difficulty": 2,
+    "difficultyIndex": 54,
+    "examTypes": [
+      "daily",
+      "postgraduate"
+    ],
+    "modules": [
+      "craft-design",
+      "chinese-craft"
+    ],
+    "stem": "判断：宋代景德镇青花瓷已经完全取代汝、官、哥、钧、定五大名窑，成为宫廷用瓷的主流。",
+    "explanation": [
+      {
+        "text": "宋代制瓷业的代表是汝、官、哥、钧、定等名窑，各以独特釉色和器形著称，青花瓷尚未成为主流。",
+        "sections": [
+          1
+        ]
+      },
+      {
+        "text": "景德镇青花瓷的成熟与兴盛主要在元代以后，因此题干表述错误。",
+        "sections": [
+          1
+        ]
+      }
+    ]
+  }
+]

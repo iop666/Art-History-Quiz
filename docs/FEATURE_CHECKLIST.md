@@ -22,7 +22,7 @@
 - [x] `MasteryRing` / `LinearProgressBar` 圆环与线性进度（弹簧动画）
 - [x] `WeeklyBarChart` 近 7 天柱状图（错峰入场动画）
 - [x] `ConfettiBurst` 结果页 Canvas 彩带（≥75% 正确率触发）
-- [x] `AuroraBackground` 极光背景（仅绘制阶段读取动画，避免重组）
+- [x] `SystemBackground` 中性系统分组背景（与 Figma 材质和背景规范一致）
 - [x] `ArtworkImage` 异步采样解码 + `LruCache` + 淡入 + 占位图
 - [x] `ArtworkLightbox` 全屏大图（双指缩放、双击复位、版权说明、返回键关闭）
 - [x] `GlassToast` 全局顶部提示

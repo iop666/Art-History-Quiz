@@ -1,6 +1,5 @@
 package com.arthistoryquiz.app.ui.library
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,7 +22,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -36,8 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,13 +44,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.arthistoryquiz.app.data.model.BankData
 import com.arthistoryquiz.app.data.model.Book
+import com.arthistoryquiz.app.data.model.PracticeOptions
 import com.arthistoryquiz.app.data.model.PracticeScope
+import com.arthistoryquiz.app.data.model.UserSettings
 import com.arthistoryquiz.app.data.model.ScopeKind
 import com.arthistoryquiz.app.ui.components.ArtAlertDialog
 import com.arthistoryquiz.app.ui.components.ArtButton
 import com.arthistoryquiz.app.ui.components.ArtButtonStyle
 import com.arthistoryquiz.app.ui.components.ArtIconButton
-import com.arthistoryquiz.app.ui.components.AuroraBackground
+import com.arthistoryquiz.app.ui.components.SystemBackground
 import com.arthistoryquiz.app.ui.components.EmptyState
 import com.arthistoryquiz.app.ui.components.GlassCard
 import com.arthistoryquiz.app.ui.components.IconTile
@@ -75,8 +76,11 @@ import kotlin.math.roundToInt
 fun BookDetailScreen(
     bookId: String,
     data: BankData,
+    settings: UserSettings,
     onBack: () -> Unit,
-    onStartPractice: (PracticeScope, Int?, Boolean) -> Unit,
+    onStartPractice: (PracticeScope, Int?, Boolean, PracticeOptions) -> Unit,
+    onOpenCustomPractice: () -> Unit,
+    onOpenKnowledgePoints: (String) -> Unit,
     onDeleteBook: (String) -> Unit,
     onMessage: (String) -> Unit,
 ) {
@@ -85,7 +89,7 @@ fun BookDetailScreen(
     var setupScope by remember { mutableStateOf<PracticeScope?>(null) }
     var showDeleteDialog by remember { mutableStateOf(false) }
 
-    AuroraBackground {
+    SystemBackground {
         if (book == null) {
             Column(
                 modifier = Modifier
@@ -117,6 +121,7 @@ fun BookDetailScreen(
             val correct = qs.sumOf { data.progress[it.uid]?.correctCount ?: 0 }
             val accuracy = if (attempts == 0) null else (correct * 100f / attempts).roundToInt()
             val moduleIds = qs.flatMap { it.modules }.distinct()
+            val kps = data.knowledgePoints.filter { it.bookId == book.id }
             val bottomPad = navigationBarBottomPadding() + 34.dp
 
             LazyColumn(
@@ -169,10 +174,65 @@ fun BookDetailScreen(
                     )
                 }
 
+                if (kps.isNotEmpty()) {
+                    val avgDifficulty = if (kps.isEmpty()) 0 else kps.map { it.effectiveDifficulty }.average().roundToInt()
+                    item {
+                        SectionHeader(
+                            title = "知识点总览",
+                            subtitle = "AI 整理 · ${kps.size} 个知识点 · 平均难度 $avgDifficulty / 100",
+                        )
+                    }
+                    item {
+                        GlassCard(modifier = Modifier.fillMaxWidth(), elevation = 12.dp, padding = PaddingValues(15.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconTile(color = colors.purple, size = 44.dp, shape = RoundedCornerShape(14.dp)) {
+                                    Icon(Icons.Rounded.Book, contentDescription = null, tint = colors.purple, modifier = Modifier.size(22.dp))
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("覆盖 ${units.size} 个章节 · ${kps.size} 个知识点", style = ArtType.Headline, color = colors.labelPrimary)
+                                    Spacer(Modifier.height(2.dp))
+                                    Text("按章节整理，含核心要点、关键词与难度指数", style = ArtType.Caption1, color = colors.labelSecondary)
+                                }
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            kps.take(3).forEach { kp ->
+                                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(modifier = Modifier.size(5.dp).clip(androidx.compose.foundation.shape.CircleShape).background(colors.purple))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = kp.title,
+                                        style = ArtType.Subheadline,
+                                        color = colors.labelPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("难度 ${kp.effectiveDifficulty}", style = ArtType.Caption2, color = colors.labelSecondary)
+                                }
+                            }
+                            if (kps.size > 3) {
+                                Spacer(Modifier.height(2.dp))
+                                Text("还有 ${kps.size - 3} 个知识点，点击下方按钮一键查看全部", style = ArtType.Caption1, color = colors.labelSecondary)
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            ArtButton(
+                                text = "一键查看全部知识点（${kps.size}）",
+                                onClick = { onOpenKnowledgePoints(book.id) },
+                                modifier = Modifier.fillMaxWidth(),
+                                icon = Icons.Rounded.MenuBook,
+                                style = ArtButtonStyle.TINTED,
+                                size = ButtonSize.MEDIUM,
+                            )
+                        }
+                    }
+                }
+
                 item {
                     SectionHeader(
-                        title = "章节单元",
-                        subtitle = "按编章专项练习，共 ${units.size} 个单元",
+                        title = "章节目录",
+                        subtitle = "按章专项练习，共 ${units.size} 个章节",
                     )
                 }
 
@@ -228,10 +288,13 @@ fun BookDetailScreen(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Spacer(Modifier.height(3.dp))
+                                    val uKpCount = kps.count { it.unitId == unit.id }
                                     Text(
                                         text = if (uqs.isEmpty()) "暂无题目" else buildString {
                                             append("${uqs.size} 题 · 已答 $uAnswered")
                                             if (uAccuracy != null) append(" · 正确率 $uAccuracy%")
+                                            if (uKpCount > 0) append(" · $uKpCount 知识点")
+                                            if (unit.sections.isNotEmpty()) append(" · ${unit.sections.size} 节")
                                         },
                                         style = ArtType.Caption1,
                                         color = colors.labelSecondary,
@@ -252,6 +315,16 @@ fun BookDetailScreen(
                                 if (unit.summary.isNotBlank()) {
                                     Spacer(Modifier.height(9.dp))
                                     Text(unit.summary, style = ArtType.Footnote, color = colors.labelSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                }
+                                if (unit.sections.isNotEmpty()) {
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        text = "目录：" + unit.sections.joinToString(" / "),
+                                        style = ArtType.Caption1,
+                                        color = colors.labelTertiary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
                             }
                         }
@@ -315,7 +388,7 @@ fun BookDetailScreen(
                             InfoLine("出版信息", book.editionLine)
                         }
                         if (book.subtitle.isNotBlank()) InfoLine("版本", book.subtitle)
-                        InfoLine("收录情况", "${units.size} 个单元 · ${qs.size} 道题 · ${moduleIds.size} 个知识模块")
+                        InfoLine("收录情况", "${units.size} 个章节 · ${qs.size} 道题 · ${kps.size} 个知识点 · ${moduleIds.size} 个知识模块")
                         InfoLine("书目来源", if (book.isDefault) "应用内置示例书目" else if (book.source == "github") "GitHub 导入" else "本地文件导入")
                         book.version?.takeIf { it.isNotBlank() }?.let { InfoLine("书目包版本", it) }
                         book.repoUrl?.takeIf { it.isNotBlank() }?.let { InfoLine("来源链接", it) }
@@ -327,10 +400,16 @@ fun BookDetailScreen(
                 PracticeSetupSheet(
                     scope = scope,
                     data = data,
+                    defaultAnswerMode = settings.defaultAnswerMode,
+                    defaultTimerSeconds = settings.timerSeconds,
                     onDismiss = { setupScope = null },
-                    onStart = { count, shuffle ->
+                    onStart = { count, shuffle, options ->
                         setupScope = null
-                        onStartPractice(scope, count, shuffle)
+                        onStartPractice(scope, count, shuffle, options)
+                    },
+                    onOpenCustomBuilder = {
+                        setupScope = null
+                        onOpenCustomPractice()
                     },
                     onBlockedMessage = onMessage,
                 )
@@ -363,56 +442,49 @@ private fun BookHero(
     accuracy: Int?,
     onStartBook: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(34.dp)
+    val colors = ArtTheme.colors
+    val shape = ArtShapes.cardLarge
     val from = Color(book.colorFrom)
-    val to = Color(book.colorTo)
     val fraction = if (questionCount == 0) 0f else answered.toFloat() / questionCount
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(20.dp, shape, ambientColor = from.copy(alpha = 0.35f), spotColor = from.copy(alpha = 0.35f))
             .clip(shape)
-            .background(Brush.linearGradient(listOf(from, to)))
-            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.46f), Color.White.copy(alpha = 0.06f))), shape),
+            .background(colors.groupedSecondary),
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Canvas(modifier = Modifier.matchParentSize()) {
-                drawCircle(color = Color.White.copy(alpha = 0.10f), radius = size.width * 0.44f, center = Offset(size.width * 0.96f, -size.height * 0.12f))
-                drawCircle(color = Color.White.copy(alpha = 0.07f), radius = size.width * 0.28f, center = Offset(size.width * 0.82f, size.height * 0.98f))
-            }
-            Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
                 Row(verticalAlignment = Alignment.Top) {
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Box(
                                 modifier = Modifier
                                     .clip(ArtShapes.pill)
-                                    .background(Color.White.copy(alpha = 0.2f))
+                                    .background(from.copy(alpha = 0.14f))
                                     .padding(horizontal = 9.dp, vertical = 4.dp),
                             ) {
                                 Text(
                                     text = if (book.isDefault) "内置书目" else if (book.source == "github") "GitHub 导入" else "本地导入",
                                     style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = Color.White,
+                                    color = from,
                                 )
                             }
                             if (book.subtitle.isNotBlank()) {
-                                Text(book.subtitle, style = ArtType.Caption1Medium, color = Color.White.copy(alpha = 0.8f))
+                                Text(book.subtitle, style = ArtType.Caption1Medium, color = colors.labelSecondary)
                             }
                         }
                         Spacer(Modifier.height(10.dp))
                         Text(
                             text = book.title,
                             style = ArtType.Title1,
-                            color = Color.White,
+                            color = colors.labelPrimary,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Spacer(Modifier.height(6.dp))
-                        Text(book.authorsText, style = ArtType.Footnote, color = Color.White.copy(alpha = 0.86f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(book.authorsText, style = ArtType.Footnote, color = colors.labelSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         if (book.editionLine.isNotBlank()) {
                             Spacer(Modifier.height(3.dp))
-                            Text(book.editionLine, style = ArtType.Caption1, color = Color.White.copy(alpha = 0.72f))
+                            Text(book.editionLine, style = ArtType.Caption1, color = colors.labelSecondary)
                         }
                     }
                     Spacer(Modifier.width(12.dp))
@@ -420,22 +492,22 @@ private fun BookHero(
                         progress = fraction,
                         size = 82.dp,
                         strokeWidth = 8.dp,
-                        color = Color.White,
-                        trackColor = Color.White.copy(alpha = 0.24f),
+                        color = from,
+                        trackColor = colors.fillTertiary,
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 text = "${(fraction * 100).roundToInt()}%",
                                 style = ArtType.Title3.copy(fontWeight = FontWeight.Bold),
-                                color = Color.White,
+                                color = colors.labelPrimary,
                             )
-                            Text("已答", style = ArtType.Caption2, color = Color.White.copy(alpha = 0.74f))
+                            Text("已答", style = ArtType.Caption2, color = colors.labelSecondary)
                         }
                     }
                 }
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    HeroStat("$unitCount", "单元")
+                    HeroStat("$unitCount", "章节")
                     HeroStat("$questionCount", "题目")
                     HeroStat("$answered", "已答")
                     HeroStat(accuracy?.let { "$it%" } ?: "—", "正确率")
@@ -445,19 +517,19 @@ private fun BookHero(
                     text = if (answered == 0) "开始整书练习" else "继续整书练习",
                     onClick = onStartBook,
                     icon = Icons.Rounded.PlayArrow,
-                    style = ArtButtonStyle.ON_HERO,
+                    style = ArtButtonStyle.PRIMARY,
                     size = ButtonSize.MEDIUM,
                 )
-            }
         }
     }
 }
 
 @Composable
 private fun HeroStat(value: String, label: String) {
+    val colors = ArtTheme.colors
     Column {
-        Text(value, style = ArtType.Title3.copy(fontWeight = FontWeight.Bold), color = Color.White)
-        Text(label, style = ArtType.Caption1, color = Color.White.copy(alpha = 0.74f))
+        Text(value, style = ArtType.Title3.copy(fontWeight = FontWeight.Bold), color = colors.labelPrimary)
+        Text(label, style = ArtType.Caption1, color = colors.labelSecondary)
     }
 }
 

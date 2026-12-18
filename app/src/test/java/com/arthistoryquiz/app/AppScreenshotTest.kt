@@ -78,7 +78,7 @@ class AppScreenshotTest {
         rule.waitForIdle()
         rule.onNode(hasSetTextAction()).performTextInput("郭熙")
         rule.waitUntil(timeoutMillis = 10_000) {
-            rule.onAllNodesWithText("找到 2 道相关题目").fetchSemanticsNodes().isNotEmpty()
+            rule.onAllNodesWithText("找到 ", substring = true).fetchSemanticsNodes().isNotEmpty() && rule.onAllNodesWithText("右图为北宋画家郭熙", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         shot("25-search-results")
 
