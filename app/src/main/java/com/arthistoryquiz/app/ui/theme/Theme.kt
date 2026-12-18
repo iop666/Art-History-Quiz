@@ -1,0 +1,109 @@
+package com.arthistoryquiz.app.ui.theme
+
+import android.app.Activity
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import com.arthistoryquiz.app.data.model.AccentChoice
+import com.arthistoryquiz.app.data.model.ThemeMode
+import com.arthistoryquiz.app.data.model.UserSettings
+
+@Composable
+fun resolveDarkTheme(mode: ThemeMode): Boolean = when (mode) {
+    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    ThemeMode.LIGHT -> false
+    ThemeMode.DARK -> true
+}
+
+@Composable
+fun ArtHistoryTheme(
+    settings: UserSettings,
+    content: @Composable () -> Unit,
+) {
+    val dark = resolveDarkTheme(settings.themeMode)
+    val accent = AccentChoice.fromKey(settings.accentKey)
+    val colors = remember(dark, accent) { buildArtColors(dark, accent) }
+    val colorScheme = remember(colors, dark) {
+        if (dark) {
+            darkColorScheme(
+                primary = colors.accent,
+                onPrimary = Color.White,
+                primaryContainer = colors.accentSoft,
+                onPrimaryContainer = colors.accent,
+                secondary = colors.accent,
+                onSecondary = Color.White,
+                background = colors.background,
+                onBackground = colors.labelPrimary,
+                surface = colors.groupedSecondary,
+                onSurface = colors.labelPrimary,
+                surfaceVariant = colors.groupedTertiary,
+                onSurfaceVariant = colors.labelSecondary,
+                outline = colors.separatorOpaque,
+                outlineVariant = colors.separator,
+                error = colors.red,
+                onError = Color.White,
+                scrim = Color.Black,
+            )
+        } else {
+            lightColorScheme(
+                primary = colors.accent,
+                onPrimary = Color.White,
+                primaryContainer = colors.accentSoft,
+                onPrimaryContainer = colors.accent,
+                secondary = colors.accent,
+                onSecondary = Color.White,
+                background = colors.background,
+                onBackground = colors.labelPrimary,
+                surface = colors.groupedSecondary,
+                onSurface = colors.labelPrimary,
+                surfaceVariant = colors.groupedTertiary,
+                onSurfaceVariant = colors.labelSecondary,
+                outline = colors.separatorOpaque,
+                outlineVariant = colors.separator,
+                error = colors.red,
+                onError = Color.White,
+                scrim = Color.Black,
+            )
+        }
+    }
+    val typography = remember { ArtType.materialTypography() }
+    val shapes = remember {
+        Shapes(
+            extraSmall = RoundedCornerShape(10.dp),
+            small = RoundedCornerShape(16.dp),
+            medium = RoundedCornerShape(24.dp),
+            large = RoundedCornerShape(30.dp),
+            extraLarge = RoundedCornerShape(38.dp),
+        )
+    }
+
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !dark
+            controller.isAppearanceLightNavigationBars = !dark
+        }
+    }
+
+    CompositionLocalProvider(LocalArtColors provides colors) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = typography,
+            shapes = shapes,
+            content = content,
+        )
+    }
+}

@@ -1,0 +1,11 @@
+<resources>
+    <style name="Theme.ArtHistoryQuiz" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+    <color name="window_background">#F2F2F7</color>
+    <color name="ic_launcher_background">#0A6CFF</color>
+</resources>

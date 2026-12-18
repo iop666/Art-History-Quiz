@@ -1,0 +1,537 @@
+{
+  "schema": "arthistory.book-package/1",
+  "book": {
+    "id": "world-art-brief",
+    "title": "外国美术简史",
+    "subtitle": "彩插增订版",
+    "authors": ["中央美术学院人文学院美术史系外国美术史教研室 编著"],
+    "publisher": "中国青年出版社",
+    "year": "2014",
+    "description": "中央美术学院经典外国美术史教材，按时代与地域梳理从原始美术到20世纪的世界美术发展，是美术学考研与教师考试的重要参考书。",
+    "cover": { "from": "#6B2C8E", "to": "#E29BFF" },
+    "version": "sample-1"
+  },
+  "modules": [
+    { "id": "art-origin", "title": "艺术的起源", "description": "模仿说、游戏说、巫术说、劳动说与原始艺术" },
+    { "id": "ancient-world-art", "title": "原始与古代美术", "description": "洞穴壁画、古埃及、古希腊罗马美术" },
+    { "id": "renaissance-art", "title": "文艺复兴美术", "description": "意大利与北方文艺复兴的透视、人文主义与版画" },
+    { "id": "plastic-arts", "title": "造型艺术", "description": "绘画、雕塑等造型艺术的审美特征" },
+    { "id": "baroque-art", "title": "17–18世纪欧洲美术", "description": "巴洛克、荷兰画派与古典主义" },
+    { "id": "19c-art", "title": "19世纪欧美美术", "description": "印象派、后印象派与现代雕塑的兴起" },
+    { "id": "asian-art", "title": "亚洲美术", "description": "日本浮世绘与印度教美术" }
+  ],
+  "units": [
+    {
+      "id": "ancient-world",
+      "title": "第一章 原始、古代美术",
+      "order": 1,
+      "summary": "原始洞穴壁画、古埃及与两河美术、古希腊罗马美术。",
+      "modules": ["ancient-world-art", "art-origin"]
+    },
+    {
+      "id": "renaissance",
+      "title": "第三章 欧洲文艺复兴时期美术",
+      "order": 3,
+      "summary": "意大利文艺复兴盛期三杰、威尼斯画派与北方文艺复兴。",
+      "modules": ["renaissance-art"]
+    },
+    {
+      "id": "baroque",
+      "title": "第四章 17、18世纪欧洲美术",
+      "order": 4,
+      "summary": "卡拉瓦乔、巴洛克雕塑、荷兰画派与法国古典主义。",
+      "modules": ["baroque-art"]
+    },
+    {
+      "id": "19c",
+      "title": "第五章 19世纪欧洲及美国美术",
+      "order": 5,
+      "summary": "印象派、后印象派、现代雕塑先驱与世纪之交的绘画变革。",
+      "modules": ["19c-art"]
+    },
+    {
+      "id": "asian",
+      "title": "第七章 亚洲美术",
+      "order": 7,
+      "summary": "日本浮世绘版画与印度朱罗王朝青铜造像等亚洲美术成就。",
+      "modules": ["asian-art"]
+    }
+  ],
+  "knowledgePoints": [
+    { "id": "kp-lascaux", "title": "原始洞穴壁画", "summary": "拉斯科与阿尔塔米拉洞穴壁画属于旧石器时代晚期，以动物形象为主，与狩猎巫术和原始审美相关。", "modules": ["ancient-world-art", "art-origin"], "keywords": ["拉斯科", "阿尔塔米拉", "旧石器时代"] },
+    { "id": "kp-laocoon", "title": "希腊化时期雕塑《拉奥孔》", "summary": "希腊化美术强调戏剧性动态与强烈情感，《拉奥孔》群像表现父子被巨蛇缠绕的痛苦挣扎。", "modules": ["ancient-world-art"], "keywords": ["拉奥孔", "希腊化", "古希腊雕塑"] },
+    { "id": "kp-renaissance-masters", "title": "文艺复兴盛期三杰", "summary": "达·芬奇、米开朗基罗、拉斐尔并称文艺复兴盛期三杰，分别以《蒙娜丽莎》、西斯廷天顶画、《雅典学院》等为代表。", "modules": ["renaissance-art"], "keywords": ["达·芬奇", "米开朗基罗", "拉斐尔"] },
+    { "id": "kp-renaissance-perspective", "title": "文艺复兴的透视与写实", "summary": "焦点透视、明暗法和人体解剖研究使绘画获得再现三维空间的科学手段。", "modules": ["renaissance-art"], "keywords": ["焦点透视", "明暗法", "文艺复兴"] },
+    { "id": "kp-durer", "title": "丢勒与北方文艺复兴版画", "summary": "德国画家丢勒兼擅油画、版画与素描，《忧郁 I》等三大铜版画体现北方文艺复兴的精微与象征性。", "modules": ["renaissance-art"], "keywords": ["丢勒", "忧郁 I", "铜版画", "北方文艺复兴"] },
+    { "id": "kp-caravaggio", "title": "卡拉瓦乔与酒窖光线", "summary": "卡拉瓦乔以强烈明暗对照法和近距离戏剧性构图开创巴洛克绘画新风。", "modules": ["baroque-art"], "keywords": ["卡拉瓦乔", "明暗对照", "巴洛克"] },
+    { "id": "kp-rembrandt", "title": "伦勃朗与荷兰黄金时代", "summary": "伦勃朗以聚光式明暗、厚涂笔触和深刻心理刻画闻名，代表作《夜巡》《杜尔普医生的解剖课》。", "modules": ["baroque-art"], "keywords": ["伦勃朗", "夜巡", "荷兰画派"] },
+    { "id": "kp-vermeer", "title": "维米尔与代尔夫特画派", "summary": "维米尔善用窗边侧光与细腻色彩描绘市民室内生活，是荷兰小画派代表。", "modules": ["baroque-art"], "keywords": ["维米尔", "代尔夫特", "荷兰小画派"] },
+    { "id": "kp-degas", "title": "德加与瞬间动态", "summary": "德加以芭蕾舞女、赛马为题材，强调素描结构与室内光线下的人体动态。", "modules": ["19c-art"], "keywords": ["德加", "舞蹈教室", "印象派"] },
+    { "id": "kp-cezanne", "title": "塞尚与现代绘画之父", "summary": "塞尚以几何化结构和色彩关系重建画面秩序，被誉为“现代绘画之父”，直接影响立体主义。", "modules": ["19c-art"], "keywords": ["塞尚", "圣维克多山", "后印象派"] },
+    { "id": "kp-van-gogh", "title": "梵高与表现性色彩", "summary": "梵高是荷兰后印象派画家，以强烈主观色彩、旋转笔触和厚涂法表达情感。", "modules": ["19c-art"], "keywords": ["梵高", "星月夜", "向日葵", "鸢尾花"] },
+    { "id": "kp-rodin", "title": "罗丹与现代雕塑", "summary": "罗丹突破古典雕塑的理想化程式，《思想者》原为《地狱之门》构思的组成部分。", "modules": ["19c-art"], "keywords": ["罗丹", "思想者", "地狱之门"] },
+    { "id": "kp-hokusai", "title": "葛饰北斋与《富岳三十六景》", "summary": "葛饰北斋是日本江户时代浮世绘大师，《凯风快晴》《神奈川冲浪里》为《富岳三十六景》名作。", "modules": ["asian-art"], "keywords": ["葛饰北斋", "浮世绘", "凯风快晴", "富岳三十六景"] },
+    { "id": "kp-shiva", "title": "朱罗王朝《舞王湿婆》", "summary": "印度朱罗王朝青铜造像以失蜡法铸造，《舞王湿婆》用环形火焰与舞蹈姿态象征宇宙的创造、维持与毁灭。", "modules": ["asian-art"], "keywords": ["舞王湿婆", "朱罗王朝", "印度美术"] }
+  ],
+  "questions": [
+    {
+      "id": "WA-001",
+      "type": "single",
+      "stem": "法国拉斯科洞穴壁画与西班牙阿尔塔米拉洞穴壁画同属于哪一时期的代表性美术遗存？",
+      "options": [
+        { "id": "A", "text": "旧石器时代晚期" },
+        { "id": "B", "text": "新石器时代早期" },
+        { "id": "C", "text": "青铜时代" },
+        { "id": "D", "text": "古希腊古典时期" }
+      ],
+      "answer": ["A"],
+      "difficulty": 2,
+      "examTypes": ["daily", "postgraduate", "teacher_qualification"],
+      "unitId": "ancient-world",
+      "modules": ["art-origin", "ancient-world-art"],
+      "knowledgePoints": ["kp-lascaux"],
+      "explanation": [
+        {
+          "text": "拉斯科与阿尔塔米拉洞穴壁画距今约一两万年，属于旧石器时代晚期，以野牛、鹿、马等动物形象为主，线条粗犷而富有动感。",
+          "citations": [{ "unitId": "ancient-world", "locator": "第一章 原始、古代美术 · 旧石器时代洞穴壁画" }]
+        },
+        {
+          "text": "原始洞穴壁画常被认为与狩猎巫术、交感巫术或原始宗教观念有关，同时也体现了人类早期的审美意识与造型能力。",
+          "citations": [
+            { "unitId": "ancient-world", "locator": "第一章 原始、古代美术 · 原始美术的起源" },
+            { "bookId": "art-intro-peng", "bookTitle": "艺术学概论", "locator": "第二章 艺术的起源 · 巫术说" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "WA-002",
+      "type": "single",
+      "stem": "古希腊雕塑群像《拉奥孔》属于哪个时期的代表作？",
+      "options": [
+        { "id": "A", "text": "古风时期" },
+        { "id": "B", "text": "古典时期" },
+        { "id": "C", "text": "希腊化时期" },
+        { "id": "D", "text": "罗马帝国时期" }
+      ],
+      "answer": ["C"],
+      "difficulty": 2,
+      "examTypes": ["daily", "postgraduate", "teacher_recruitment"],
+      "unitId": "ancient-world",
+      "modules": ["ancient-world-art"],
+      "knowledgePoints": ["kp-laocoon"],
+      "explanation": [
+        {
+          "text": "希腊化时期（约公元前323—前30年）美术转向剧烈的情感表现与戏剧性动态，《拉奥孔》群像表现父子被巨蛇缠绕的痛苦挣扎，是这一时期雕塑的代表作。",
+          "citations": [{ "unitId": "ancient-world", "locator": "第一章 原始、古代美术 · 希腊化时期雕塑" }]
+        },
+        {
+          "text": "古典时期以米隆《掷铁饼者》、波留克列特斯《持矛者》和帕特农神庙雕塑为代表，追求和谐、均衡的理想美，与希腊化时期的激情张扬不同。",
+          "citations": [{ "unitId": "ancient-world", "locator": "第一章 原始、古代美术 · 古希腊古典时期美术" }]
+        }
+      ]
+    },
+    {
+      "id": "WA-003",
+      "type": "single",
+      "stem": "右图版画《忧郁 I》出自北方文艺复兴艺术家之手，其作者是？",
+      "image": {
+        "src": "asset://artworks/durer-melencolia.jpg",
+        "alt": "丢勒《忧郁 I》",
+        "caption": "丢勒《忧郁 I》（Melencolia I），铜版画，1514年，克利夫兰艺术博物馆藏",
+        "credit": "Cleveland Museum of Art Open Access · CC0",
+        "sourceUrl": "https://clevelandart.org/art/1926.211"
+      },
+      "options": [
+        { "id": "A", "text": "丢勒" },
+        { "id": "B", "text": "小汉斯·霍尔拜因" },
+        { "id": "C", "text": "博斯" },
+        { "id": "D", "text": "老彼得·勃鲁盖尔" }
+      ],
+      "answer": ["A"],
+      "difficulty": 2,
+      "examTypes": ["daily", "postgraduate", "teacher_qualification"],
+      "unitId": "renaissance",
+      "modules": ["renaissance-art"],
+      "knowledgePoints": ["kp-durer"],
+      "explanation": [
+        {
+          "text": "丢勒是德国文艺复兴代表画家，兼擅油画、版画与素描，《忧郁 I》《骑士、死神与魔鬼》《书斋中的圣哲罗姆》并称其“三大铜版画”。",
+          "citations": [{ "unitId": "renaissance", "locator": "第三章 欧洲文艺复兴时期美术 · 德国文艺复兴" }]
+        },
+        {
+          "text": "《忧郁 I》以寓意性形象、精密线条和丰富象征展现人文主义者的沉思，体现北方文艺复兴重细节、重象征的特质。",
+          "citations": [
+            { "unitId": "renaissance", "locator": "第三章 欧洲文艺复兴时期美术 · 丢勒的版画" },
+            { "bookId": "art-intro-peng", "bookTitle": "艺术学概论", "locator": "第六章 造型艺术 · 绘画艺术" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "WA-004",
+      "type": "multiple",
+      "stem": "关于意大利文艺复兴盛期“美术三杰”，下列对应正确的有？",
+      "options": [
+        { "id": "A", "text": "达·芬奇——《蒙娜丽莎》" },
+        { "id": "B", "text": "米开朗基罗——西斯廷礼拜堂天顶画《创世纪》" },
+        { "id": "C", "text": "拉斐尔——《雅典学院》" },
+        { "id": "D", "text": "提香——《雅典学院》" }
+      ],
+      "answer": ["A", "B", "C"],
+      "difficulty": 1,
+      "examTypes": ["daily", "teacher_qualification", "teacher_recruitment"],
+      "unitId": "renaissance",
+      "modules": ["renaissance-art", "plastic-arts"],
+      "knowledgePoints": ["kp-renaissance-masters"],
+      "explanation": [
+        {
+          "text": "达·芬奇、米开朗基罗、拉斐尔并称意大利文艺复兴盛期“美术三杰”。达·芬奇代表作有《蒙娜丽莎》《最后的晚餐》；米开朗基罗创作西斯廷礼拜堂天顶画《创世纪》及雕塑《大卫》；拉斐尔以《雅典学院》等展现和谐典雅的古典理想。",
+          "citations": [{ "unitId": "renaissance", "locator": "第三章 欧洲文艺复兴时期美术 · 意大利文艺复兴盛期" }]
+        },
+        {
+          "text": "提香是威尼斯画派代表，以色彩表现著称，代表作有《乌尔比诺的维纳斯》《天上的爱与地上的爱》等，并非《雅典学院》的作者，故 D 错误。",
+          "citations": [{ "unitId": "renaissance", "locator": "第三章 欧洲文艺复兴时期美术 · 威尼斯画派" }]
+        }
+      ]
+    },
+    {
+      "id": "WA-005",
+      "type": "true_false",
+      "stem": "判断：文艺复兴时期画家运用焦点透视、明暗法和人体解剖学知识，力图在二维画面上营造可信的三维空间与真实人体。",
+      "options": [
+        { "id": "T", "text": "正确" },
+        { "id": "F", "text": "错误" }
+      ],
+      "answer": ["T"],
+      "difficulty": 1,
+      "examTypes": ["daily", "teacher_qualification", "postgraduate"],
+      "unitId": "renaissance",
+      "modules": ["renaissance-art"],
+      "knowledgePoints": ["kp-renaissance-perspective"],
+      "explanation": [
+        {
+          "text": "文艺复兴艺术家继承古希腊罗马写实传统，发展焦点透视、明暗造型与人体解剖研究，使绘画从平面装饰走向对三维空间的再现。",
+          "citations": [{ "unitId": "renaissance", "locator": "第三章 欧洲文艺复兴时期美术 · 文艺复兴的科学与艺术" }]
+        },
+        {
+          "text": "阿尔贝蒂《论绘画》等理论著作系统总结透视法，推动绘画成为一门具有科学基础的“自由艺术”。",
+          "citations": [{ "unitId": "renaissance", "locator": "第三章 欧洲文艺复兴时期美术 · 文艺复兴美术理论" }]
+        }
+      ]
+    },
+    {
+      "id": "WA-006",
+      "type": "single",
+      "stem": "右图《圣彼得不认主》的作者是巴洛克时期以强烈明暗对比和“酒窖光线”著称的画家，他是？",
+      "image": {
+        "src": "asset://artworks/caravaggio-denial.jpg",
+        "alt": "卡拉瓦乔《圣彼得不认主》",
+        "caption": "卡拉瓦乔《圣彼得不认主》（The Denial of Saint Peter），布面油画，约1610年，美国大都会艺术博物馆藏",
+        "credit": "The Met Open Access · Public Domain",
+        "sourceUrl": "https://www.metmuseum.org/art/collection/search/437986"
+      },
+      "options": [
+        { "id": "A", "text": "卡拉瓦乔" },
+        { "id": "B", "text": "安尼巴莱·卡拉奇" },
+        { "id": "C", "text": "贝尼尼" },
+        { "id": "D", "text": "鲁本斯" }
+      ],
+      "answer": ["A"],
+      "difficulty": 2,
+      "examTypes": ["daily", "postgraduate", "teacher_recruitment"],
+      "unitId": "baroque",
+      "modules": ["baroque-art"],
+      "knowledgePoints": ["kp-caravaggio"],
+      "explanation": [
+        {
+          "text": "卡拉瓦乔是17世纪意大利巴洛克绘画先驱，以强烈的明暗对照法（酒窖光线）和近距离戏剧化构图著称，常以平民形象表现宗教题材。",
+          "citations": [{ "unitId": "baroque", "locator": "第四章 17、18世纪欧洲美术 · 意大利巴洛克绘画" }]
+        },
+        {
+          "text": "《圣彼得不认主》描绘彼得在鸡叫前不认耶稣的瞬间，暗背景中人物被一束光照亮，体现其戏剧性光影与心理刻画。",
+          "citations": [{ "unitId": "baroque", "locator": "第四章 17、18世纪欧洲美术 · 卡拉瓦乔" }]
+        },
+        {
+          "text": "贝尼尼是巴洛克雕塑家与建筑师，鲁本斯是佛兰德斯画派代表，均非该画作者。",
+          "citations": [{ "unitId": "baroque", "locator": "第四章 17、18世纪欧洲美术 · 巴洛克与佛兰德斯美术" }]
+        }
+      ]
+    },
+    {
+      "id": "WA-007",
+      "type": "multiple",
+      "stem": "关于右图《亚里士多德对荷马半身像的沉思》的作者伦勃朗，下列说法正确的有？",
+      "image": {
+        "src": "asset://artworks/rembrandt-aristotle.jpg",
+        "alt": "伦勃朗《亚里士多德对荷马半身像的沉思》",
+        "caption": "伦勃朗《亚里士多德对荷马半身像的沉思》（Aristotle with a Bust of Homer），布面油画，1653年，美国大都会艺术博物馆藏",
+        "credit": "The Met Open Access · Public Domain",
+        "sourceUrl": "https://www.metmuseum.org/art/collection/search/437394"
+      },
+      "options": [
+        { "id": "A", "text": "17世纪荷兰画派最重要的画家之一" },
+        { "id": "B", "text": "善用明暗对照与厚涂法塑造人物心理" },
+        { "id": "C", "text": "代表作有《夜巡》《杜尔普医生的解剖课》" },
+        { "id": "D", "text": "长期担任法国皇家绘画与雕塑学院院长" }
+      ],
+      "answer": ["A", "B", "C"],
+      "difficulty": 2,
+      "examTypes": ["daily", "postgraduate", "teacher_qualification"],
+      "unitId": "baroque",
+      "modules": ["baroque-art"],
+      "knowledgePoints": ["kp-rembrandt"],
+      "explanation": [
+        {
+          "text": "伦勃朗是17世纪荷兰黄金时代最重要的画家之一，以聚光式明暗、厚涂笔触和深刻心理刻画闻名，代表作有《夜巡》《杜尔普医生的解剖课》及大量自画像。",
+          "citations": [{ "unitId": "baroque", "locator": "第四章 17、18世纪欧洲美术 · 荷兰画派" }]
+        },
+        {
+          "text": "伦勃朗一生主要在阿姆斯特丹创作，晚年经历破产与亲人离世，作品愈趋内省；他并非法国皇家绘画与雕塑学院院长，故 D 错误。《亚里士多德对荷马半身像的沉思》借古代哲人形象表达对艺术、知识与名誉的沉思。",
+          "citations": [{ "unitId": "baroque", "locator": "第四章 17、18世纪欧洲美术 · 伦勃朗" }]
+        }
+      ]
+    },
+    {
+      "id": "WA-008",
+      "type": "single",
+      "stem": "右图《持水壶的年轻女子》以宁静的室内光线和细腻质感见长，其作者是荷兰“代尔夫特画派”的代表画家？",
+      "image": {
+        "src": "asset://artworks/vermeer-young-woman.jpg",
+        "alt": "维米尔《持水壶的年轻女子》",
+        "caption": "维米尔《持水壶的年轻女子》（Young Woman with a Water Pitcher），布面油画，约1662年，美国大都会艺术博物馆藏",
+        "credit": "The Met Open Access · Public Domain",
+        "sourceUrl": "https://www.metmuseum.org/art/collection/search/437881"
+      },
+      "options": [
+        { "id": "A", "text": "维米尔" },
+        { "id": "B", "text": "弗兰斯·哈尔斯" },
+        { "id": "C", "text": "霍贝玛" },
+        { "id": "D", "text": "凡·戴克" }
+      ],
+      "answer": ["A"],
+      "difficulty": 2,
+      "examTypes": ["daily", "postgraduate", "teacher_recruitment"],
+      "unitId": "baroque",
+      "modules": ["baroque-art"],
+      "knowledgePoints": ["kp-vermeer"],
+      "explanation": [
+        {
+          "text": "维米尔是17世纪荷兰“荷兰小画派”与代尔夫特画派的代表，善用窗边侧光、柠檬黄与群青蓝，作品多描绘市民室内生活。",
+          "citations": [{ "unitId": "baroque", "locator": "第四章 17、18世纪欧洲美术 · 维米尔与荷兰小画派" }]
+        },
+        {
+          "text": "《持水壶的年轻女子》以简洁构图、柔和光线与精致质感表现日常瞬间的诗意，是其成熟期代表作之一。",
+          "citations": [{ "unitId": "baroque", "locator": "第四章 17、18世纪欧洲美术 · 维米尔" }]
+        }
+      ]
+    },
+    {
+      "id": "WA-009",
+      "type": "single",
+      "stem": "右图《舞蹈教室》的作者是法国印象派团体中以描绘芭蕾舞女和赛马题材著称的画家，他是？",
+      "image": {
+        "src": "asset://artworks/degas-dance-class.jpg",
+        "alt": "德加《舞蹈教室》",
+        "caption": "德加《舞蹈教室》（The Dance Class），布面油画，1874年，美国大都会艺术博物馆藏",
+        "credit": "The Met Open Access · Public Domain",
+        "sourceUrl": "https://www.metmuseum.org/art/collection/search/438817"
+      },
+      "options": [
+        { "id": "A", "text": "德加" },
+        { "id": "B", "text": "莫奈" },
+        { "id": "C", "text": "雷诺阿" },
+        { "id": "D", "text": "毕沙罗" }
+      ],
+      "answer": ["A"],
+      "difficulty": 1,
+      "examTypes": ["daily", "teacher_qualification", "teacher_recruitment"],
+      "unitId": "19c",
+      "modules": ["19c-art"],
+      "knowledgePoints": ["kp-degas"],
+      "explanation": [
+        {
+          "text": "德加是印象派重要成员，但与莫奈等人偏重外光不同，他更强调素描结构与室内人造光，常以芭蕾舞女、赛马和沐浴为题材。",
+          "citations": [{ "unitId": "19c", "locator": "第五章 19世纪欧洲及美国美术 · 印象派" }]
+        },
+        {
+          "text": "《舞蹈教室》以俯视对角线构图和轻盈笔触捕捉排练瞬间，体现印象派对瞬间动态与光影的兴趣。",
+          "citations": [{ "unitId": "19c", "locator": "第五章 19世纪欧洲及美国美术 · 德加" }]
+        }
+      ]
+    },
+    {
+      "id": "WA-010",
+      "type": "single",
+      "stem": "右图《圣维克多山》以几何化的色块和近乎建筑般的结构反复描绘同一座山，其作者被称为“现代绘画之父”，他是？",
+      "image": {
+        "src": "asset://artworks/cezanne-sainte-victoire.jpg",
+        "alt": "塞尚《圣维克多山》",
+        "caption": "塞尚《圣维克多山》（Mont Sainte-Victoire），布面油画，约1888—1890年，美国大都会艺术博物馆藏",
+        "credit": "The Met Open Access · Public Domain",
+        "sourceUrl": "https://www.metmuseum.org/art/collection/search/435878"
+      },
+      "options": [
+        { "id": "A", "text": "塞尚" },
+        { "id": "B", "text": "高更" },
+        { "id": "C", "text": "修拉" },
+        { "id": "D", "text": "梵高" }
+      ],
+      "answer": ["A"],
+      "difficulty": 2,
+      "examTypes": ["daily", "postgraduate", "teacher_qualification"],
+      "unitId": "19c",
+      "modules": ["19c-art"],
+      "knowledgePoints": ["kp-cezanne"],
+      "explanation": [
+        {
+          "text": "塞尚是后印象派代表，主张用圆柱体、球体、圆锥体处理自然，通过色彩的冷暖关系与结构秩序重建画面，被誉为“现代绘画之父”。",
+          "citations": [{ "unitId": "19c", "locator": "第五章 19世纪欧洲及美国美术 · 后印象派" }]
+        },
+        {
+          "text": "《圣维克多山》系列以几何化色块与平行笔触表现山体结构，摆脱传统焦点透视，直接启发20世纪立体主义。",
+          "citations": [{ "unitId": "19c", "locator": "第五章 19世纪欧洲及美国美术 · 塞尚" }]
+        }
+      ]
+    },
+    {
+      "id": "WA-011",
+      "type": "multiple",
+      "stem": "关于右图《鸢尾花》的作者梵高，下列说法正确的有？",
+      "image": {
+        "src": "asset://artworks/van-gogh-irises.jpg",
+        "alt": "梵高《鸢尾花》",
+        "caption": "梵高《鸢尾花》（Irises），布面油画，1890年，美国大都会艺术博物馆藏",
+        "credit": "The Met Open Access · Public Domain",
+        "sourceUrl": "https://www.metmuseum.org/art/collection/search/436528"
+      },
+      "options": [
+        { "id": "A", "text": "荷兰后印象派画家" },
+        { "id": "B", "text": "代表作有《星月夜》《向日葵》《吃土豆的人》" },
+        { "id": "C", "text": "以强烈的主观色彩、旋转笔触和厚涂法表达情感" },
+        { "id": "D", "text": "是野兽派的核心成员" }
+      ],
+      "answer": ["A", "B", "C"],
+      "difficulty": 2,
+      "examTypes": ["daily", "teacher_qualification", "postgraduate"],
+      "unitId": "19c",
+      "modules": ["19c-art"],
+      "knowledgePoints": ["kp-van-gogh"],
+      "explanation": [
+        {
+          "text": "梵高是荷兰后印象派画家，代表作有《星月夜》《向日葵》《吃土豆的人》《鸢尾花》等。他早期受荷兰画派与印象派影响，到法国南部后色彩趋于强烈明快，以厚涂和流动笔触见长。",
+          "citations": [{ "unitId": "19c", "locator": "第五章 19世纪欧洲及美国美术 · 梵高" }]
+        },
+        {
+          "text": "《星月夜》创作于圣雷米疗养院时期，以旋转夜空和强烈色彩表现主观情感，对表现主义等现代流派产生启发；野兽派以马蒂斯等为代表，梵高本人并非野兽派成员，故 D 错误。",
+          "citations": [{ "unitId": "19c", "locator": "第五章 19世纪欧洲及美国美术 · 后印象派与现代艺术" }]
+        }
+      ]
+    },
+    {
+      "id": "WA-012",
+      "type": "single",
+      "stem": "右图雕塑《思想者》最初是为哪件大型作品构思的组成部分？",
+      "image": {
+        "src": "asset://artworks/rodin-thinker.jpg",
+        "alt": "罗丹《思想者》",
+        "caption": "罗丹《思想者》（The Thinker），青铜，美国大都会艺术博物馆藏",
+        "credit": "The Met Open Access · Public Domain",
+        "sourceUrl": "https://www.metmuseum.org/art/collection/search/191811"
+      },
+      "options": [
+        { "id": "A", "text": "《地狱之门》" },
+        { "id": "B", "text": "《加莱义民》" },
+        { "id": "C", "text": "《巴尔扎克》" },
+        { "id": "D", "text": "《吻》" }
+      ],
+      "answer": ["A"],
+      "difficulty": 2,
+      "examTypes": ["daily", "postgraduate", "teacher_recruitment"],
+      "unitId": "19c",
+      "modules": ["19c-art"],
+      "knowledgePoints": ["kp-rodin"],
+      "explanation": [
+        {
+          "text": "罗丹是19世纪法国雕塑大师，被视为现代雕塑先驱。《思想者》最初构思为巨作《地狱之门》门楣上的但丁形象，后独立放大成为不朽名作。",
+          "citations": [{ "unitId": "19c", "locator": "第五章 19世纪欧洲及美国美术 · 罗丹" }]
+        },
+        {
+          "text": "罗丹突破古典雕塑的理想化程式，以肌肉张力与起伏表面表现人物内在精神；《加莱义民》《巴尔扎克》《吻》均为其代表作。",
+          "citations": [{ "unitId": "19c", "locator": "第五章 19世纪欧洲及美国美术 · 19世纪雕塑" }]
+        }
+      ]
+    },
+    {
+      "id": "WA-013",
+      "type": "single",
+      "stem": "右图《凯风快晴》（俗称“赤富士”）属于日本江户时代浮世绘风景版画系列《富岳三十六景》，其作者是？",
+      "image": {
+        "src": "asset://artworks/hokusai-red-fuji.jpg",
+        "alt": "葛饰北斋《凯风快晴》",
+        "caption": "葛饰北斋《凯风快晴》（South Wind, Clear Sky），选自《富岳三十六景》，彩色木版画，约1831年，克利夫兰艺术博物馆藏",
+        "credit": "Cleveland Museum of Art Open Access · CC0",
+        "sourceUrl": "https://clevelandart.org/art/1930.189"
+      },
+      "options": [
+        { "id": "A", "text": "葛饰北斋" },
+        { "id": "B", "text": "歌川广重" },
+        { "id": "C", "text": "喜多川歌麿" },
+        { "id": "D", "text": "东洲斋写乐" }
+      ],
+      "answer": ["A"],
+      "difficulty": 1,
+      "examTypes": ["daily", "teacher_qualification", "teacher_recruitment"],
+      "unitId": "asian",
+      "modules": ["asian-art"],
+      "knowledgePoints": ["kp-hokusai"],
+      "explanation": [
+        {
+          "text": "葛饰北斋是日本江户时代浮世绘大师，《富岳三十六景》以不同季节、天气和视角描绘富士山，《凯风快晴》《神奈川冲浪里》最为著名。",
+          "citations": [{ "unitId": "asian", "locator": "第七章 亚洲美术 · 日本浮世绘" }]
+        },
+        {
+          "text": "浮世绘版画在19世纪传入欧洲，其平面装饰性、大胆构图与鲜明色彩对印象派和后印象派产生重要影响。",
+          "citations": [{ "unitId": "asian", "locator": "第七章 亚洲美术 · 浮世绘的欧洲传播" }]
+        }
+      ]
+    },
+    {
+      "id": "WA-014",
+      "type": "single",
+      "stem": "右图《舞王湿婆》（那吒罗阇）是印度朱罗王朝时期的青铜雕塑代表作，湿婆在环形火焰中起舞，其脚下踩着的是？",
+      "image": {
+        "src": "asset://artworks/shiva-nataraja.jpg",
+        "alt": "朱罗王朝《舞王湿婆》",
+        "caption": "《舞王湿婆》（Shiva as Lord of Dance / Nataraja），铜合金，朱罗王朝，约11世纪，美国大都会艺术博物馆藏",
+        "credit": "The Met Open Access · Public Domain",
+        "sourceUrl": "https://www.metmuseum.org/art/collection/search/39328"
+      },
+      "options": [
+        { "id": "A", "text": "象征无知的侏儒阿帕斯玛拉" },
+        { "id": "B", "text": "神牛南迪" },
+        { "id": "C", "text": "莲花座" },
+        { "id": "D", "text": "一条巨蛇" }
+      ],
+      "answer": ["A"],
+      "difficulty": 2,
+      "examTypes": ["daily", "postgraduate", "teacher_qualification"],
+      "unitId": "asian",
+      "modules": ["asian-art"],
+      "knowledgePoints": ["kp-shiva"],
+      "explanation": [
+        {
+          "text": "朱罗王朝青铜造像以失蜡法铸造，《舞王湿婆》表现湿婆在环形火焰中起舞，一足踏住象征愚昧无知的侏儒阿帕斯玛拉，另一足抬起，象征宇宙的创造、维持与毁灭循环。",
+          "citations": [{ "unitId": "asian", "locator": "第七章 亚洲美术 · 印度朱罗王朝青铜造像" }]
+        },
+        {
+          "text": "该造像兼具宗教象征与高度和谐的动态美，是印度教美术的经典；其环形火焰背光与多臂造型共同构成宇宙之舞的视觉隐喻。",
+          "citations": [
+            { "unitId": "asian", "locator": "第七章 亚洲美术 · 印度教美术" },
+            { "bookId": "art-intro-peng", "bookTitle": "艺术学概论", "locator": "第六章 造型艺术 · 雕塑艺术" }
+          ]
+        }
+      ]
+    }
+  ]
+}

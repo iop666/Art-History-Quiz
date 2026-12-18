@@ -1,0 +1,130 @@
+# 设计系统说明 · iOS 27 / Liquid Glass（Android 实现）
+
+来源：iOS 27 / Liquid Glass 组件库的 Figma 源文件与 SVG 导出。通过解析 `.fig` 的 `canvas.fig` 读取了真实变量（Light/Dark 颜色、文字样式、Liquid Glass 参数），并核对了 Buttons、Segmented Controls、Tab Bars、Materials、Alerts、Sheets、Lists、Toggles、Text Fields、Sliders、Progress Indicators 等组件。`HiUI 5.0` 为偏 Web 的组件库，未用于本项目。
+
+## 1. 颜色 Token
+
+实现位置：`ui/theme/Tokens.kt`（`buildArtColors`）。Light/Dark 两套完整映射。
+
+| Token | Light | Dark |
+| --- | --- | --- |
+| `accent`（默认海湾蓝） | `#0088FF` | `#0091FF` |
+| `accentStrong`（渐变/按压） | `#0066D6` | `#0073E6` |
+| `background` | `#F2F2F7` | `#000000` |
+| `groupedSecondary` | `#FFFFFF` | `#1C1C1E` |
+| `groupedTertiary` | `#F2F2F7` | `#2C2C2E` |
+| `labelPrimary` | `#000000` | `#FFFFFF` |
+| `labelSecondary` | `rgba(60,60,67,.60)` | `rgba(235,235,245,.60)` |
+| `labelTertiary` | `rgba(60,60,67,.30)` | `rgba(235,235,245,.30)` |
+| `labelQuaternary` | `rgba(60,60,67,.18)` | `rgba(235,235,245,.18)` |
+| `fillPrimary` | `rgba(120,120,128,.20)` | `rgba(120,120,128,.24)` |
+| `fillSecondary` | `rgba(120,120,128,.16)` | `rgba(120,120,128,.18)` |
+| `fillTertiary` | `rgba(118,118,128,.12)` | `rgba(118,118,128,.14)` |
+| `fillQuaternary` | `rgba(116,116,128,.08)` | `rgba(116,116,128,.10)` |
+| `separator` | `rgba(0,0,0,.12)` | `rgba(255,255,255,.17)` |
+| `separatorOpaque` | `#C6C6C8` | `#38383A` |
+| `red` | `#FF383C` | `#FF4245` |
+| `green` | `#34C759` | `#30D158` |
+| `orange` | `#FF8D28` | `#FF9230` |
+| `yellow` | `#FFCC00` | `#FFD60A` |
+| `purple` | `#CB30E0` | `#DB34F0` |
+| `pink` | `#FF2D55` | `#FF3760` |
+| `cyan` | `#00C0E8` | `#3CD3FE` |
+| `teal` | `#00B8AA` | `#2CD4C5` |
+| `indigo` | `#6161F5` | `#7C7CFF` |
+| `brown` | `#AC7F5E` | `#B78A63` |
+| `glassFillTop` / `Bottom` | `rgba(255,255,255,.88/.65)` | `rgba(255,255,255,.15/.07)` |
+| `glassStrokeTop` / `Bottom` | `rgba(255,255,255,.95/.35)` | `rgba(255,255,255,.26/.08)` |
+| `sheetBackground` | `#F9F9FB` | `#1C1C1E` |
+| `tabBarFill` | `#F9F9FB`（近不透明磨砂） | `#1C1C1E` |
+| `tabSelectedFill` | `#FFFFFF` | `rgba(255,255,255,.18)` |
+
+可切换强调色（`AccentChoice`）：海湾蓝、暖阳橙 `#FF8D28/#FF9230`、鸢尾紫 `#CB30E0/#DB34F0`、松石绿 `#1FAE5A/#30D158`、朱砂红 `#FF383C/#FF4245`，均带 Light/Dark 对应值。
+
+> 与 Figma 的偏差说明：设计稿中 Liquid Glass 使用真实背景模糊/折射；Android 端为稳定性与性能采用“半透明渐变 + 高光描边 + 阴影 + 极光背景”的轻量实现，标签栏改为近不透明磨砂以保证文字可读性。后续可将真背景模糊作为 Android 12+ 可选增强。
+
+## 2. 文字层级（SF Pro → Android 系统 Sans）
+
+实现位置：`ui/theme/Type.kt`。字号/行高/字重遵循 Figma：
+
+| Token | 字号/行高 | 字重 | 典型用途 |
+| --- | --- | --- | --- |
+| LargeTitle | 34/41 | Bold | 一级页大标题（艺术史刷题/题库/记录/设置） |
+| Title1 | 28/34 | Bold | 书目详情 Hero、弹窗强调 |
+| Title2 | 22/28 | Bold | Sheet 标题、Hero 标题 |
+| Title3 | 20/25 | Semibold | 分段标题、题干、卡片标题 |
+| Headline | 17/22 | Semibold | 列表主标题、强调行 |
+| Body | 17/24 | Regular | 选项、输入框 |
+| Callout | 16/22 | Regular | 弹窗正文 |
+| Subheadline | 15/20 | Regular | 次级正文、说明 |
+| Footnote | 13/18 | Regular | 辅助说明、元信息 |
+| Caption1 / Caption2 | 12/16、11/13 | Regular/Medium | 标签、计数、角标 |
+| Eyebrow | 11/13，字距 1.4 | Semibold | 英文小标题（ART HISTORY QUIZ 等） |
+| Metric / MetricSmall | 34/38、24/28，等宽数字 | Bold | 统计数字 |
+
+说明：未使用/未打包 SF Pro（Apple 专有字体）；系统中文回退为 Noto Sans CJK，英文/数字为 Roboto，视觉比例与设计稿一致。
+
+## 3. 形状、间距与材质
+
+- 形状（`ArtShapes`）：卡片 28dp、大卡片 34dp、小卡片 20dp、选项 22dp、输入 22dp、胶囊 100dp、Sheet 顶部 38dp、作品图 24dp。
+- 玻璃表面（`Modifier.glassSurface`）：`shadow(16dp)` + `clip` + `verticalGradient(glassFillTop→Bottom)` + `border(1dp, linearGradient(glassStrokeTop→Bottom))`。
+- 按压动效（`Modifier.pressScale`）：`spring(dampingRatio=0.62, stiffness=640)`，缩放 0.90–0.985，按控件尺寸区分。
+- 背景（`AuroraBackground`）：基础 `background` 色 + 3 个径向渐变光斑（强调色/暖橙/紫）21 秒往复漂移；相位只在 Canvas 绘制块读取，避免重组。
+
+## 4. 动效规范
+
+实现位置：`ui/theme/Tokens.kt` 的 `ArtMotion`。
+
+| 场景 | 动效 |
+| --- | --- |
+| 按钮/图标/选项/卡片按压 | 弹簧缩放 `0.90–0.985`，damping 0.62，stiffness 600–720 |
+| 分段控件滑块 | DP 弹簧位移 damping 0.82 / stiffness 420，文字颜色 180ms |
+| 标签栏选中胶囊 | DP 弹簧位移，配 4dp 阴影；标签栏进出 `slideInVertically + fadeIn` |
+| 分段内容切换 | fade + 水平 1/12 位移动画 220–260ms |
+| 页面转场 | 一级页 fade + scale(0.992)；二级页 slide 1/5 + fade 320ms；返回反向 300ms |
+| 弹窗 | 缩放入场 0.92→1，damping 0.72 / stiffness 420 + 淡入 |
+| Sheet | Material3 ModalBottomSheet 默认弹簧滑入 + 遮罩淡入 |
+| 进度环/进度条 | `spring(damping 0.82, stiffness 220–300)` |
+| 周柱状图 | 逐柱 42ms 错峰，520ms FastOutSlowIn 入场 |
+| 答题反馈 | 反馈卡 `fadeIn + expandVertically` 320ms，自动滚动约 260ms 后执行 |
+| 题间切换 | `AnimatedContent`：新题右侧 1/5 滑入 + 淡入，旧题左移 + 淡出 |
+| 结果页 | 正确率环 1 秒数字滚动；彩带 52 粒子 Canvas 物理动画 1.9 秒（正确率 ≥75%） |
+| 全局 Toast | 顶部滑入 + 淡入 2.5 秒自动消失 |
+
+## 5. 组件清单与派生关系
+
+见 `docs/SOFTWARE_PLAN.md` 第 2.2 节组件映射表。核心文件：
+
+```text
+ui/theme/Tokens.kt        # 颜色/形状/动效 Token
+ui/theme/Type.kt          # 文字层级
+ui/theme/Theme.kt         # ArtHistoryTheme、系统栏图标同步、Material 映射
+ui/components/Surfaces.kt # glassSurface、pressScale、GlassCard、AuroraBackground、IconTile、categoryTone
+ui/components/Buttons.kt  # ArtButton、ArtIconButton、GlassToast
+ui/components/Controls.kt # SegmentedControl、ArtSwitch、ArtSlider、PillTag、LinearProgressBar、MasteryRing
+ui/components/Lists.kt    # LargeHeader、SectionHeader、GlassListRow、GlassDivider、MetricBlock、SettingIcon
+ui/components/TextFields.kt # ArtTextField、ArtSearchField
+ui/components/TabBar.kt   # FloatingTabBar、系统栏 inset 工具
+ui/components/Sheets.kt   # ArtBottomSheet、SheetHeader、ArtAlertDialog
+ui/components/QuestionViews.kt # QuestionMetaTags、CitationPill、ExplanationSection、CitationDetailSheet、QuestionDetailSheet
+ui/components/PracticeSetupSheet.kt # 题量/顺序设置
+ui/components/Artwork.kt  # ArtworkLoader、ArtworkImage、ArtworkLightbox
+ui/components/Charts.kt   # WeeklyBarChart、ConfettiBurst
+ui/components/BookViews.kt # BookCoverArt
+ui/components/EmptyState.kt # EmptyState、LoadingState
+ui/components/Haptics.kt  # 触感反馈
+```
+
+## 6. 无障碍与适配
+
+- 所有图标按钮/头像式入口均提供 `contentDescription`；分段与标签栏使用 `Role.Tab`；开关 `Role.Switch`；滑块提供 `progressBarRangeInfo` 与 label。
+- 触控目标：按钮 36–54dp 高（小按钮 36dp 为次要操作），图标按钮 42–46dp，选项卡片 ≥58dp，列表行 ≥54dp。
+- 文本缩放：卡片/行采用 `heightIn` / 自适应高度，避免固定高度截断；书写系统字体缩放时布局自动延展。
+- 边缘到边缘：`enableEdgeToEdge` + 各页面 `statusBarsPadding` / `navigationBarsPadding`，底部标签栏与内容安全区分离。
+- 深色模式：系统栏图标由 `ArtHistoryTheme` 根据实际主题同步；截图测试覆盖首页/题库/设置/导入面板。
+
+## 7. 视觉验收截图
+
+`docs/screenshots/` 保留了由 Robolectric Native Graphics 真实渲染的关键页面（浅色与深色）：首页、题库（考试/书目/模块）、书目详情、练习设置 Sheet、答题页（配图题与解析）、解析依据 Sheet、成绩页、记录（统计/错题/收藏）、设置（浅色/深色）、导入面板。
+
+> 说明：截图来自 JVM 原生图形渲染的 412×915dp 设备配置，用于开发验收；真机动效与字体渲染以实际设备为准。

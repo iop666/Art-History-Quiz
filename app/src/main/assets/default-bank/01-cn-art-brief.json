@@ -1,0 +1,453 @@
+{
+  "schema": "arthistory.book-package/1",
+  "book": {
+    "id": "cn-art-brief",
+    "title": "中国美术简史",
+    "subtitle": "新修订本",
+    "authors": ["中央美术学院美术史系中国美术史教研室 编著"],
+    "publisher": "中国青年出版社",
+    "year": "2010",
+    "description": "中央美术学院经典中国美术史教材，按时代脉络梳理史前至近代美术的发展，是美术学考研、教师资格考试与美术教师招聘的重要参考书。",
+    "cover": { "from": "#124C9C", "to": "#6FB4FF" },
+    "version": "sample-1"
+  },
+  "modules": [
+    { "id": "pre-qin-art", "title": "先秦美术", "description": "彩陶、青铜礼器与早期书画" },
+    { "id": "wei-jin-tang-art", "title": "魏晋南北朝隋唐美术", "description": "人物画自觉、六法论与山水画独立" },
+    { "id": "song-yuan-art", "title": "五代宋元美术", "description": "五代宋元山水高峰、文人画与减笔人物" },
+    { "id": "ming-qing-art", "title": "明清美术", "description": "画派林立、写意花鸟与个性解放" },
+    { "id": "art-appreciation", "title": "艺术鉴赏", "description": "艺术鉴赏的审美心理与再创造" }
+  ],
+  "units": [
+    {
+      "id": "pre-qin",
+      "title": "第一编 史前及先秦美术",
+      "order": 1,
+      "summary": "从仰韶彩陶、商周青铜礼器到战国帛画，中国早期美术的礼制与装饰传统。",
+      "modules": ["pre-qin-art"]
+    },
+    {
+      "id": "wei-jin-tang",
+      "title": "第三编 魏晋南北朝隋唐美术",
+      "order": 3,
+      "summary": "顾恺之、谢赫六法与唐代人物、山水、宗教美术。",
+      "modules": ["wei-jin-tang-art"]
+    },
+    {
+      "id": "wudai-song-yuan",
+      "title": "第四编 五代宋元美术",
+      "order": 4,
+      "summary": "荆关董巨、北宋山水、南宋四家与元四家的山水画谱系。",
+      "modules": ["song-yuan-art"]
+    },
+    {
+      "id": "ming-qing",
+      "title": "第五编 明清美术",
+      "order": 5,
+      "summary": "吴门画派、董其昌南北宗、清初四僧、常州画派与扬州八怪。",
+      "modules": ["ming-qing-art"]
+    }
+  ],
+  "knowledgePoints": [
+    { "id": "kp-yangshao-caihao", "title": "仰韶文化彩陶", "summary": "仰韶文化彩陶以细泥红陶为主，常见鱼纹、人面纹与几何纹，人面鱼纹彩陶盆绘于盆内壁。", "modules": ["pre-qin-art"], "keywords": ["人面鱼纹", "半坡类型", "彩陶"] },
+    { "id": "kp-gu-kaizhi", "title": "顾恺之与传神写照", "summary": "东晋画家顾恺之强调“传神写照”，线条如春蚕吐丝，传世摹本有《女史箴图》《洛神赋图》。", "modules": ["wei-jin-tang-art"], "keywords": ["顾恺之", "传神写照", "高古游丝描"] },
+    { "id": "kp-xiehe-liufa", "title": "谢赫六法", "summary": "南朝谢赫《古画品录》提出气韵生动、骨法用笔、应物象形、随类赋彩、经营位置、传移模写六法，气韵生动居首。", "modules": ["wei-jin-tang-art"], "keywords": ["谢赫", "六法", "气韵生动"] },
+    { "id": "kp-guoxi-linquan", "title": "郭熙与《林泉高致》", "summary": "北宋郭熙在《林泉高致》中提出“三远法”与“身即山川而取之”，与李成并称“李郭”。", "modules": ["song-yuan-art"], "keywords": ["郭熙", "林泉高致", "三远法"] },
+    { "id": "kp-dongyuan-pima", "title": "董源与披麻皴", "summary": "五代南唐董源以披麻皴表现江南平缓山峦，与巨然并称“董巨”，是南宗山水谱系的重要源头。", "modules": ["song-yuan-art"], "keywords": ["董源", "披麻皴", "江南山水"] },
+    { "id": "kp-yuan-sijia", "title": "元四家", "summary": "元四家指黄公望、吴镇、倪瓒、王蒙，以文人山水寄托胸中逸气，影响明清画坛。", "modules": ["song-yuan-art"], "keywords": ["元四家", "王蒙", "倪瓒", "黄公望"] },
+    { "id": "kp-liangkai-jianbi", "title": "梁楷减笔人物", "summary": "南宋梁楷由工细转向简练奔放，以减笔写意人物开一代新风，代表作《泼墨仙人图》。", "modules": ["song-yuan-art"], "keywords": ["梁楷", "减笔", "泼墨仙人图"] },
+    { "id": "kp-bada-shanren", "title": "八大山人与大写意花鸟", "summary": "清初四僧之一朱耷，号八大山人，以简练夸张的笔墨和冷峻造型寄托遗民情感。", "modules": ["ming-qing-art"], "keywords": ["八大山人", "朱耷", "清初四僧", "写意花鸟"] },
+    { "id": "kp-yun-shouping-mogu", "title": "恽寿平没骨花卉", "summary": "清初六家之一恽寿平继承发展没骨法，以色彩直接点染花卉，开创常州画派。", "modules": ["ming-qing-art"], "keywords": ["恽寿平", "没骨法", "常州画派"] },
+    { "id": "kp-nanbeizong", "title": "董其昌南北宗论", "summary": "董其昌以禅宗南北分宗类比山水画，崇南贬北，推崇文人画笔墨士气，影响晚明以后画坛。", "modules": ["ming-qing-art"], "keywords": ["董其昌", "南北宗", "文人画"] },
+    { "id": "kp-yangzhou-baguai", "title": "扬州八怪", "summary": "清代中期活跃于扬州的书画家群体，以卖画为生，注重个性抒发与写意创新。", "modules": ["ming-qing-art"], "keywords": ["扬州八怪", "郑板桥", "金农"] }
+  ],
+  "questions": [
+    {
+      "id": "CN-001",
+      "type": "single",
+      "stem": "仰韶文化半坡类型彩陶的代表器物“人面鱼纹彩陶盆”，其装饰纹样主要绘于器物的哪一部位？",
+      "options": [
+        { "id": "A", "text": "器物内壁" },
+        { "id": "B", "text": "器物外壁腹部" },
+        { "id": "C", "text": "器物底部外侧" },
+        { "id": "D", "text": "器物口沿上面" }
+      ],
+      "answer": ["A"],
+      "difficulty": 1,
+      "examTypes": ["daily", "postgraduate", "teacher_qualification"],
+      "unitId": "pre-qin",
+      "modules": ["pre-qin-art"],
+      "knowledgePoints": ["kp-yangshao-caihao"],
+      "explanation": [
+        {
+          "text": "仰韶文化半坡类型彩陶以细泥红陶为主，人面鱼纹彩陶盆的纹饰绘于敞口盆的内壁，可能与图腾信仰或巫术仪式有关。",
+          "citations": [{ "unitId": "pre-qin", "locator": "第一编 史前及先秦美术 · 仰韶文化彩陶" }]
+        },
+        {
+          "text": "仰韶彩陶常见鱼纹、人面纹和几何纹，器形与纹样的组合反映了新石器时代渔猎经济与审美意识的发展。",
+          "citations": [{ "unitId": "pre-qin", "locator": "第一编 史前及先秦美术 · 彩陶艺术" }]
+        }
+      ],
+      "tip": "记忆要点：人面鱼纹绘于盆内壁，是仰韶文化半坡类型的标志性器物。"
+    },
+    {
+      "id": "CN-002",
+      "type": "single",
+      "stem": "南朝谢赫在《古画品录》中提出的“六法”里，被列为第一法的是？",
+      "options": [
+        { "id": "A", "text": "骨法用笔" },
+        { "id": "B", "text": "应物象形" },
+        { "id": "C", "text": "气韵生动" },
+        { "id": "D", "text": "随类赋彩" }
+      ],
+      "answer": ["C"],
+      "difficulty": 2,
+      "examTypes": ["daily", "postgraduate", "teacher_qualification"],
+      "unitId": "wei-jin-tang",
+      "modules": ["wei-jin-tang-art"],
+      "knowledgePoints": ["kp-xiehe-liufa"],
+      "explanation": [
+        {
+          "text": "谢赫“六法”依次为气韵生动、骨法用笔、应物象形、随类赋彩、经营位置、传移模写，其中“气韵生动”居于首位。",
+          "citations": [{ "unitId": "wei-jin-tang", "locator": "第三编 魏晋南北朝隋唐美术 · 谢赫与《古画品录》" }]
+        },
+        {
+          "text": "“气韵生动”强调表现对象内在的神采与生命节奏，不只是外在形似，后来成为中国画品评与鉴赏的核心标准。",
+          "citations": [
+            { "unitId": "wei-jin-tang", "locator": "第三编 魏晋南北朝隋唐美术 · 六法论" },
+            { "bookId": "art-intro-peng", "bookTitle": "艺术学概论", "locator": "第六章 造型艺术 · 中国画的审美特征" }
+          ]
+        }
+      ],
+      "tip": "六法顺序口诀：气、骨、应、随、经、传。"
+    },
+    {
+      "id": "CN-003",
+      "type": "multiple",
+      "stem": "关于东晋画家顾恺之，下列说法正确的有？",
+      "options": [
+        { "id": "A", "text": "提出“传神写照，正在阿堵中”" },
+        { "id": "B", "text": "传世摹本有《女史箴图》《洛神赋图》" },
+        { "id": "C", "text": "提出绘画“六法论”" },
+        { "id": "D", "text": "线条紧劲连绵，有“高古游丝描”之喻" }
+      ],
+      "answer": ["A", "B", "D"],
+      "difficulty": 2,
+      "examTypes": ["daily", "postgraduate", "teacher_recruitment"],
+      "unitId": "wei-jin-tang",
+      "modules": ["wei-jin-tang-art", "art-appreciation"],
+      "knowledgePoints": ["kp-gu-kaizhi", "kp-xiehe-liufa"],
+      "explanation": [
+        {
+          "text": "顾恺之重视人物内在精神的传达，强调“传神写照，正在阿堵中”，即通过眼睛表现人物神采；其线条紧劲连绵，被形容为春蚕吐丝般的“高古游丝描”。",
+          "citations": [{ "unitId": "wei-jin-tang", "locator": "第三编 魏晋南北朝隋唐美术 · 顾恺之" }]
+        },
+        {
+          "text": "传为顾恺之作品的《女史箴图》《洛神赋图》现存均为后世摹本，是研究魏晋人物画与卷轴画构图的重要资料。",
+          "citations": [{ "unitId": "wei-jin-tang", "locator": "第三编 魏晋南北朝隋唐美术 · 魏晋绘画" }]
+        },
+        {
+          "text": "“六法论”由南朝谢赫在《古画品录》中提出，并非顾恺之的主张，因此选项 C 错误。",
+          "citations": [
+            { "unitId": "wei-jin-tang", "locator": "第三编 魏晋南北朝隋唐美术 · 谢赫六法" },
+            { "bookId": "art-intro-peng", "bookTitle": "艺术学概论", "locator": "第六章 造型艺术 · 中国绘画" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "CN-004",
+      "type": "single",
+      "stem": "右图为北宋画家郭熙的《树色平远图》。下列画论著作中，最能集中体现其山水画创作主张的是？",
+      "image": {
+        "src": "asset://artworks/guo-xi-shuse-pingyuan.jpg",
+        "alt": "郭熙《树色平远图》总览",
+        "caption": "郭熙《树色平远图》卷（总览），绢本水墨设色，北宋，美国大都会艺术博物馆藏",
+        "credit": "The Met Open Access · Public Domain",
+        "sourceUrl": "https://www.metmuseum.org/art/collection/search/39668"
+      },
+      "options": [
+        { "id": "A", "text": "《林泉高致》" },
+        { "id": "B", "text": "《画云台山记》" },
+        { "id": "C", "text": "《历代名画记》" },
+        { "id": "D", "text": "《苦瓜和尚画语录》" }
+      ],
+      "answer": ["A"],
+      "difficulty": 2,
+      "examTypes": ["daily", "postgraduate", "teacher_qualification", "teacher_recruitment"],
+      "unitId": "wudai-song-yuan",
+      "modules": ["song-yuan-art"],
+      "knowledgePoints": ["kp-guoxi-linquan"],
+      "explanation": [
+        {
+          "text": "郭熙是北宋神宗朝画院重要山水画家，其子郭思整理其画论为《林泉高致》，书中提出“三远法”（高远、深远、平远）以及“身即山川而取之”等创作主张。",
+          "citations": [{ "unitId": "wudai-song-yuan", "locator": "第四编 五代宋元美术 · 郭熙与《林泉高致》" }]
+        },
+        {
+          "text": "《树色平远图》以平远构图展开开阔旷远的平野景象，与郭熙所论“平远”之境及北宋北方山水传统相呼应。",
+          "citations": [{ "unitId": "wudai-song-yuan", "locator": "第四编 五代宋元美术 · 北宋山水画" }]
+        },
+        {
+          "text": "《历代名画记》为唐代张彦远所著，《苦瓜和尚画语录》为清初石涛所著，均非郭熙的画论著作。",
+          "citations": [{ "unitId": "wudai-song-yuan", "locator": "第四编 五代宋元美术 · 宋代画学著述" }]
+        }
+      ],
+      "tip": "郭熙 = 《林泉高致》 + 三远法；石涛 = 《苦瓜和尚画语录》。"
+    },
+    {
+      "id": "CN-005",
+      "type": "single",
+      "stem": "右图传为五代南唐画家董源的《河岸》。董源山水画最典型的皴法是？",
+      "image": {
+        "src": "asset://artworks/dong-yuan-riverbank.jpg",
+        "alt": "董源《河岸》",
+        "caption": "传董源《河岸》（Riverbank），立轴，绢本水墨设色，五代南唐，美国大都会艺术博物馆藏",
+        "credit": "The Met Open Access · Public Domain",
+        "sourceUrl": "https://www.metmuseum.org/art/collection/search/39542"
+      },
+      "options": [
+        { "id": "A", "text": "斧劈皴" },
+        { "id": "B", "text": "披麻皴" },
+        { "id": "C", "text": "雨点皴" },
+        { "id": "D", "text": "折带皴" }
+      ],
+      "answer": ["B"],
+      "difficulty": 2,
+      "examTypes": ["daily", "postgraduate", "teacher_recruitment"],
+      "unitId": "wudai-song-yuan",
+      "modules": ["song-yuan-art"],
+      "knowledgePoints": ["kp-dongyuan-pima", "kp-yuan-sijia"],
+      "explanation": [
+        {
+          "text": "董源是五代南唐画家，以披麻皴表现江南土山平缓松软的质感，画风平淡天真，与巨然并称“董巨”。",
+          "citations": [{ "unitId": "wudai-song-yuan", "locator": "第四编 五代宋元美术 · 董源与巨然" }]
+        },
+        {
+          "text": "斧劈皴多见于南宋马远、夏圭的刚硬山石；雨点皴是北宋范宽的典型皴法；折带皴则是元代倪瓒常用来表现太湖坡石的皴法。",
+          "citations": [{ "unitId": "wudai-song-yuan", "locator": "第四编 五代宋元美术 · 五代宋元山水画皴法" }]
+        }
+      ]
+    },
+    {
+      "id": "CN-006",
+      "type": "multiple",
+      "stem": "右图所示元代画家王蒙的山水作品，以繁密苍郁见长。关于王蒙及其艺术，下列说法正确的有？",
+      "image": {
+        "src": "asset://artworks/wang-meng-red-cliffs.jpg",
+        "alt": "王蒙《丹崖翠谷图》",
+        "caption": "王蒙《Red Cliffs and Green Valleys》（丹崖翠谷），立轴，纸本水墨，元代，美国大都会艺术博物馆藏",
+        "credit": "The Met Open Access · Public Domain",
+        "sourceUrl": "https://www.metmuseum.org/art/collection/search/45637"
+      },
+      "options": [
+        { "id": "A", "text": "为“元四家”之一" },
+        { "id": "B", "text": "山水画以繁密见长，善用解索皴、牛毛皴" },
+        { "id": "C", "text": "代表作有《青卞隐居图》《葛稚川移居图》等" },
+        { "id": "D", "text": "提出“逸笔草草，不求形似”的绘画主张" }
+      ],
+      "answer": ["A", "B", "C"],
+      "difficulty": 3,
+      "examTypes": ["daily", "postgraduate", "teacher_recruitment"],
+      "unitId": "wudai-song-yuan",
+      "modules": ["song-yuan-art"],
+      "knowledgePoints": ["kp-yuan-sijia"],
+      "explanation": [
+        {
+          "text": "元四家指黄公望、吴镇、倪瓒、王蒙。王蒙是赵孟頫外孙，山水画构图繁密饱满，善用解索皴、牛毛皴，形成苍郁深秀的面貌。",
+          "citations": [{ "unitId": "wudai-song-yuan", "locator": "第四编 五代宋元美术 · 元四家" }]
+        },
+        {
+          "text": "《青卞隐居图》《葛稚川移居图》是王蒙的代表作，前者以层层叠叠的山峦与繁密皴擦著称。",
+          "citations": [{ "unitId": "wudai-song-yuan", "locator": "第四编 五代宋元美术 · 王蒙" }]
+        },
+        {
+          "text": "“逸笔草草，不求形似”是倪瓒论画的名言，强调文人画的抒情写意，并非王蒙提出，故 D 错误。",
+          "citations": [{ "unitId": "wudai-song-yuan", "locator": "第四编 五代宋元美术 · 倪瓒与文人画" }]
+        }
+      ]
+    },
+    {
+      "id": "CN-007",
+      "type": "single",
+      "stem": "右图《泽畔行吟图》以简练的笔墨勾勒诗人形象，体现了南宋画家梁楷擅长的哪种画法？",
+      "image": {
+        "src": "asset://artworks/liang-kai-poet.jpg",
+        "alt": "梁楷《泽畔行吟图》",
+        "caption": "梁楷《泽畔行吟图》（Poet Strolling by a Marshy Bank），扇面改装册页，绢本水墨，南宋，美国大都会艺术博物馆藏",
+        "credit": "The Met Open Access · Public Domain",
+        "sourceUrl": "https://www.metmuseum.org/art/collection/search/40090"
+      },
+      "options": [
+        { "id": "A", "text": "工笔重彩" },
+        { "id": "B", "text": "减笔写意" },
+        { "id": "C", "text": "没骨花卉" },
+        { "id": "D", "text": "界画楼阁" }
+      ],
+      "answer": ["B"],
+      "difficulty": 2,
+      "examTypes": ["daily", "postgraduate", "teacher_qualification"],
+      "unitId": "wudai-song-yuan",
+      "modules": ["song-yuan-art"],
+      "knowledgePoints": ["kp-liangkai-jianbi"],
+      "explanation": [
+        {
+          "text": "梁楷活动于南宋宁宗朝画院，画风由精细严谨转向简练奔放，人称“梁疯子”，以减笔写意人物开一代新风，代表作有《泼墨仙人图》《太白行吟图》等。",
+          "citations": [{ "unitId": "wudai-song-yuan", "locator": "第四编 五代宋元美术 · 梁楷与减笔人物画" }]
+        },
+        {
+          "text": "《泽畔行吟图》以寥寥数笔勾出人物与坡岸，重神韵而不拘形似，正是南宋禅宗与文人审美影响下减笔风格的体现。",
+          "citations": [{ "unitId": "wudai-song-yuan", "locator": "第四编 五代宋元美术 · 南宋人物画" }]
+        }
+      ]
+    },
+    {
+      "id": "CN-008",
+      "type": "true_false",
+      "stem": "判断：五代时期的“荆关董巨”中，“荆关”指荆浩与关仝，他们主要代表北方山水画传统。",
+      "options": [
+        { "id": "T", "text": "正确" },
+        { "id": "F", "text": "错误" }
+      ],
+      "answer": ["T"],
+      "difficulty": 1,
+      "examTypes": ["daily", "postgraduate", "teacher_recruitment"],
+      "unitId": "wudai-song-yuan",
+      "modules": ["song-yuan-art"],
+      "knowledgePoints": [],
+      "explanation": [
+        {
+          "text": "荆浩隐居太行山洪谷，著有《笔法记》，提出“图真”“六要”等理论；他与关仝并称“荆关”，以全景式北方山水著称。",
+          "citations": [{ "unitId": "wudai-song-yuan", "locator": "第四编 五代宋元美术 · 荆浩、关仝与北方山水" }]
+        },
+        {
+          "text": "董源、巨然代表江南山水，与荆浩、关仝合称“荆关董巨”，分别开启五代宋初南北方山水两大传统。",
+          "citations": [{ "unitId": "wudai-song-yuan", "locator": "第四编 五代宋元美术 · 五代山水画" }]
+        }
+      ]
+    },
+    {
+      "id": "CN-009",
+      "type": "true_false",
+      "stem": "判断：右图《鱼石图》的作者是清初“四僧”之一的八大山人（朱耷），其花鸟画常以简练夸张的造型和“白眼向人”的鱼鸟形象寄托孤傲之情。",
+      "image": {
+        "src": "asset://artworks/bada-shanren-fish-rocks.jpg",
+        "alt": "八大山人《鱼石图》",
+        "caption": "八大山人（朱耷）《鱼石图》（Fish and Rocks），纸本水墨，清代，美国大都会艺术博物馆藏",
+        "credit": "The Met Open Access · Public Domain",
+        "sourceUrl": "https://www.metmuseum.org/art/collection/search/41491"
+      },
+      "options": [
+        { "id": "T", "text": "正确" },
+        { "id": "F", "text": "错误" }
+      ],
+      "answer": ["T"],
+      "difficulty": 1,
+      "examTypes": ["daily", "postgraduate", "teacher_qualification"],
+      "unitId": "ming-qing",
+      "modules": ["ming-qing-art"],
+      "knowledgePoints": ["kp-bada-shanren"],
+      "explanation": [
+        {
+          "text": "八大山人本名朱耷，是明宗室后裔，明亡后出家为僧，为清初“四僧”之一，与石涛、弘仁、髡残并称。",
+          "citations": [{ "unitId": "ming-qing", "locator": "第五编 明清美术 · 清初四僧" }]
+        },
+        {
+          "text": "他的大写意花鸟以极简笔墨、夸张变形和冷峻眼神著称，鱼鸟常作“白眼向人”之态，寄托孤傲与身世之感，具有强烈抒情性。",
+          "citations": [
+            { "unitId": "ming-qing", "locator": "第五编 明清美术 · 八大山人" },
+            { "bookId": "art-intro-peng", "bookTitle": "艺术学概论", "locator": "第十章 艺术创作 · 艺术家的个性与创作风格" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "CN-010",
+      "type": "single",
+      "stem": "右图《牡丹》以色彩直接点染、不用墨线勾勒，这种画法属于？",
+      "image": {
+        "src": "asset://artworks/yun-shouping-peonies.jpg",
+        "alt": "恽寿平《牡丹》",
+        "caption": "恽寿平《牡丹》（Tree Peonies），绢本设色，清代，美国大都会艺术博物馆藏",
+        "credit": "The Met Open Access · Public Domain",
+        "sourceUrl": "https://www.metmuseum.org/art/collection/search/49165"
+      },
+      "options": [
+        { "id": "A", "text": "双钩填彩" },
+        { "id": "B", "text": "没骨法" },
+        { "id": "C", "text": "泼墨法" },
+        { "id": "D", "text": "白描法" }
+      ],
+      "answer": ["B"],
+      "difficulty": 2,
+      "examTypes": ["daily", "postgraduate", "teacher_recruitment"],
+      "unitId": "ming-qing",
+      "modules": ["ming-qing-art"],
+      "knowledgePoints": ["kp-yun-shouping-mogu"],
+      "explanation": [
+        {
+          "text": "恽寿平号南田，为清初六家之一，继承并发展徐崇嗣以来的没骨法，以色彩直接晕染花卉，形成清润雅逸的“常州画派”。",
+          "citations": [{ "unitId": "ming-qing", "locator": "第五编 明清美术 · 恽寿平与常州画派" }]
+        },
+        {
+          "text": "没骨法不依赖墨笔轮廓线，而是以色墨点染直接塑造形象；双钩填彩则先勾轮廓再填色，白描纯以墨线勾勒，均与没骨不同。",
+          "citations": [{ "unitId": "ming-qing", "locator": "第五编 明清美术 · 清代花鸟画" }]
+        }
+      ]
+    },
+    {
+      "id": "CN-011",
+      "type": "multiple",
+      "stem": "关于明代董其昌的“南北宗论”，下列说法正确的有？",
+      "options": [
+        { "id": "A", "text": "借禅宗“南顿北渐”之分比附山水画发展" },
+        { "id": "B", "text": "崇南贬北，推崇文人画的“士气”与笔墨情趣" },
+        { "id": "C", "text": "以唐代王维为南宗之祖" },
+        { "id": "D", "text": "将院体工笔重彩画推为最高典范" }
+      ],
+      "answer": ["A", "B", "C"],
+      "difficulty": 3,
+      "examTypes": ["daily", "postgraduate", "teacher_recruitment"],
+      "unitId": "ming-qing",
+      "modules": ["ming-qing-art", "art-appreciation"],
+      "knowledgePoints": ["kp-nanbeizong"],
+      "explanation": [
+        {
+          "text": "董其昌在《画禅室随笔》等著作中提出南北宗论，借禅宗南顿北渐之分类比山水画，构筑了以王维为南宗之祖，经董源、巨然、米芾父子直至元四家的文人画谱系。",
+          "citations": [{ "unitId": "ming-qing", "locator": "第五编 明清美术 · 董其昌与南北宗论" }]
+        },
+        {
+          "text": "南北宗论崇南贬北，强调文人画的士气、书卷气与笔墨情趣，对晚明及清代画坛影响深远，但也带有宗派门户之见；它并未把院体工笔重彩推为最高典范，故 D 错误。",
+          "citations": [
+            { "unitId": "ming-qing", "locator": "第五编 明清美术 · 明代文人画理论" },
+            { "bookId": "art-intro-peng", "bookTitle": "艺术学概论", "locator": "第六章 造型艺术 · 中国绘画的审美追求" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "CN-012",
+      "type": "true_false",
+      "stem": "判断：清代“扬州八怪”泛指康雍乾时期活跃于扬州的一批卖画为生的画家，他们以写意花鸟和个性鲜明的书画风格著称。",
+      "options": [
+        { "id": "T", "text": "正确" },
+        { "id": "F", "text": "错误" }
+      ],
+      "answer": ["T"],
+      "difficulty": 1,
+      "examTypes": ["daily", "teacher_qualification", "teacher_recruitment"],
+      "unitId": "ming-qing",
+      "modules": ["ming-qing-art"],
+      "knowledgePoints": ["kp-yangzhou-baguai"],
+      "explanation": [
+        {
+          "text": "扬州八怪是清代中期活跃于扬州地区的画家群体，具体名单说法不一，常包括郑燮（板桥）、金农、李鱓、黄慎、汪士慎、高翔、李方膺、罗聘等。",
+          "citations": [{ "unitId": "ming-qing", "locator": "第五编 明清美术 · 扬州八怪" }]
+        },
+        {
+          "text": "他们依托扬州繁荣的艺术市场，以卖画为生，注重个性抒发，写意花鸟、墨竹、人物皆具新意，对近现代写意画影响很大。",
+          "citations": [{ "unitId": "ming-qing", "locator": "第五编 明清美术 · 清代中期绘画" }]
+        }
+      ]
+    }
+  ]
+}

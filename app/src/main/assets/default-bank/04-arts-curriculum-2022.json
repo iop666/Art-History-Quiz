@@ -1,0 +1,214 @@
+{
+  "schema": "arthistory.book-package/1",
+  "book": {
+    "id": "arts-curriculum-2022",
+    "title": "义务教育艺术课程标准",
+    "subtitle": "2022年版",
+    "authors": ["中华人民共和国教育部 制定"],
+    "publisher": "北京师范大学出版社",
+    "year": "2022",
+    "description": "规定义务教育阶段艺术课程性质、理念、目标、内容、学业质量与课程实施的纲领性文件，是教师资格考试与美术教师招聘的重要依据。",
+    "cover": { "from": "#0E6A59", "to": "#5FD6BC" },
+    "version": "sample-1"
+  },
+  "modules": [
+    { "id": "curriculum-literacy", "title": "课程理念与核心素养", "description": "课程性质、以美育人、核心素养与学段设计" },
+    { "id": "curriculum-content", "title": "课程内容与评价", "description": "四类艺术实践、学习任务与学业评价" },
+    { "id": "art-function", "title": "艺术的功能与教育", "description": "艺术教育在美育中的价值与功能" }
+  ],
+  "units": [
+    {
+      "id": "literacy",
+      "title": "课程性质、理念与核心素养",
+      "order": 1,
+      "summary": "艺术课程性质、三条基本理念、四大核心素养与四个学段划分。",
+      "modules": ["curriculum-literacy", "art-function"]
+    },
+    {
+      "id": "content",
+      "title": "课程内容、学业质量与评价",
+      "order": 2,
+      "summary": "以欣赏、表现、创造、联系四类艺术实践组织课程内容，优化评价机制。",
+      "modules": ["curriculum-content"]
+    }
+  ],
+  "knowledgePoints": [
+    { "id": "kp-core-literacy", "title": "艺术课程核心素养", "summary": "审美感知、艺术表现、创意实践、文化理解是艺术课程要培养的四大核心素养。", "modules": ["curriculum-literacy"], "keywords": ["审美感知", "艺术表现", "创意实践", "文化理解"] },
+    { "id": "kp-curriculum-ideas", "title": "艺术课程基本理念", "summary": "坚持以美育人、重视艺术体验、突出课程综合；面向全体学生。", "modules": ["curriculum-literacy"], "keywords": ["以美育人", "艺术体验", "课程综合"] },
+    { "id": "kp-arts-stages", "title": "艺术课程学段划分", "summary": "义务教育艺术课程分为四个学段：1～2年级、3～5年级、6～7年级、8～9年级。", "modules": ["curriculum-literacy"], "keywords": ["学段", "1-2年级", "8-9年级"] },
+    { "id": "kp-arts-practice", "title": "四类艺术实践", "summary": "围绕欣赏、表现、创造、联系/融合四类艺术实践活动组织课程内容。", "modules": ["curriculum-content"], "keywords": ["欣赏", "表现", "创造", "联系"] },
+    { "id": "kp-arts-evaluation", "title": "艺术课程评价", "summary": "评价围绕核心素养展开，注重过程性、表现性评价与终结性评价结合。", "modules": ["curriculum-content"], "keywords": ["过程性评价", "表现性评价", "学业质量"] }
+  ],
+  "questions": [
+    {
+      "id": "AC-001",
+      "type": "multiple",
+      "stem": "《义务教育艺术课程标准（2022年版）》提出的艺术课程核心素养包括以下哪些方面？",
+      "options": [
+        { "id": "A", "text": "审美感知" },
+        { "id": "B", "text": "艺术表现" },
+        { "id": "C", "text": "创意实践" },
+        { "id": "D", "text": "文化理解" }
+      ],
+      "answer": ["A", "B", "C", "D"],
+      "difficulty": 1,
+      "examTypes": ["daily", "teacher_qualification", "teacher_recruitment"],
+      "unitId": "literacy",
+      "modules": ["curriculum-literacy", "art-function"],
+      "knowledgePoints": ["kp-core-literacy"],
+      "explanation": [
+        {
+          "text": "2022年版艺术课标将艺术课程核心素养凝练为审美感知、艺术表现、创意实践、文化理解四个方面，贯穿各学段与各类艺术实践。",
+          "citations": [
+            { "unitId": "literacy", "locator": "课程性质、理念与核心素养 · 核心素养内涵" },
+            { "bookId": "art-intro-peng", "bookTitle": "艺术学概论", "locator": "第三章 艺术的功能与艺术教育 · 艺术教育" }
+          ]
+        },
+        {
+          "text": "核心素养导向要求课程从知识技能本位转向素养本位，注重学生在真实情境中综合运用艺术经验发现美、表现美、创造美。",
+          "citations": [{ "unitId": "literacy", "locator": "课程性质、理念与核心素养 · 素养导向" }]
+        }
+      ],
+      "tip": "四素养：审美感知、艺术表现、创意实践、文化理解。"
+    },
+    {
+      "id": "AC-002",
+      "type": "multiple",
+      "stem": "关于《义务教育艺术课程标准（2022年版）》的课程理念，下列表述符合文件精神的有？",
+      "options": [
+        { "id": "A", "text": "坚持以美育人" },
+        { "id": "B", "text": "重视艺术体验" },
+        { "id": "C", "text": "突出课程综合" },
+        { "id": "D", "text": "以专业艺术院校选拔为唯一导向" }
+      ],
+      "answer": ["A", "B", "C"],
+      "difficulty": 1,
+      "examTypes": ["daily", "teacher_qualification", "teacher_recruitment"],
+      "unitId": "literacy",
+      "modules": ["curriculum-literacy", "art-function"],
+      "knowledgePoints": ["kp-curriculum-ideas"],
+      "explanation": [
+        {
+          "text": "课标凝练出三条课程理念：坚持以美育人、重视艺术体验、突出课程综合，强调面向全体学生，以美育提升审美与人文素养。",
+          "citations": [
+            { "unitId": "literacy", "locator": "课程性质、理念与核心素养 · 基本理念" },
+            { "bookId": "art-intro-peng", "bookTitle": "艺术学概论", "locator": "第三章 艺术的功能与艺术教育 · 艺术教育的任务" }
+          ]
+        },
+        {
+          "text": "义务教育艺术课程不是以专业艺术院校选拔为唯一导向，而是面向全体学生、促进全面发展，故 D 错误。",
+          "citations": [{ "unitId": "literacy", "locator": "课程性质、理念与核心素养 · 课程性质" }]
+        }
+      ]
+    },
+    {
+      "id": "AC-003",
+      "type": "true_false",
+      "stem": "判断：义务教育艺术课程面向全体学生，旨在让每一名学生都能获得艺术滋养，而不是只面向具有艺术特长的学生。",
+      "options": [
+        { "id": "T", "text": "正确" },
+        { "id": "F", "text": "错误" }
+      ],
+      "answer": ["T"],
+      "difficulty": 1,
+      "examTypes": ["daily", "teacher_qualification", "teacher_recruitment"],
+      "unitId": "literacy",
+      "modules": ["curriculum-literacy", "art-function"],
+      "knowledgePoints": ["kp-curriculum-ideas"],
+      "explanation": [
+        {
+          "text": "艺术课程面向全体学生，强调公平性与普及性，使每一名学生在艺术实践中获得审美体验与人文素养。",
+          "citations": [{ "unitId": "literacy", "locator": "课程性质、理念与核心素养 · 课程性质" }]
+        },
+        {
+          "text": "艺术教育是美育的重要组成部分，其根本目标是培养全面发展的人，而非只培养少数艺术特长生。",
+          "citations": [
+            { "unitId": "literacy", "locator": "课程性质、理念与核心素养 · 以美育人" },
+            { "bookId": "art-intro-peng", "bookTitle": "艺术学概论", "locator": "第三章 艺术的功能与艺术教育 · 艺术教育是美育的核心" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "AC-004",
+      "type": "single",
+      "stem": "《义务教育艺术课程标准（2022年版）》将义务教育艺术课程的学习划分为几个学段？",
+      "options": [
+        { "id": "A", "text": "两个学段" },
+        { "id": "B", "text": "三个学段" },
+        { "id": "C", "text": "四个学段" },
+        { "id": "D", "text": "五个学段" }
+      ],
+      "answer": ["C"],
+      "difficulty": 2,
+      "examTypes": ["daily", "teacher_qualification", "teacher_recruitment"],
+      "unitId": "literacy",
+      "modules": ["curriculum-literacy"],
+      "knowledgePoints": ["kp-arts-stages"],
+      "explanation": [
+        {
+          "text": "课标将义务教育艺术课程划分为四个学段：第一学段（1～2年级）、第二学段（3～5年级）、第三学段（6～7年级）、第四学段（8～9年级）。",
+          "citations": [{ "unitId": "literacy", "locator": "课程性质、理念与核心素养 · 学段目标" }]
+        },
+        {
+          "text": "各学段目标体现衔接性与进阶性，依据学生身心发展规律和艺术学习特点设计，并与高中阶段艺术课程相衔接。",
+          "citations": [{ "unitId": "content", "locator": "课程内容、学业质量与评价 · 学段设计思路" }]
+        }
+      ],
+      "tip": "四学段：1–2、3–5、6–7、8–9 年级。"
+    },
+    {
+      "id": "AC-005",
+      "type": "multiple",
+      "stem": "2022年版艺术课程标准聚焦核心素养，围绕四类艺术实践活动组织课程内容。下列属于其提出的艺术实践类型的有？",
+      "options": [
+        { "id": "A", "text": "欣赏" },
+        { "id": "B", "text": "表现" },
+        { "id": "C", "text": "创造" },
+        { "id": "D", "text": "联系" }
+      ],
+      "answer": ["A", "B", "C", "D"],
+      "difficulty": 2,
+      "examTypes": ["daily", "teacher_qualification", "teacher_recruitment"],
+      "unitId": "content",
+      "modules": ["curriculum-content"],
+      "knowledgePoints": ["kp-arts-practice"],
+      "explanation": [
+        {
+          "text": "课标围绕欣赏（欣赏·评述）、表现（造型·表现）、创造（设计·应用）和联系/融合（综合·探索）四类艺术实践活动，以任务驱动的方式遴选和组织课程内容。",
+          "citations": [{ "unitId": "content", "locator": "课程内容、学业质量与评价 · 四类艺术实践" }]
+        },
+        {
+          "text": "艺术课程涵盖音乐、美术、舞蹈、戏剧（含戏曲）、影视（含数字媒体艺术）等科目，四类艺术实践相互关联，贯穿各学段的学习任务。",
+          "citations": [{ "unitId": "content", "locator": "课程内容、学业质量与评价 · 课程内容结构" }]
+        }
+      ],
+      "tip": "四类实践：欣赏、表现、创造、联系（融合）。"
+    },
+    {
+      "id": "AC-006",
+      "type": "true_false",
+      "stem": "判断：艺术课程学业评价只需关注期末作品结果，不需要关注学生在艺术学习过程中的表现。",
+      "options": [
+        { "id": "T", "text": "正确" },
+        { "id": "F", "text": "错误" }
+      ],
+      "answer": ["F"],
+      "difficulty": 1,
+      "examTypes": ["daily", "teacher_qualification", "teacher_recruitment"],
+      "unitId": "content",
+      "modules": ["curriculum-content"],
+      "knowledgePoints": ["kp-arts-evaluation"],
+      "explanation": [
+        {
+          "text": "课标强调评价围绕核心素养展开，注重过程性评价与表现性评价，将课堂参与、艺术实践、作品展示等纳入学业评价，而非只看期末作品结果。",
+          "citations": [{ "unitId": "content", "locator": "课程内容、学业质量与评价 · 评价建议" }]
+        },
+        {
+          "text": "评价应发挥诊断、反馈与激励功能，将过程性评价与终结性评价相结合，促进学生持续改进与素养发展，因此题干说法错误。",
+          "citations": [{ "unitId": "content", "locator": "课程内容、学业质量与评价 · 优化评价机制" }]
+        }
+      ]
+    }
+  ]
+}

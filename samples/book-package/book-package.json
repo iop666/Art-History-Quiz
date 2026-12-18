@@ -1,0 +1,110 @@
+{
+  "schema": "arthistory.book-package/1",
+  "book": {
+    "id": "sample-art-lectures",
+    "title": "示例书目：名画十六讲",
+    "subtitle": "书目包格式示例",
+    "authors": ["ArtHistoryQuiz 示例作者"],
+    "publisher": "示例出版社",
+    "year": "2026",
+    "description": "用于演示 arthistory.book-package/1 书目包格式与 GitHub 导入流程的示例书目，不代表任何真实出版物。",
+    "cover": { "from": "#145DA0", "to": "#6FC3DF" },
+    "version": "1.0.0",
+    "repoUrl": "https://github.com/your-name/art-history-book-sample"
+  },
+  "modules": [
+    { "id": "sample-landscape", "title": "山水画与自然", "description": "来自示例书目的山水画专题" },
+    { "id": "song-yuan-art", "title": "五代宋元美术", "description": "可与内置书目进行同模块联刷" }
+  ],
+  "units": [
+    {
+      "id": "unit-one",
+      "title": "第一讲 山水画的观看方式",
+      "order": 1,
+      "summary": "以北宋郭熙《树色平远图》为例，理解平远构图与画论主张。",
+      "modules": ["sample-landscape", "song-yuan-art"]
+    }
+  ],
+  "knowledgePoints": [
+    {
+      "id": "kp-pingyuan",
+      "title": "郭熙与平远法",
+      "summary": "郭熙在《林泉高致》中提出高远、深远、平远三远法，平远构图常表现开阔旷远的平野景象。",
+      "modules": ["sample-landscape", "song-yuan-art"],
+      "keywords": ["郭熙", "林泉高致", "三远法", "平远"]
+    }
+  ],
+  "questions": [
+    {
+      "id": "SL-001",
+      "type": "single",
+      "stem": "示例题：右图《树色平远图》的作者是北宋哪位画家？",
+      "image": {
+        "src": "images/guo-xi-shuse-pingyuan.jpg",
+        "alt": "郭熙《树色平远图》总览",
+        "caption": "郭熙《树色平远图》卷（总览），绢本水墨设色，北宋，美国大都会艺术博物馆藏",
+        "credit": "The Met Open Access · Public Domain",
+        "sourceUrl": "https://www.metmuseum.org/art/collection/search/39668"
+      },
+      "options": [
+        { "id": "A", "text": "郭熙" },
+        { "id": "B", "text": "范宽" },
+        { "id": "C", "text": "李唐" },
+        { "id": "D", "text": "马远" }
+      ],
+      "answer": ["A"],
+      "difficulty": 1,
+      "examTypes": ["daily", "postgraduate", "teacher_qualification"],
+      "unitId": "unit-one",
+      "modules": ["sample-landscape", "song-yuan-art"],
+      "knowledgePoints": ["kp-pingyuan"],
+      "explanation": [
+        {
+          "text": "《树色平远图》传为北宋画家郭熙所作，以平远构图展开开阔旷远的平野景象，现藏美国大都会艺术博物馆。",
+          "citations": [
+            { "unitId": "unit-one", "locator": "第一讲 山水画的观看方式 · 郭熙与平远构图" }
+          ]
+        },
+        {
+          "text": "郭熙在《林泉高致》中提出“三远法”，其中“平远”强调自近山而望远山的开阔空间。",
+          "citations": [
+            { "unitId": "unit-one", "locator": "第一讲 山水画的观看方式 · 三远法" },
+            { "bookId": "cn-art-brief", "bookTitle": "中国美术简史", "locator": "第四编 五代宋元美术 · 郭熙与《林泉高致》" }
+          ]
+        }
+      ],
+      "tip": "示例口诀：郭熙三远，平远见旷。"
+    },
+    {
+      "id": "SL-002",
+      "type": "multiple",
+      "stem": "示例题：下列关于《林泉高致》与“三远法”的说法，正确的有？",
+      "options": [
+        { "id": "A", "text": "《林泉高致》与北宋画家郭熙有关" },
+        { "id": "B", "text": "三远法包括高远、深远、平远" },
+        { "id": "C", "text": "三远法由清代石涛在《苦瓜和尚画语录》中提出" },
+        { "id": "D", "text": "郭熙认为山水画应使人产生“可行、可望、可游、可居”的感受" }
+      ],
+      "answer": ["A", "B", "D"],
+      "difficulty": 2,
+      "examTypes": ["daily", "postgraduate", "teacher_recruitment"],
+      "unitId": "unit-one",
+      "modules": ["sample-landscape", "song-yuan-art"],
+      "knowledgePoints": ["kp-pingyuan"],
+      "explanation": [
+        {
+          "text": "《林泉高致》由郭熙之子郭思整理郭熙画论而成，书中提出高远、深远、平远“三远法”，并强调山水画要让人产生“可行、可望、可游、可居”的审美感受。",
+          "citations": [
+            { "unitId": "unit-one", "locator": "第一讲 山水画的观看方式 · 《林泉高致》" }
+          ]
+        },
+        {
+          "text": "《苦瓜和尚画语录》为清初石涛所著，并非三远法的出处，因此选项 C 错误。",
+          "citations": [
+            { "bookId": "cn-art-brief", "bookTitle": "中国美术简史", "locator": "第四编 五代宋元美术 · 宋代画学著述" }
+          ]
+        }
+      ]
+    }
+  ]
+}

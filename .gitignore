@@ -1,0 +1,61 @@
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE / editor private configuration
+.vscode/
+.idea/
+*.iml
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Logs and temporary files
+logs/
+tmp/
+temp/
+*.log
+*.tmp
+*.bak
+*.old
+*.swp
+
+# Local machine configuration and secrets
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.*
+secrets.*
+local.properties
+
+# Gradle / Android build outputs
+.gradle/
+.kotlin/
+build/
+**/build/
+captures/
+*.apk
+*.aab
+*.ap_
+*.dex
+.externalNativeBuild/
+.cxx/
+.cxx/*
+*.hprof
+*.keystore
+*.jks
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Local scratch artifacts
+.design-preview/
+.design-tools/
+docs/screenshots/
