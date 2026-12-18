@@ -123,8 +123,6 @@ ui/components/Haptics.kt  # 触感反馈
 - 边缘到边缘：`enableEdgeToEdge` + 各页面 `statusBarsPadding` / `navigationBarsPadding`，底部标签栏与内容安全区分离。
 - 深色模式：系统栏图标由 `ArtHistoryTheme` 根据实际主题同步；截图测试覆盖首页/题库/设置/导入面板。
 
-## 7. 视觉验收截图
+## 7. 视觉验收方式
 
-`docs/screenshots/` 保留了由 Robolectric Native Graphics 真实渲染的关键页面（浅色与深色）：首页、题库（考试/书目/模块）、书目详情、练习设置 Sheet、答题页（配图题与解析）、解析依据 Sheet、成绩页、记录（统计/错题/收藏）、设置（浅色/深色）、导入面板。
-
-> 说明：截图来自 JVM 原生图形渲染的 412×915dp 设备配置，用于开发验收；真机动效与字体渲染以实际设备为准。
+界面验收由 Robolectric Native Graphics + Compose UI Test + Roborazzi 在 JVM 上真实渲染 412×915dp 设备配置完成，覆盖浅色与深色下的首页、题库（考试/书目/模块）、书目详情、练习设置 Sheet、答题页（配图题与解析）、解析依据 Sheet、成绩页、记录（统计/错题/收藏）、设置、导入面板。截图输出到构建目录（不纳入版本控制）；运行 `./gradlew :app:testDebugUnitTest` 可重新生成并执行完整交互流程验证。真机动效与字体渲染以实际设备为准。
