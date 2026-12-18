@@ -183,7 +183,7 @@ Meta (内置题库版本等)
 - 题型：单选 22、多选 12、判断 6；
 - 考试覆盖：日常刷题 40、教师资格 28、考研 27、美术教师招聘 25；
 - 配图：16 题（16 幅公版作品，来自本地 Art-Archive 美术作品库，等比压缩至最长边 1280px / JPEG q80 / 总大小约 2.5MB；来源与授权见 `docs/ARTWORK_CREDITS.md`）；
-- 引用：全部 40 题、全部关键解析条目均带 ≥1 条引用；跨书模块（覆盖 ≥2 本书）包含 `song-yuan-art`、`renaissance-art`、`art-origin`、`ming-qing-art`、`plastic-arts`、`art-appreciation`、`art-function`、`curriculum-literacy` 等；
+- 引用：全部 40 题、全部关键解析条目均带 ≥1 条引用；共 16 个知识模块，其中 9 个覆盖 ≥2 本书（跨书联刷）：`song-yuan-art`、`renaissance-art`、`art-origin`、`ming-qing-art`、`plastic-arts`、`art-appreciation`、`art-function`、`curriculum-literacy`、`wei-jin-tang-art`；
 - 说明：示例内容为功能测试用，书目定位采用“编/章 + 主题”级，不含虚构页码；后续以用户提供的书目知识点清单为准进行勘误与扩充。
 
 > 版权与引用提示：示例题依据公开出版教材的通行学科知识编写，引用仅标注书目与章节主题；正式题库扩充时建议逐条对照原书页码/原文并由人工复核。
