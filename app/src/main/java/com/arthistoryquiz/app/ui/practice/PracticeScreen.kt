@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -186,13 +188,14 @@ fun PracticeScreen(
             else -> {
                 val question = state.currentQuestion!!
                 val scrollState = rememberScrollState()
+                val explanationBringIntoView = remember { BringIntoViewRequester() }
                 LaunchedEffect(state.currentIndex) {
                     scrollState.scrollTo(0)
                 }
                 LaunchedEffect(state.submitted) {
                     if (state.submitted) {
-                        delay(260)
-                        scrollState.animateScrollTo(scrollState.maxValue)
+                        delay(380)
+                        runCatching { explanationBringIntoView.bringIntoView() }
                     }
                 }
 
@@ -347,7 +350,11 @@ fun PracticeScreen(
                                     enter = fadeIn(tween(280)) + expandVertically(tween(320)),
                                     exit = fadeOut(tween(150)) + shrinkVertically(tween(200)),
                                 ) {
-                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .bringIntoViewRequester(explanationBringIntoView),
+                                    ) {
                                         Spacer(Modifier.height(18.dp))
                                         val isCorrect = state.isCorrect == true
                                         GlassCard(

@@ -33,6 +33,8 @@ v0.1.0 完成完整应用框架与示例题库：多维刷题（考试 / 书目 
 ./gradlew :app:testDebugUnitTest
 ```
 
+设备端完整流程测试位于 `app/src/androidTest/java/com/arthistoryquiz/app/DeviceFlowTest.kt`（UiAutomator，运行前会自动重置学习数据与设置）。
+
 APK 输出：`app/build/outputs/apk/debug/app-debug.apk`。
 
 > 依赖版本固定在 `gradle/libs.versions.toml`（AGP 9.1.0、Gradle 9.3.1、Kotlin 2.2.10、Compose BOM 2026.03.01）。`compileSdk` 为 36，请勿直接升级到要求 compileSdk 37 的 AndroidX 版本。

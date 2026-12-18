@@ -67,7 +67,7 @@
 - [x] 答题反馈卡：回答正确/错误、错题入本提示
 - [x] 逐条关键解析 + 每条引用药丸 + 关联知识点 + 记忆提示
 - [x] 点击引用打开「解析依据」Sheet（书目作者/出版信息/出处位置）
-- [x] 提交后自动平滑滚动至解析；切题回到顶部
+- [x] 提交后自动定位解析卡片顶部并展示反馈标题（BringIntoViewRequester）；切题回到顶部
 - [x] 答对自动下一题（设置开启时 1.7s 后进入下一题；答错不跳）
 - [x] 触感反馈（答对/答错不同常量，API 30+ Confirm/Reject，低版本回退）
 - [x] 退出确认弹窗与进度保留
@@ -146,9 +146,10 @@
 - [x] 20 项纯逻辑单测（解析器 8 / 选题器 7 / 统计 5）
 - [x] 导入测试（6 项）：本地 ZIP 安装与进度保留、路径穿越拦截、内置 ID 冲突拦截、远程 JSON 图片下载、远程 ZIP 更新、HTTP 拦截
 - [x] Robolectric + Compose UI 截图与流程测试（3 项）：核心页面截图、完整 5 题答题流程、解析出处弹层、题目详情、深色模式、导入面板与帮助展开、彩带渲染独立验证
+- [x] 设备端 UiAutomator 完整流程测试（1 项，可重复运行）：在 Android 17 真机基于无障碍 ACTION_CLICK 走通书目、单元练习、作答与解析定位、引用弹层、成绩页、记录、浅色切换与导入面板，并采集帧率/内存报告
 - [x] `assembleDebug` 构建成功
 - [x] Release 混淆构建验证（`assembleRelease` 通过 lintVital，产物约 4.3 MB）
-- [ ] 真机/模拟器性能与动效实测（当前环境未安装模拟器镜像，已用 Robolectric Native Graphics 渲染验证）
+- [x] 真机完整流程实测：Android 17 真机通过 UiAutomator 驱动全部步骤；冷启动约 0.55s，流程内 50/90/95/99 分位帧耗时 8/10/14/36ms，Janky 帧 0.04%；正常启动 PSS 约 169MB
 - [ ] Baseline Profile / Macrobenchmark 帧率与启动耗时基线
 - [ ] GitHub Actions CI（构建 + 单测 + 截图归档）
 - [x] 私有仓库创建与首次推送（按 TIOPWXNL-Github_UploadReview 规范过滤）
