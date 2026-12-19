@@ -36,7 +36,7 @@ data class PracticeUiState(
     val sessionSubtitle: String = "",
     val mode: String = "",
     val answerMode: AnswerMode = AnswerMode.IMMEDIATE,
-    val timerSeconds: Int = 15,
+    val timerSeconds: Int = 0,
     val totalTimeMinutes: Int = 0,
     val endless: Boolean = false,
     val questions: List<Question> = emptyList(),
@@ -213,8 +213,11 @@ class PracticeViewModel(
     }
 
     private fun doneCountFor(items: Map<Int, SessionItem>, mode: AnswerMode): Int = when (mode) {
-        AnswerMode.IMMEDIATE, AnswerMode.RECITE -> items.values.count { it.isProcessed }
-        AnswerMode.DEFERRED -> items.values.count { (it.status == ItemStatus.DRAFT && it.selected.isNotEmpty()) || it.isProcessed }
+        AnswerMode.IMMEDIATE -> items.values.count { it.status == ItemStatus.ANSWERED }
+        AnswerMode.DEFERRED -> items.values.count {
+            it.status == ItemStatus.ANSWERED || (it.status == ItemStatus.DRAFT && it.selected.isNotEmpty())
+        }
+        AnswerMode.RECITE -> items.values.count { it.isProcessed }
     }
 
     private fun prepareQuestion(index: Int, persistIndex: Boolean = true, initialLoad: Boolean = false) {
@@ -302,7 +305,6 @@ class PracticeViewModel(
                 _state.value = current.copy(selected = newSelected)
             } else {
                 _state.value = current.copy(selected = setOf(optionId))
-                submitImmediate()
             }
             return
         }
@@ -314,8 +316,8 @@ class PracticeViewModel(
         }
         _state.value = current.copy(selected = newSelected)
         persistDraft(current.currentIndex, question.uid, newSelected)
-        if (current.autoNextOnSelect && question.type != QuestionType.MULTIPLE && newSelected.isNotEmpty()) {
-            scheduleAutoAdvance(350L)
+        if (current.autoNextOnSelect && question.type in setOf(QuestionType.SINGLE, QuestionType.TRUE_FALSE) && newSelected.isNotEmpty()) {
+            scheduleAutoAdvance(200L)
         }
     }
 
@@ -398,10 +400,8 @@ class PracticeViewModel(
                 finishImmediate()
                 return@launch
             }
-            if (_state.value.autoNextOnSelect && question.type != QuestionType.MULTIPLE) {
-                scheduleAutoAdvance(650L)
-            } else if (_settings.value.autoNext && isCorrect && !_state.value.endless && index < _state.value.questions.lastIndex) {
-                scheduleAutoAdvance(1700L)
+            if (_state.value.autoNextOnSelect && isCorrect && !_state.value.endless && index < _state.value.questions.lastIndex) {
+                scheduleAutoAdvance(200L)
             }
         }
     }

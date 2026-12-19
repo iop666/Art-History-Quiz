@@ -126,6 +126,7 @@ import com.arthistoryquiz.app.ui.components.performAnswerHaptic
 import com.arthistoryquiz.app.ui.components.pressScale
 import com.arthistoryquiz.app.ui.components.statusBarTopPadding
 import com.arthistoryquiz.app.ui.theme.ArtShapes
+import com.arthistoryquiz.app.ui.theme.ArtColors
 import com.arthistoryquiz.app.ui.theme.ArtTheme
 import com.arthistoryquiz.app.ui.theme.ArtType
 import com.arthistoryquiz.app.ui.theme.ButtonSize
@@ -231,6 +232,7 @@ fun PracticeScreen(
     val updatedOnClose by rememberUpdatedState(onClose)
 
     var showExitDialog by remember { mutableStateOf(false) }
+    var showSubmitDialog by remember { mutableStateOf(false) }
     var showOverview by remember { mutableStateOf(false) }
     var showFontSheet by remember { mutableStateOf(false) }
     var lightboxImage by remember { mutableStateOf<QuestionImage?>(null) }
@@ -251,7 +253,7 @@ fun PracticeScreen(
         val hasProgress = state.doneCount > 0 || state.currentIndex > 0 || state.selected.isNotEmpty()
         if (hasProgress) showExitDialog = true else vm.exit()
     }
-    BackHandler(enabled = !state.loading && !showOverview && !showFontSheet && citation == null && knowledgePointDetail == null && lightboxImage == null) {
+    BackHandler(enabled = !state.loading && !showOverview && !showFontSheet && !showSubmitDialog && citation == null && knowledgePointDetail == null && lightboxImage == null) {
         if (showExitDialog) showExitDialog = false else requestExit()
     }
 
@@ -335,8 +337,6 @@ fun PracticeScreen(
                                     append("第 ${state.currentIndex + 1} / ${state.total} 题")
                                     if (state.endless) append(" · 无尽")
                                     state.examRemainingSeconds?.let { append(" · 整卷 ${formatElapsed(it.toLong())}") }
-                                    val bookTitle = data.bookById(question.bookId)?.title
-                                    if (!bookTitle.isNullOrBlank()) append(" · 《$bookTitle》")
                                 },
                                 style = ArtType.Caption1,
                                 color = ArtTheme.colors.labelSecondary,
@@ -420,10 +420,11 @@ fun PracticeScreen(
                         LinearProgressBar(progress = state.progress, height = 6.dp)
                     }
 
-                    // Scrollable question area
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        // Scrollable question area
+                        Column(
+                            modifier = Modifier
+                            .fillMaxSize()
                             .pointerInput(state.currentIndex, state.submitted, state.answerMode) {
                                 var totalDrag = 0f
                                 detectHorizontalDragGestures(
@@ -435,21 +436,31 @@ fun PracticeScreen(
                                     },
                                     onDragEnd = {
                                         if (abs(totalDrag) >= swipeThresholdPx) {
-                                            if (totalDrag < 0f) vm.next() else if (state.currentIndex > 0) vm.previous()
+                                            if (totalDrag < 0f) {
+                                                if (state.isLastQuestion && !state.endless) showSubmitDialog = true else vm.next()
+                                            } else if (state.currentIndex > 0) {
+                                                vm.previous()
+                                            }
                                         }
                                     },
                                 )
                             }
                             .verticalScroll(scrollState)
                             .padding(horizontal = 20.dp)
-                            .padding(top = 14.dp, bottom = 18.dp),
-                    ) {
+                            .padding(top = 14.dp, bottom = 112.dp),
+                        ) {
                         AnimatedContent(
                             targetState = question,
                             contentKey = { it.uid },
                             transitionSpec = {
-                                (fadeIn(tween(260)) + slideInHorizontally(tween(320)) { it / 5 }) togetherWith
-                                    (fadeOut(tween(180)) + slideOutHorizontally(tween(240)) { -it / 6 })
+                                val forward = state.questions.indexOf(targetState) >= state.questions.indexOf(initialState)
+                                if (forward) {
+                                    (fadeIn(tween(260)) + slideInHorizontally(tween(320)) { it / 5 }) togetherWith
+                                        (fadeOut(tween(180)) + slideOutHorizontally(tween(240)) { -it / 6 })
+                                } else {
+                                    (fadeIn(tween(260)) + slideInHorizontally(tween(320)) { -it / 5 }) togetherWith
+                                        (fadeOut(tween(180)) + slideOutHorizontally(tween(240)) { it / 6 })
+                                }
                             },
                             label = "questionTransition",
                         ) { q ->
@@ -608,9 +619,10 @@ fun PracticeScreen(
                         }
                     }
 
-                    // Bottom action bar
-                    Column(
-                        modifier = Modifier
+                        // Bottom action bar
+                        Column(
+                            modifier = Modifier
+                            .align(Alignment.BottomCenter)
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp)
                             .padding(top = 8.dp, bottom = 12.dp)
@@ -620,72 +632,57 @@ fun PracticeScreen(
                     ) {
                         when (state.answerMode) {
                             AnswerMode.IMMEDIATE -> when {
-                                state.submitted -> {
+                                state.submitted || state.currentSkipped -> {
                                     ArtButton(
-                                        text = if (state.isLastQuestion && !state.endless) "查看结果" else "下一题",
-                                        onClick = { vm.next() },
+                                        text = if (state.isLastQuestion && !state.endless) "交卷" else "下一题",
+                                        onClick = { if (state.isLastQuestion && !state.endless) showSubmitDialog = true else vm.next() },
                                         modifier = Modifier.fillMaxWidth(),
                                         icon = if (state.isLastQuestion && !state.endless) Icons.Rounded.DoneAll else Icons.Rounded.ArrowForward,
+                                        iconAtEnd = true,
                                         style = ArtButtonStyle.PRIMARY,
                                         size = ButtonSize.LARGE,
                                     )
-                                }
-                                state.currentSkipped -> {
-                                    ArtButton(
-                                        text = "本题已跳过 · 下一题",
-                                        onClick = { vm.next() },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        icon = Icons.Rounded.ArrowForward,
-                                        style = ArtButtonStyle.PRIMARY,
-                                        size = ButtonSize.LARGE,
-                                    )
-                                }
-                                question.type == QuestionType.MULTIPLE -> {
-                                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        ArtButton(
-                                            text = if (state.selected.isEmpty()) "提交答案" else "提交答案 · ${state.selected.size}",
-                                            onClick = { vm.submit() },
-                                            modifier = Modifier.fillMaxWidth(),
-                                            enabled = state.canSubmit,
-                                            style = ArtButtonStyle.PRIMARY,
-                                            size = ButtonSize.LARGE,
-                                        )
-                                        if (state.selected.isEmpty() && !state.optionsLocked) {
-                                            ArtButton(
-                                                text = "下一题",
-                                                onClick = { vm.next() },
-                                                modifier = Modifier.fillMaxWidth(),
-                                                icon = Icons.Rounded.ArrowForward,
-                                                style = ArtButtonStyle.PRIMARY,
-                                                size = ButtonSize.MEDIUM,
-                                            )
-                                        }
-                                    }
                                 }
                                 else -> {
                                     ArtButton(
-                                        text = "下一题",
-                                        onClick = { vm.next() },
+                                        text = "确定选项",
+                                        onClick = { vm.submit() },
                                         modifier = Modifier.fillMaxWidth(),
-                                        icon = Icons.Rounded.ArrowForward,
+                                        enabled = state.canSubmit,
                                         style = ArtButtonStyle.PRIMARY,
                                         size = ButtonSize.LARGE,
                                     )
                                 }
                             }
                             AnswerMode.DEFERRED -> {
-                                ArtButton(
-                                    text = when {
-                                        state.optionsLocked && state.selected.isNotEmpty() -> "提交答案"
-                                        state.isLastQuestion && !state.endless -> "交卷并查看结果"
-                                        else -> "下一题"
-                                    },
-                                    onClick = { if (state.optionsLocked && state.selected.isNotEmpty()) vm.submit() else vm.next() },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    icon = if (state.optionsLocked && state.selected.isNotEmpty()) Icons.Rounded.Check else if (state.isLastQuestion && !state.endless) Icons.Rounded.DoneAll else Icons.Rounded.ArrowForward,
-                                    style = ArtButtonStyle.PRIMARY,
-                                    size = ButtonSize.LARGE,
-                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                    ArtButton(
+                                        text = "上一题",
+                                        onClick = { vm.previous() },
+                                        modifier = Modifier.weight(1f),
+                                        icon = Icons.Rounded.ArrowBack,
+                                        style = ArtButtonStyle.GLASS,
+                                        size = ButtonSize.LARGE,
+                                        enabled = state.currentIndex > 0,
+                                    )
+                                    ArtButton(
+                                        text = if (state.isLastQuestion && !state.endless) "交卷" else "下一题",
+                                        onClick = {
+                                            if (state.isLastQuestion && !state.endless) {
+                                                showSubmitDialog = true
+                                            } else if (state.optionsLocked && state.selected.isNotEmpty()) {
+                                                vm.submit()
+                                            } else {
+                                                vm.next()
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        icon = if (state.isLastQuestion && !state.endless) Icons.Rounded.DoneAll else Icons.Rounded.ArrowForward,
+                                        iconAtEnd = true,
+                                        style = ArtButtonStyle.PRIMARY,
+                                        size = ButtonSize.LARGE,
+                                    )
+                                }
                             }
                             AnswerMode.RECITE -> {
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
@@ -699,15 +696,17 @@ fun PracticeScreen(
                                         enabled = state.currentIndex > 0,
                                     )
                                     ArtButton(
-                                        text = if (state.isLastQuestion && !state.endless) "完成" else "下一题",
-                                        onClick = { vm.next() },
+                                        text = if (state.isLastQuestion && !state.endless) "交卷" else "下一题",
+                                        onClick = { if (state.isLastQuestion && !state.endless) showSubmitDialog = true else vm.next() },
                                         modifier = Modifier.weight(1f),
                                         icon = if (state.isLastQuestion && !state.endless) Icons.Rounded.DoneAll else Icons.Rounded.ArrowForward,
+                                        iconAtEnd = true,
                                         style = ArtButtonStyle.PRIMARY,
                                         size = ButtonSize.LARGE,
                                     )
                                 }
                             }
+                        }
                         }
                     }
                 }
@@ -765,6 +764,25 @@ fun PracticeScreen(
             },
             onDismiss = { showExitDialog = false },
             icon = Icons.Rounded.Close,
+        )
+    }
+
+    if (showSubmitDialog) {
+        ArtAlertDialog(
+            title = "是否提交答案？",
+            message = if (state.answerMode == AnswerMode.RECITE) {
+                "确定后将结束本次背题。取消可继续留在当前题。"
+            } else {
+                "确定后将提交本套全部答案并进入练习报告；取消可继续检查。"
+            },
+            confirmText = "确定提交",
+            dismissText = "取消",
+            onConfirm = {
+                showSubmitDialog = false
+                vm.finishSessionNow()
+            },
+            onDismiss = { showSubmitDialog = false },
+            icon = Icons.Rounded.DoneAll,
         )
     }
 
@@ -865,130 +883,102 @@ private fun PracticeOverviewSheet(
         AnswerMode.RECITE -> "共 ${state.total} 题 · 点击题号跳转，答案与解析直接可见"
         AnswerMode.IMMEDIATE -> "已答 $answered · 未答 $remaining · 跳过 $skipped"
     } + if (state.endless) " · 无尽模式" else ""
-    ArtBottomSheet(onDismissRequest = onDismiss) {
-        SheetHeader(title = "题目总览", subtitle = subtitle)
-        // Legend
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            when (state.answerMode) {
-                AnswerMode.IMMEDIATE -> {
-                    LegendDot(colors.green, "答对")
-                    LegendDot(colors.red, "答错")
-                    LegendDot(colors.orange, "跳过")
-                    LegendDot(colors.labelTertiary, "未做")
-                }
-                AnswerMode.DEFERRED -> {
-                    LegendDot(colors.accent, "已答")
-                    LegendDot(colors.orange, "跳过")
-                    LegendDot(colors.labelTertiary, "未做")
-                }
-                AnswerMode.RECITE -> {
-                    LegendDot(colors.accent, "当前")
-                    LegendDot(colors.labelTertiary, "其余题目")
-                }
-            }
+    val cells = remember(state.questions, state.itemStates, state.currentIndex, state.answerMode) {
+        val counts = mutableMapOf<QuestionType, Int>()
+        state.questions.mapIndexed { index, question ->
+            val ordinal = (counts[question.type] ?: 0) + 1
+            counts[question.type] = ordinal
+            val item = items[index]
+            val isCurrent = index == state.currentIndex
+            val (background, foreground) = overviewCellColors(colors, state.answerMode, item, isCurrent)
+            QuestionOverviewCell(
+                targetIndex = index,
+                question = question,
+                typeOrdinal = ordinal,
+                background = background,
+                foreground = foreground,
+                isCurrent = isCurrent,
+            )
         }
-        Spacer(Modifier.height(14.dp))
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(4),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 360.dp),
-            horizontalArrangement = Arrangement.spacedBy(9.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp),
-        ) {
-            itemsIndexed(state.questions) { index, question ->
-                val item = items[index]
-                val isCurrent = index == state.currentIndex
-                val (bg, fg) = overviewCellColors(state.answerMode, item, isCurrent)
-                val typeOrdinal = state.questions.take(index + 1).count { it.type == question.type }
-                val typeShort = question.type.label.removeSuffix("题")
-                val interaction = remember { MutableInteractionSource() }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .pressScale(interaction, pressedScale = 0.93f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(bg)
-                        .border(
-                            width = if (isCurrent) 2.dp else 1.dp,
-                            color = if (isCurrent) colors.accent else colors.separator,
-                            shape = RoundedCornerShape(16.dp),
-                        )
-                        .clickable(
-                            interactionSource = interaction,
-                            indication = null,
-                            role = Role.Button,
-                            onClick = { onJump(index) },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = "$typeShort $typeOrdinal",
-                            style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.Bold),
-                            color = if (isCurrent) colors.labelPrimary else fg,
-                        )
-                        if (isCurrent) {
-                            Text("当前", style = ArtType.Caption2, color = colors.accent)
-                        } else if (state.endless && question.uid.isEmpty()) {
-                            Unit
-                        }
+    }
+    QuestionOverviewSheet(
+        subtitle = subtitle,
+        cells = cells,
+        onJump = onJump,
+        onDismiss = onDismiss,
+        legend = {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                when (state.answerMode) {
+                    AnswerMode.IMMEDIATE -> {
+                        LegendDot(colors.green, "答对")
+                        LegendDot(colors.red, "答错")
+                        LegendDot(colors.orange, "跳过")
+                        LegendDot(colors.labelTertiary, "未做")
+                    }
+                    AnswerMode.DEFERRED -> {
+                        LegendDot(colors.accent, "已答")
+                        LegendDot(colors.orange, "跳过")
+                        LegendDot(colors.labelTertiary, "未做")
+                    }
+                    AnswerMode.RECITE -> {
+                        LegendDot(colors.accent, "当前")
+                        LegendDot(colors.labelTertiary, "其余题目")
                     }
                 }
             }
-        }
-        Spacer(Modifier.height(18.dp))
-        when {
-            state.answerMode == AnswerMode.DEFERRED -> {
-                ArtButton(
-                    text = "交卷并查看结果",
-                    onClick = onFinishNow,
-                    modifier = Modifier.fillMaxWidth(),
-                    icon = Icons.Rounded.DoneAll,
-                    style = ArtButtonStyle.PRIMARY,
-                    size = ButtonSize.LARGE,
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "未作答或跳过的题目将按未答处理，不计入答对数。",
-                    style = ArtType.Caption1,
-                    color = colors.labelTertiary,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                )
-            }
-            state.endless || state.answerMode == AnswerMode.RECITE -> {
-                ArtButton(
-                    text = if (state.answerMode == AnswerMode.RECITE) "完成背题" else "结束本次练习并查看结果",
-                    onClick = onFinishNow,
-                    modifier = Modifier.fillMaxWidth(),
-                    icon = Icons.Rounded.DoneAll,
-                    style = ArtButtonStyle.PRIMARY,
-                    size = ButtonSize.LARGE,
-                )
-            }
-            else -> {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        },
+        footer = {
+            when {
+                state.answerMode == AnswerMode.DEFERRED -> {
                     ArtButton(
-                        text = "结束本次练习并查看结果",
+                        text = "交卷并查看结果",
                         onClick = onFinishNow,
                         modifier = Modifier.fillMaxWidth(),
                         icon = Icons.Rounded.DoneAll,
                         style = ArtButtonStyle.PRIMARY,
                         size = ButtonSize.LARGE,
                     )
-                    ArtButton(
-                        text = "继续答题",
-                        onClick = onDismiss,
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "未作答或跳过的题目将按未答处理，不计入答对数。",
+                        style = ArtType.Caption1,
+                        color = colors.labelTertiary,
                         modifier = Modifier.fillMaxWidth(),
-                        style = ArtButtonStyle.GLASS,
-                        size = ButtonSize.MEDIUM,
+                        textAlign = TextAlign.Center,
                     )
                 }
+                state.endless || state.answerMode == AnswerMode.RECITE -> {
+                    ArtButton(
+                        text = if (state.answerMode == AnswerMode.RECITE) "完成背题" else "结束本次练习并查看结果",
+                        onClick = onFinishNow,
+                        modifier = Modifier.fillMaxWidth(),
+                        icon = Icons.Rounded.DoneAll,
+                        style = ArtButtonStyle.PRIMARY,
+                        size = ButtonSize.LARGE,
+                    )
+                }
+                else -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ArtButton(
+                            text = "结束本次练习并查看结果",
+                            onClick = onFinishNow,
+                            modifier = Modifier.fillMaxWidth(),
+                            icon = Icons.Rounded.DoneAll,
+                            style = ArtButtonStyle.PRIMARY,
+                            size = ButtonSize.LARGE,
+                        )
+                        ArtButton(
+                            text = "继续答题",
+                            onClick = onDismiss,
+                            modifier = Modifier.fillMaxWidth(),
+                            style = ArtButtonStyle.GLASS,
+                            size = ButtonSize.MEDIUM,
+                        )
+                    }
+                }
             }
-        }
-    }
+        },
+    )
 }
 
 @Composable
@@ -1000,9 +990,7 @@ private fun LegendDot(color: Color, label: String) {
     }
 }
 
-@Composable
-private fun overviewCellColors(mode: AnswerMode, item: SessionItem?, isCurrent: Boolean): Pair<Color, Color> {
-    val colors = ArtTheme.colors
+private fun overviewCellColors(colors: ArtColors, mode: AnswerMode, item: SessionItem?, isCurrent: Boolean): Pair<Color, Color> {
     if (isCurrent) return colors.accent.copy(alpha = 0.16f) to colors.accent
     return when (mode) {
         AnswerMode.RECITE -> colors.fillQuaternary to colors.labelSecondary

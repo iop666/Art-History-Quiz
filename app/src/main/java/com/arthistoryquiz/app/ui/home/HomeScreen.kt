@@ -53,6 +53,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import com.arthistoryquiz.app.data.model.AnswerMode
 import com.arthistoryquiz.app.data.model.BankData
 import com.arthistoryquiz.app.data.model.ExamType
@@ -115,6 +117,7 @@ fun HomeScreen(
     onOpenRecords: () -> Unit,
     onOpenCustomPractice: () -> Unit,
     onSetDailyKnowledgeBooks: (Set<String>) -> Unit,
+    onSaveTimerSeconds: (Int) -> Unit,
     onMessage: (String) -> Unit,
 ) {
     val defaultPreset = PracticePreset(
@@ -136,6 +139,7 @@ fun HomeScreen(
     var setupScope by remember { mutableStateOf<PracticeScope?>(null) }
     var showDailySourceSheet by remember { mutableStateOf(false) }
     val headerState = rememberCollapsingHeaderState()
+    val hazeState = rememberHazeState()
     LaunchedEffect(Unit) {
         while (true) {
             val now = ZonedDateTime.now()
@@ -160,11 +164,11 @@ fun HomeScreen(
     SystemBackground(modifier = Modifier.collapsingHeaderScroll(headerState)) {
         Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().hazeSource(hazeState),
                 contentPadding = PaddingValues(
                     start = 20.dp,
                     end = 20.dp,
-                    top = statusBarTopPadding() + lerp(104.dp, 64.dp, headerState.progress),
+                    top = statusBarTopPadding() + lerp(76.dp, 64.dp, headerState.progress),
                     bottom = navigationBarBottomPadding() + 104.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(0.dp),
@@ -433,8 +437,8 @@ fun HomeScreen(
             }
             CollapsingHeader(
                 title = "艺术史刷题",
-                subtitle = "以图证史 · 以书为据",
                 progress = headerState.progress,
+                hazeState = hazeState,
                 modifier = Modifier.align(Alignment.TopCenter),
                 trailing = {
                     Row(
@@ -462,6 +466,8 @@ fun HomeScreen(
             defaultCount = initialPreset.count,
             defaultShuffle = initialPreset.shuffle,
             defaultTotalTimeMinutes = initialPreset.options.totalTimeMinutes,
+            defaultAutoNextOnSelect = initialPreset.options.autoNextOnSelect,
+            onTimerSecondsChange = onSaveTimerSeconds,
             onDismiss = { setupScope = null },
             onStart = { count, shuffle, options ->
                 onSavePracticePreset(scope.presetKey(), PracticePreset(count, shuffle, options))

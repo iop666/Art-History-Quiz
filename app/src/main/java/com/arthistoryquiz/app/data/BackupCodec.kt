@@ -154,7 +154,7 @@ object BackupCodec {
                     finishedAt = finishedAt,
                     status = o.optString("status").trim().ifBlank { PracticeSession.STATUS_COMPLETED },
                     answerMode = parseAnswerMode(o.optString("answerMode")),
-                    timerSeconds = o.optInt("timerSeconds", 15).coerceIn(0, 300),
+                    timerSeconds = o.optInt("timerSeconds", 0).coerceIn(0, 300),
                     endless = o.optBoolean("endless", false),
                     poolUids = arrayStrings(o.optJSONArray("poolUids")),
                     autoNextOnSelect = o.optBoolean("autoNextOnSelect", false),

@@ -126,6 +126,7 @@ fun ResultScreen(
     val totalTime = if (session.startedAt > 0L) {
         ((session.finishedAt ?: attempts.maxOfOrNull { it.answeredAt } ?: session.startedAt) - session.startedAt).coerceAtLeast(0L)
     } else attempts.sumOf { it.elapsedMs }
+    val averageQuestionTime = totalTime / total.coerceAtLeast(1)
     val wrongUids = attempts.filter { !it.isCorrect }.map { it.questionUid }.distinct()
     val wrongIndexed = wrongUids.mapNotNull { uid ->
         val questionIndex = session.questionUids.indexOf(uid)
@@ -218,6 +219,24 @@ fun ResultScreen(
                             Spacer(Modifier.height(20.dp))
                             Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(colors.separator))
                             Spacer(Modifier.height(16.dp))
+                            Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("用时", style = ArtType.Caption1Medium, color = colors.labelSecondary)
+                                Spacer(Modifier.height(2.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = formatResultDuration(totalTime),
+                                        style = ArtType.Headline,
+                                        color = colors.labelPrimary,
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = "平均每题 ${formatAverageQuestionDuration(averageQuestionTime)}",
+                                        style = ArtType.Footnote,
+                                        color = colors.labelSecondary,
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(14.dp))
                             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 MetricBlock(
                                     label = "答对",
@@ -244,13 +263,6 @@ fun ResultScreen(
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
-                                Box(modifier = Modifier.width(0.6.dp).height(44.dp).background(colors.separator))
-                                MetricBlock(
-                                    label = "用时",
-                                    value = StatsCalculator.formatCompactDuration(totalTime),
-                                    align = Alignment.CenterHorizontally,
-                                    modifier = Modifier.weight(1f),
-                                )
                             }
                         }
                     }
@@ -259,74 +271,29 @@ fun ResultScreen(
                 if (wrongQuestions.isNotEmpty()) {
                     item { Spacer(Modifier.height(6.dp)) }
                     item {
-                        SectionHeader(
-                            title = "错题回顾",
-                            subtitle = "共 ${wrongQuestions.size} 题 · 点击查看逐条解析与书目出处",
-                        )
-                    }
-                    items(wrongIndexed.size, key = { wrongIndexed[it].second.uid }) { index ->
-                        val (originalIndex, q) = wrongIndexed[index]
-                        val book = data.bookById(q.bookId)
-                        val unit = data.unitById(q.bookId, q.unitId)
-                        val tone = categoryTone(q.bookId + q.unitId)
-                        val basisTitles = q.explanation.flatMap { it.citations }.map { resolveCitation(it, data).bookTitle }.distinct().take(2)
                         GlassCard(
                             onClick = { reviewScope = SessionReviewScope.WRONG_ONLY },
                             modifier = Modifier.fillMaxWidth(),
-                            shape = ArtShapes.card,
-                            elevation = 9.dp,
-                            padding = PaddingValues(15.dp),
+                            elevation = 10.dp,
+                            padding = PaddingValues(16.dp),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconTile(color = tone.main, size = 42.dp) {
-                                    Text("${originalIndex + 1}", style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.Bold), color = tone.main)
+                                IconTile(color = colors.red, size = 42.dp, shape = CircleShape) {
+                                    Icon(Icons.Rounded.Replay, contentDescription = null, tint = colors.red, modifier = Modifier.size(22.dp))
                                 }
-                                Spacer(Modifier.width(9.dp))
-                                PillTag(text = q.type.label, color = tone.main)
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = "本套卷第 ${originalIndex + 1} 题",
-                                    style = ArtType.Caption1,
-                                    color = colors.labelSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            Spacer(Modifier.height(10.dp))
-                            Text(q.stem, style = ArtType.Headline, color = colors.labelPrimary, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                            Spacer(Modifier.height(9.dp))
-                            Text(
-                                text = "正确答案：${q.correctAnswerText()}",
-                                style = ArtType.FootnoteSemibold,
-                                color = colors.green,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = if (basisTitles.isEmpty()) "查看解析" else "依据：${basisTitles.joinToString("、") { "《$it》" }}",
-                                    style = ArtType.Caption1,
-                                    color = colors.labelSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Text("查看解析", style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.SemiBold), color = colors.accent)
-                                Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colors.accent, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("错题回顾", style = ArtType.Headline, color = colors.labelPrimary)
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = "${wrongQuestions.size} 题 · 错题背题与题目总览跳转",
+                                        style = ArtType.Footnote,
+                                        color = colors.labelSecondary,
+                                    )
+                                }
+                                Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colors.labelTertiary, modifier = Modifier.size(20.dp))
                             }
                         }
-                    }
-                    item {
-                        ArtButton(
-                            text = "进入错题回顾（${wrongIndexed.size} 题）",
-                            onClick = { reviewScope = SessionReviewScope.WRONG_ONLY },
-                            modifier = Modifier.fillMaxWidth(),
-                            icon = Icons.Rounded.Replay,
-                            style = ArtButtonStyle.TINTED,
-                            size = ButtonSize.MEDIUM,
-                        )
                     }
                 } else {
                     item {
@@ -434,4 +401,21 @@ fun ResultScreen(
             )
         }
     }
+}
+
+private fun formatResultDuration(ms: Long): String {
+    val seconds = (ms / 1_000L).coerceAtLeast(0L)
+    val hours = seconds / 3_600L
+    val minutes = (seconds % 3_600L) / 60L
+    val remainingSeconds = seconds % 60L
+    return buildString {
+        if (hours > 0L) append("$hours 小时 ")
+        if (hours > 0L || minutes > 0L) append("$minutes 分 ")
+        append("$remainingSeconds 秒")
+    }
+}
+
+private fun formatAverageQuestionDuration(ms: Long): String {
+    val tenths = (ms.coerceAtLeast(0L) / 100.0).roundToInt()
+    return if (tenths < 600) "${tenths / 10}.${tenths % 10} 秒" else formatResultDuration(ms)
 }

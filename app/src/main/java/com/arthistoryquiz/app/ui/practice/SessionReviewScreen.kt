@@ -20,8 +20,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import com.arthistoryquiz.app.data.model.BankData
 import com.arthistoryquiz.app.data.model.Citation
 import com.arthistoryquiz.app.data.model.PracticeSession
+import com.arthistoryquiz.app.data.model.QuestionType
 import com.arthistoryquiz.app.ui.components.ArtButton
 import com.arthistoryquiz.app.ui.components.ArtButtonStyle
 import com.arthistoryquiz.app.ui.components.ArtIconButton
@@ -85,12 +88,34 @@ fun SessionReviewScreen(
         return
     }
     var page by remember(scope, session.id) { mutableIntStateOf(0) }
+    var showOverview by remember(scope, session.id) { mutableStateOf(false) }
     val safePage = page.coerceIn(0, indexedQuestions.lastIndex)
     val (originalIndex, question, isWrong) = indexedQuestions[safePage]
     val attempt = sessionAttempts.lastOrNull { it.questionUid == question.uid && !it.isCorrect }
     val selectedWrong = attempt?.selected.orEmpty()
     var citation by remember { mutableStateOf<Citation?>(null) }
     val scroll = rememberScrollState()
+    val overviewCells = remember(indexedQuestions, safePage, scope) {
+        val counts = mutableMapOf<QuestionType, Int>()
+        indexedQuestions.mapIndexed { reviewIndex, (_, reviewQuestion, wrong) ->
+            val ordinal = (counts[reviewQuestion.type] ?: 0) + 1
+            counts[reviewQuestion.type] = ordinal
+            val current = reviewIndex == safePage
+            val (background, foreground) = when {
+                current -> colors.accent.copy(alpha = 0.16f) to colors.accent
+                wrong -> colors.red.copy(alpha = 0.13f) to colors.red
+                else -> colors.fillQuaternary to colors.labelSecondary
+            }
+            QuestionOverviewCell(
+                targetIndex = reviewIndex,
+                question = reviewQuestion,
+                typeOrdinal = ordinal,
+                background = background,
+                foreground = foreground,
+                isCurrent = current,
+            )
+        }
+    }
 
     SystemBackground {
         Column(Modifier.fillMaxSize()) {
@@ -104,6 +129,13 @@ fun SessionReviewScreen(
                     Text(if (scope == SessionReviewScope.WRONG_ONLY) "错题回顾" else "全部题目解析", style = ArtType.Title2, color = colors.labelPrimary)
                     Text("${safePage + 1} / ${indexedQuestions.size} · 本套卷第 ${originalIndex + 1} 题", style = ArtType.Caption1, color = colors.labelSecondary)
                 }
+                ArtButton(
+                    text = "题目总览",
+                    onClick = { showOverview = true },
+                    icon = Icons.Rounded.GridView,
+                    style = ArtButtonStyle.TINTED,
+                    size = ButtonSize.SMALL,
+                )
             }
             Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 20.dp).padding(top = 10.dp, bottom = 18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -154,10 +186,48 @@ fun SessionReviewScreen(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                ArtButton("上一题", { page = (safePage - 1).coerceAtLeast(0); scopeCoroutine.launch { scroll.scrollTo(0) } }, Modifier.weight(1f), style = ArtButtonStyle.GLASS, size = ButtonSize.MEDIUM, enabled = safePage > 0)
-                ArtButton("下一题", { page = (safePage + 1).coerceAtMost(indexedQuestions.lastIndex); scopeCoroutine.launch { scroll.scrollTo(0) } }, Modifier.weight(1f), style = ArtButtonStyle.PRIMARY, size = ButtonSize.MEDIUM, enabled = safePage < indexedQuestions.lastIndex)
+                ArtButton(
+                    text = "上一题",
+                    onClick = { page = (safePage - 1).coerceAtLeast(0); scopeCoroutine.launch { scroll.scrollTo(0) } },
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Rounded.ArrowBack,
+                    style = ArtButtonStyle.GLASS,
+                    size = ButtonSize.MEDIUM,
+                    enabled = safePage > 0,
+                )
+                ArtButton(
+                    text = "下一题",
+                    onClick = { page = (safePage + 1).coerceAtMost(indexedQuestions.lastIndex); scopeCoroutine.launch { scroll.scrollTo(0) } },
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Rounded.ArrowForward,
+                    iconAtEnd = true,
+                    style = ArtButtonStyle.PRIMARY,
+                    size = ButtonSize.MEDIUM,
+                    enabled = safePage < indexedQuestions.lastIndex,
+                )
             }
         }
+    }
+    if (showOverview) {
+        QuestionOverviewSheet(
+            subtitle = "共 ${indexedQuestions.size} 题 · 点击题号快捷跳转",
+            cells = overviewCells,
+            onJump = { reviewIndex ->
+                page = reviewIndex
+                showOverview = false
+                scopeCoroutine.launch { scroll.scrollTo(0) }
+            },
+            onDismiss = { showOverview = false },
+            footer = {
+                ArtButton(
+                    text = "继续查看当前题",
+                    onClick = { showOverview = false },
+                    modifier = Modifier.fillMaxWidth(),
+                    style = ArtButtonStyle.GLASS,
+                    size = ButtonSize.MEDIUM,
+                )
+            },
+        )
     }
     citation?.let { CitationDetailSheet(it, data, { citation = null }) }
 }

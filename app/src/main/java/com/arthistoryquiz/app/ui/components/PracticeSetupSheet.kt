@@ -1,6 +1,7 @@
 package com.arthistoryquiz.app.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -61,6 +62,8 @@ fun PracticeSetupSheet(
     defaultCount: Int? = 20,
     defaultShuffle: Boolean = true,
     defaultTotalTimeMinutes: Int = 0,
+    defaultAutoNextOnSelect: Boolean = false,
+    onTimerSecondsChange: (Int) -> Unit = {},
     onOpenCustomBuilder: (() -> Unit)? = null,
     onBlockedMessage: ((String) -> Unit)? = null,
 ) {
@@ -72,17 +75,17 @@ fun PracticeSetupSheet(
     }
     var orderIndex by remember(scope, defaultShuffle) { mutableIntStateOf(if (defaultShuffle) 0 else 1) }
     var answerMode by remember(defaultAnswerMode) { mutableStateOf(defaultAnswerMode) }
-    val timerChoices = remember(defaultTimerSeconds) {
-        (listOf(0, 10, 15, 30, 60) + defaultTimerSeconds.coerceIn(0, 300)).distinct()
-            .sortedWith(compareBy({ if (it == 0) -1 else it }))
+    val initialTimer = defaultTimerSeconds.coerceIn(0, 300)
+    var timerEnabled by remember(scope) { mutableStateOf(initialTimer > 0) }
+    var timerSeconds by remember(scope) {
+        mutableIntStateOf(if (initialTimer > 0) initialTimer else 20)
     }
-    var timerSeconds by remember(defaultTimerSeconds) {
-        mutableIntStateOf(defaultTimerSeconds.coerceIn(0, 300))
+    var timerInput by remember(scope) {
+        mutableStateOf(if (initialTimer > 0) initialTimer.toString() else "20")
     }
-    var timerInput by remember(defaultTimerSeconds) { mutableStateOf(defaultTimerSeconds.coerceIn(0, 300).toString()) }
     var totalMinutesInput by remember(scope, defaultTotalTimeMinutes) { mutableStateOf(defaultTotalTimeMinutes.coerceIn(0, 600).toString()) }
     var endless by remember(scope) { mutableStateOf(false) }
-    var autoNextOnSelect by remember(scope) { mutableStateOf(false) }
+    var autoNextOnSelect by remember(scope, defaultAutoNextOnSelect) { mutableStateOf(defaultAutoNextOnSelect) }
     val selectedOption = options.getOrNull(countIndex.coerceIn(0, options.lastIndex)) ?: CountOption("全部 $total 题", null)
     val bookCount = remember(scope, data) {
         PracticePlanner.filterQuestions(data, scope).map { it.bookId }.distinct().size
@@ -169,47 +172,66 @@ fun PracticeSetupSheet(
         )
         if (answerMode != AnswerMode.RECITE) {
             Spacer(Modifier.height(16.dp))
-            Text("每题计时提示", style = ArtType.Caption1Medium, color = colors.labelSecondary, modifier = Modifier.padding(start = 4.dp, bottom = 7.dp))
-            val choiceIndex = timerChoices.indexOf(timerSeconds).coerceAtLeast(0)
-            SegmentedControl(
-                items = timerChoices.map { if (it == 0) "关闭" else "${it}秒" },
-                selectedIndex = choiceIndex,
-                onSelect = {
-                    timerSeconds = timerChoices[it]
-                    timerInput = timerSeconds.toString()
-                },
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("每题提示秒数", style = ArtType.Caption1Medium, color = colors.labelSecondary)
-                    Spacer(Modifier.height(5.dp))
-                    ArtNumberField(
-                        value = timerInput,
-                        onValueChange = {
-                            timerInput = it
-                            timerSeconds = it.toIntOrNull()?.coerceIn(0, 300) ?: 0
-                        },
-                        suffix = "秒",
-                        placeholder = "0",
-                        maxDigits = 3,
+                    Text(
+                        "每题计时提示",
+                        style = ArtType.SubheadlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                        color = colors.labelPrimary,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        if (timerEnabled) "到时只提示可跳过，不锁定作答；修改后自动保存" else "默认关闭，开启后默认 20 秒",
+                        style = ArtType.Caption1,
+                        color = colors.labelSecondary,
                     )
                 }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("整卷时间", style = ArtType.Caption1Medium, color = colors.labelSecondary)
-                    Spacer(Modifier.height(5.dp))
-                    ArtNumberField(
-                        value = totalMinutesInput,
-                        onValueChange = { totalMinutesInput = it },
-                        suffix = "分钟",
-                        placeholder = "0",
-                        maxDigits = 3,
-                    )
-                }
+                ArtSwitch(
+                    checked = timerEnabled,
+                    onCheckedChange = { enabled ->
+                        timerEnabled = enabled
+                        if (enabled) {
+                            val seconds = timerInput.toIntOrNull()?.coerceIn(1, 300) ?: 20
+                            timerSeconds = seconds
+                            timerInput = seconds.toString()
+                            onTimerSecondsChange(seconds)
+                        } else {
+                            onTimerSecondsChange(0)
+                        }
+                    },
+                )
             }
+            Spacer(Modifier.height(8.dp))
+            ArtNumberField(
+                value = timerInput,
+                onValueChange = {
+                    timerInput = it
+                    val seconds = it.toIntOrNull()?.coerceIn(1, 300) ?: 1
+                    timerSeconds = seconds
+                    onTimerSecondsChange(seconds)
+                },
+                suffix = "秒",
+                placeholder = "20",
+                maxDigits = 3,
+                enabled = timerEnabled,
+            )
+            Spacer(Modifier.height(14.dp))
+            Text(
+                "整卷时间",
+                style = ArtType.SubheadlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                color = colors.labelPrimary,
+            )
+            Spacer(Modifier.height(6.dp))
+            ArtNumberField(
+                value = totalMinutesInput,
+                onValueChange = { totalMinutesInput = it },
+                suffix = "分钟",
+                placeholder = "0",
+                maxDigits = 3,
+            )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "每题计时只提示可跳过，不禁止继续作答；整卷时间填 0 表示不限时，时间到后统一收卷。",
+                text = "整卷时间填 0 表示不限时，时间到后统一收卷；每题计时提示始终不影响继续作答。",
                 style = ArtType.Footnote,
                 color = colors.labelSecondary,
                 modifier = Modifier.padding(horizontal = 4.dp),
@@ -218,13 +240,13 @@ fun PracticeSetupSheet(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "单选题和判断题选后自动下一题",
+                        "自动下一题",
                         style = ArtType.SubheadlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
                         color = colors.labelPrimary,
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        "即时模式仍会短暂显示判题结果；延后判分模式自动保存所选答案",
+                        "开启后：即时解析答对后自动进入下一题；提交后解析的单选、判断题选中后自动进入下一题。统一延迟 0.2 秒。",
                         style = ArtType.Caption1,
                         color = colors.labelSecondary,
                     )
@@ -276,7 +298,7 @@ fun PracticeSetupSheet(
                         orderIndex == 0,
                         PracticeOptions(
                             answerMode = answerMode,
-                            timerSeconds = if (answerMode == AnswerMode.RECITE) 0 else timerSeconds,
+                            timerSeconds = if (answerMode == AnswerMode.RECITE || !timerEnabled) 0 else timerSeconds.coerceIn(1, 300),
                             endless = endless && canEndless,
                             autoNextOnSelect = autoNextOnSelect && answerMode != AnswerMode.RECITE,
                             totalTimeMinutes = totalMinutesInput.toIntOrNull()?.coerceIn(0, 600) ?: 0,

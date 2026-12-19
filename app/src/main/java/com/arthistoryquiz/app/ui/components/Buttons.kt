@@ -47,6 +47,7 @@ fun ArtButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
+    iconAtEnd: Boolean = false,
     style: ArtButtonStyle = ArtButtonStyle.PRIMARY,
     size: ButtonSize = ButtonSize.LARGE,
     enabled: Boolean = true,
@@ -123,7 +124,7 @@ fun ArtButton(
                 strokeWidth = 2.dp,
             )
             Spacer(Modifier.width(9.dp))
-        } else if (icon != null) {
+        } else if (icon != null && !iconAtEnd) {
             Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(iconSize))
             if (text.isNotBlank()) Spacer(Modifier.width(if (size == ButtonSize.SMALL) 5.dp else 8.dp))
         }
@@ -135,6 +136,10 @@ fun ArtButton(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        if (!loading && icon != null && iconAtEnd) {
+            if (text.isNotBlank()) Spacer(Modifier.width(if (size == ButtonSize.SMALL) 5.dp else 8.dp))
+            Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(iconSize))
         }
     }
 }

@@ -12,7 +12,9 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.geometry.Offset
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Before
 import org.junit.Rule
@@ -57,6 +59,14 @@ class AppScreenshotTest {
         rule.onNodeWithText("题库").performClick()
         rule.waitForIdle()
         shot("02-library-exam")
+        rule.onRoot().performTouchInput {
+            swipe(start = Offset(right - 24f, centerY), end = Offset(left + 24f, centerY), durationMillis = 360)
+        }
+        rule.mainClock.advanceTimeBy(900)
+        rule.waitUntil(timeoutMillis = 10_000) {
+            rule.onAllNodesWithText("中国美术简史").fetchSemanticsNodes().isNotEmpty()
+        }
+        shot("02b-library-swipe-books")
 
         rule.onNodeWithText("书目").performClick()
         rule.waitForIdle()
@@ -65,7 +75,7 @@ class AppScreenshotTest {
         rule.onNodeWithText("模块").performClick()
         rule.waitForIdle()
         shot("04-library-modules")
-        rule.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+        rule.onRoot().performTouchInput { swipeUp() }
         rule.mainClock.advanceTimeBy(1_500)
         rule.waitForIdle()
         shot("04b-library-collapsed-header")
@@ -73,14 +83,36 @@ class AppScreenshotTest {
         rule.onNodeWithText("记录").performClick()
         rule.waitForIdle()
         shot("05-records-stats")
-        rule.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+        rule.onNodeWithText("中国美术简史").performClick()
+        rule.waitForIdle()
+        shot("05-records-book-chapters")
+        rule.onNodeWithText("中国美术简史").performClick()
+        rule.waitForIdle()
+        rule.onRoot().performTouchInput {
+            swipe(start = Offset(right - 24f, centerY), end = Offset(left + 24f, centerY), durationMillis = 360)
+        }
+        rule.mainClock.advanceTimeBy(900)
+        rule.waitUntil(timeoutMillis = 10_000) {
+            rule.onAllNodesWithText("暂无历史测试").fetchSemanticsNodes().isNotEmpty()
+        }
+        shot("05-records-swipe-history")
+        rule.onRoot().performTouchInput {
+            swipe(start = Offset(left + 24f, centerY), end = Offset(right - 24f, centerY), durationMillis = 360)
+        }
+        rule.mainClock.advanceTimeBy(900)
+        rule.waitUntil(timeoutMillis = 10_000) {
+            rule.onAllNodesWithText("累计作答").fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onRoot().performTouchInput { swipeUp() }
         rule.mainClock.advanceTimeBy(1_200)
         rule.waitForIdle()
         shot("05a-records-collapsed-header")
         rule.onNodeWithContentDescription("搜索记录").performClick()
-        rule.waitForIdle()
+        rule.waitUntil(timeoutMillis = 10_000) {
+            rule.onAllNodesWithText("搜索已作答、错题或收藏题目").fetchSemanticsNodes().isNotEmpty()
+        }
         shot("05b-records-search")
-        rule.onNodeWithContentDescription("收起搜索").performClick()
+        rule.onNodeWithContentDescription("关闭搜索").performClick()
         rule.waitForIdle()
 
         rule.onNodeWithText("错题本").performClick()
@@ -94,12 +126,18 @@ class AppScreenshotTest {
         rule.onNodeWithText("设置").performClick()
         rule.waitForIdle()
         shot("08-settings")
+        rule.onRoot().performTouchInput { swipeUp() }
+        rule.mainClock.advanceTimeBy(1_200)
+        rule.waitForIdle()
+        shot("08b-settings-collapsed-header")
 
         // Search, question detail sheet and light import sheet
         rule.onNodeWithText("题库").performClick()
         rule.waitForIdle()
         rule.onNodeWithContentDescription("搜索题库").performClick()
-        rule.waitForIdle()
+        rule.waitUntil(timeoutMillis = 10_000) {
+            rule.onAllNodesWithText("搜索题目、解析、知识点或考试").fetchSemanticsNodes().isNotEmpty()
+        }
         rule.onNode(hasSetTextAction()).performTextInput("郭熙")
         rule.waitUntil(timeoutMillis = 10_000) {
             rule.onAllNodesWithText("找到 ", substring = true).fetchSemanticsNodes().isNotEmpty() && rule.onAllNodesWithText("如图为北宋画家郭熙", substring = true).fetchSemanticsNodes().isNotEmpty()
@@ -112,9 +150,6 @@ class AppScreenshotTest {
         }
         shot("26-question-detail-light")
         rule.onNodeWithContentDescription("关闭题目详情").performClick()
-        rule.waitForIdle()
-
-        rule.onNodeWithContentDescription("收起搜索").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("书目").performClick()
         rule.waitForIdle()

@@ -99,6 +99,7 @@ class PracticeFlowTest {
 
         // Q1 correct: Byzantine mosaic style
         clickText("人物平面化、庄严对称，色彩绚丽并大量使用金色背景")
+        clickText("确定选项")
         waitText("回答正确")
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("答案与解析"))
         rule.waitForIdle()
@@ -118,25 +119,40 @@ class PracticeFlowTest {
         clickText("下一题")
         waitText("第 2 / 10 题", substring = true)
         clickText("半圆拱、厚墙、小窗与筒形拱顶或十字拱顶")
+        clickText("确定选项")
         waitText("回答正确")
 
         // Q3 correct: Gothic architecture
         clickText("下一题")
         waitText("第 3 / 10 题", substring = true)
         clickText("骨架券承重使墙体变薄，可开设大面积彩色玻璃窗，内部高耸明亮")
+        clickText("确定选项")
         waitText("回答正确")
 
         // Q4 deliberately wrong: Carolingian Renaissance
         clickText("下一题")
         waitText("第 4 / 10 题", substring = true)
         clickText("意大利文艺复兴")
+        clickText("确定选项")
         waitText("回答错误")
         shot("14-practice-wrong-explanation")
         clickDescription("题目总览")
+        waitText("结束本次练习并查看结果")
+        shot("14b-practice-overview-grouped")
         clickText("结束本次练习并查看结果")
 
         waitText("练习报告", timeout = 20_000)
+        waitText("错题回顾")
+        waitText("全部题目解析")
         shot("15-result")
+
+        clickText("错题回顾")
+        waitText("题目总览")
+        clickText("题目总览")
+        waitText("点击题号快捷跳转", substring = true)
+        shot("16a-wrong-review-overview")
+        clickText("继续查看当前题")
+        clickDescription("返回")
 
         clickDescription("完成并返回")
         waitText("艺术史刷题")

@@ -48,6 +48,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import com.arthistoryquiz.app.data.model.AnswerMode
 import com.arthistoryquiz.app.data.model.BankData
 import com.arthistoryquiz.app.data.model.PracticeOptions
@@ -93,6 +95,7 @@ fun CustomPracticeScreen(
         options: PracticeOptions,
         summary: String,
     ) -> Unit,
+    onSaveTimerSeconds: (Int) -> Unit,
 ) {
     val colors = ArtTheme.colors
     BackHandler(onBack = onBack)
@@ -114,16 +117,15 @@ fun CustomPracticeScreen(
     }
     var shuffleWithinType by remember { mutableStateOf(true) }
     var answerMode by remember(settings.defaultAnswerMode) { mutableStateOf(settings.defaultAnswerMode) }
-    val timerChoices = remember(settings.timerSeconds) {
-        (listOf(0, 10, 15, 30, 60) + settings.timerSeconds.coerceIn(0, 300)).distinct()
-            .sortedWith(compareBy({ if (it == 0) -1 else it }))
-    }
-    var timerSeconds by remember(settings.timerSeconds) { mutableIntStateOf(settings.timerSeconds.coerceIn(0, 300)) }
-    var timerInput by remember(settings.timerSeconds) { mutableStateOf(settings.timerSeconds.coerceIn(0, 300).toString()) }
+    val initialTimer = settings.timerSeconds.coerceIn(0, 300)
+    var timerEnabled by remember { mutableStateOf(initialTimer > 0) }
+    var timerSeconds by remember { mutableIntStateOf(if (initialTimer > 0) initialTimer else 20) }
+    var timerInput by remember { mutableStateOf(if (initialTimer > 0) initialTimer.toString() else "20") }
     var totalMinutesInput by remember { mutableStateOf("0") }
     var endless by remember { mutableStateOf(false) }
-    var autoNextOnSelect by remember { mutableStateOf(false) }
+    var autoNextOnSelect by remember(settings.autoNext) { mutableStateOf(settings.autoNext) }
     val headerState = rememberCollapsingHeaderState()
+    val hazeState = rememberHazeState()
     val canEndless = answerMode != AnswerMode.RECITE
 
     val baseSpec = CustomPracticeSpec(
@@ -167,8 +169,8 @@ fun CustomPracticeScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             CollapsingHeader(
                 title = "自定义组卷",
-                subtitle = "范围、题型、题量与顺序都由你决定",
                 progress = headerState.progress,
+                hazeState = hazeState,
                 leading = {
                     ArtIconButton(
                         icon = Icons.Rounded.ArrowBack,
@@ -182,7 +184,7 @@ fun CustomPracticeScreen(
             )
 
             LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                modifier = Modifier.weight(1f).fillMaxWidth().hazeSource(hazeState),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -443,50 +445,67 @@ fun CustomPracticeScreen(
                         Text(answerMode.description, style = ArtType.Footnote, color = colors.labelSecondary)
                         if (answerMode != AnswerMode.RECITE) {
                             Spacer(Modifier.height(14.dp))
-                            Text("每题计时提示", style = ArtType.Caption1Medium, color = colors.labelSecondary)
-                            Spacer(Modifier.height(6.dp))
-                            val choiceIndex = timerChoices.indexOf(timerSeconds).coerceAtLeast(0)
-                            SegmentedControl(
-                                items = timerChoices.map { if (it == 0) "关闭" else "${it}秒" },
-                                selectedIndex = choiceIndex,
-                                onSelect = {
-                                    timerSeconds = timerChoices[it]
-                                    timerInput = timerSeconds.toString()
-                                },
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("每题提示秒数", style = ArtType.Caption1Medium, color = colors.labelSecondary)
-                                    Spacer(Modifier.height(5.dp))
-                                    ArtNumberField(
-                                        value = timerInput,
-                                        onValueChange = {
-                                            timerInput = it
-                                            timerSeconds = it.toIntOrNull()?.coerceIn(0, 300) ?: 0
-                                        },
-                                        suffix = "秒",
-                                        maxDigits = 3,
+                                    Text("每题计时提示", style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.labelPrimary)
+                                    Text(
+                                        if (timerEnabled) "到时只提示可跳过，修改后自动保存" else "默认关闭，开启后默认 20 秒",
+                                        style = ArtType.Caption1,
+                                        color = colors.labelSecondary,
                                     )
                                 }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("整卷时间", style = ArtType.Caption1Medium, color = colors.labelSecondary)
-                                    Spacer(Modifier.height(5.dp))
-                                    ArtNumberField(
-                                        value = totalMinutesInput,
-                                        onValueChange = { totalMinutesInput = it },
-                                        suffix = "分钟",
-                                        maxDigits = 3,
-                                    )
-                                }
+                                ArtSwitch(
+                                    checked = timerEnabled,
+                                    onCheckedChange = { enabled ->
+                                        timerEnabled = enabled
+                                        if (enabled) {
+                                            val seconds = timerInput.toIntOrNull()?.coerceIn(1, 300) ?: 20
+                                            timerSeconds = seconds
+                                            timerInput = seconds.toString()
+                                            onSaveTimerSeconds(seconds)
+                                        } else {
+                                            onSaveTimerSeconds(0)
+                                        }
+                                    },
+                                )
                             }
+                            Spacer(Modifier.height(8.dp))
+                            ArtNumberField(
+                                value = timerInput,
+                                onValueChange = {
+                                    timerInput = it
+                                    val seconds = it.toIntOrNull()?.coerceIn(1, 300) ?: 1
+                                    timerSeconds = seconds
+                                    onSaveTimerSeconds(seconds)
+                                },
+                                suffix = "秒",
+                                maxDigits = 3,
+                                enabled = timerEnabled,
+                            )
+                            Spacer(Modifier.height(14.dp))
+                            Text(
+                                "整卷时间",
+                                style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.labelPrimary,
+                            )
                             Spacer(Modifier.height(6.dp))
-                            Text("每题时间只作跳过提示；整卷时间到后统一收卷，0 表示不限时。", style = ArtType.Caption1, color = colors.labelSecondary)
+                            ArtNumberField(
+                                value = totalMinutesInput,
+                                onValueChange = { totalMinutesInput = it },
+                                suffix = "分钟",
+                                maxDigits = 3,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text("整卷时间到后统一收卷，0 表示不限时；每题提示不锁定作答。", style = ArtType.Caption1, color = colors.labelSecondary)
                             Spacer(Modifier.height(14.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("单选题和判断题选后自动下一题", style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.labelPrimary)
-                                    Text("其他题型仍可手动提交或切换题目", style = ArtType.Caption1, color = colors.labelSecondary)
+                                    Text("自动下一题", style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.labelPrimary)
+                                    Text(
+                                        "即时解析答对后自动进入下一题；提交后解析的单选、判断题选中后自动进入下一题，统一延迟 0.2 秒。",
+                                        style = ArtType.Caption1,
+                                        color = colors.labelSecondary,
+                                    )
                                 }
                                 Spacer(Modifier.width(10.dp))
                                 ArtSwitch(checked = autoNextOnSelect, onCheckedChange = { autoNextOnSelect = it })
@@ -554,7 +573,7 @@ fun CustomPracticeScreen(
                                 pool,
                                 PracticeOptions(
                                     answerMode = answerMode,
-                                    timerSeconds = if (answerMode == AnswerMode.RECITE) 0 else timerSeconds,
+                                    timerSeconds = if (answerMode == AnswerMode.RECITE || !timerEnabled) 0 else timerSeconds.coerceIn(1, 300),
                                     endless = spec.endless,
                                     autoNextOnSelect = autoNextOnSelect && answerMode != AnswerMode.RECITE,
                                     totalTimeMinutes = totalMinutesInput.toIntOrNull()?.coerceIn(0, 600) ?: 0,

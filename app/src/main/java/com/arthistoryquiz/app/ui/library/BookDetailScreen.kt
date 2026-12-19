@@ -42,6 +42,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import com.arthistoryquiz.app.data.model.BankData
 import com.arthistoryquiz.app.data.model.Book
 import com.arthistoryquiz.app.data.model.PracticeOptions
@@ -85,6 +87,7 @@ fun BookDetailScreen(
     onOpenCustomPractice: () -> Unit,
     onOpenKnowledgePoints: (String) -> Unit,
     onDeleteBook: (String) -> Unit,
+    onSaveTimerSeconds: (Int) -> Unit,
     onMessage: (String) -> Unit,
 ) {
     val colors = ArtTheme.colors
@@ -92,6 +95,7 @@ fun BookDetailScreen(
     var setupScope by remember { mutableStateOf<PracticeScope?>(null) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     val headerState = rememberCollapsingHeaderState()
+    val hazeState = rememberHazeState()
 
     SystemBackground(modifier = Modifier.collapsingHeaderScroll(headerState)) {
         if (book == null) {
@@ -131,8 +135,8 @@ fun BookDetailScreen(
             Column(modifier = Modifier.fillMaxSize()) {
                 CollapsingHeader(
                     title = "书目详情",
-                    subtitle = book.title,
                     progress = headerState.progress,
+                    hazeState = hazeState,
                     leading = {
                         ArtIconButton(
                             icon = Icons.Rounded.ArrowBack,
@@ -158,7 +162,7 @@ fun BookDetailScreen(
                     },
                 )
                 LazyColumn(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).hazeSource(hazeState),
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = bottomPad),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
@@ -411,6 +415,8 @@ fun BookDetailScreen(
                     data = data,
                     defaultAnswerMode = settings.defaultAnswerMode,
                     defaultTimerSeconds = settings.timerSeconds,
+                    defaultAutoNextOnSelect = settings.autoNext,
+                    onTimerSecondsChange = onSaveTimerSeconds,
                     onDismiss = { setupScope = null },
                     onStart = { count, shuffle, options ->
                         setupScope = null

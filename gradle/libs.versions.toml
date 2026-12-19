@@ -9,6 +9,7 @@ navigationCompose = "2.9.8"
 datastore = "1.2.1"
 coroutines = "1.10.2"
 okhttp = "4.12.0"
+haze = "1.6.10"
 junit = "4.13.2"
 jsonJvm = "20250107"
 robolectric = "4.18.1"
@@ -27,6 +28,7 @@ androidx-navigation-compose = { group = "androidx.navigation", name = "navigatio
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+haze = { group = "dev.chrisbanes.haze", name = "haze", version.ref = "haze" }
 mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver", version.ref = "okhttp" }
 compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
 compose-ui = { group = "androidx.compose.ui", name = "ui" }

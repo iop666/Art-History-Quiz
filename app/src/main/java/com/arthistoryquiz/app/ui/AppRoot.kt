@@ -47,6 +47,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import androidx.navigation.navArgument
 import com.arthistoryquiz.app.AppContainer
 import com.arthistoryquiz.app.data.BackupAnalysis
@@ -224,6 +226,7 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
         }
 
         val rootBackground = ArtTheme.colors.background
+        val dockHazeState = rememberHazeState()
         Box(modifier = Modifier.fillMaxSize().background(rootBackground)) {
             if (!ready) {
                 SystemBackground {
@@ -235,7 +238,7 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                 NavHost(
                     navController = navController,
                     startDestination = Routes.HOME,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().hazeSource(dockHazeState),
                     enterTransition = {
                         val bothTabs = initialState.destination.route in topLevelRoutes && targetState.destination.route in topLevelRoutes
                         if (bothTabs) {
@@ -270,6 +273,7 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                             onOpenRecords = { navigateTop(Routes.RECORDS) },
                             onOpenCustomPractice = ::openCustomPractice,
                             onSetDailyKnowledgeBooks = { ids -> scope.launch { container.settingsRepository.setDailyKnowledgeBooks(ids) } },
+                            onSaveTimerSeconds = { seconds -> scope.launch { container.settingsRepository.setTimerSeconds(seconds) } },
                             onMessage = container::showMessage,
                         )
                     }
@@ -285,6 +289,7 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                             onOpenImport = { showImportSheet = true },
                             onOpenCustomPractice = ::openCustomPractice,
                             onToggleFavorite = ::toggleFavorite,
+                            onSaveTimerSeconds = { seconds -> scope.launch { container.settingsRepository.setTimerSeconds(seconds) } },
                             onMessage = container::showMessage,
                         )
                     }
@@ -298,6 +303,7 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                             onOpenResult = { sessionId -> navController.navigate(Routes.result(sessionId, fromHistory = true)) },
                             onOpenCustomPractice = ::openCustomPractice,
                             onToggleFavorite = ::toggleFavorite,
+                            onSaveTimerSeconds = { seconds -> scope.launch { container.settingsRepository.setTimerSeconds(seconds) } },
                             onMessage = container::showMessage,
                         )
                     }
@@ -356,6 +362,7 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                                     }
                                 }
                             },
+                            onSaveTimerSeconds = { seconds -> scope.launch { container.settingsRepository.setTimerSeconds(seconds) } },
                             onMessage = container::showMessage,
                         )
                     }
@@ -377,6 +384,7 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                             data = data,
                             settings = settings,
                             onBack = { navController.popBackStack() },
+                            onSaveTimerSeconds = { seconds -> scope.launch { container.settingsRepository.setTimerSeconds(seconds) } },
                             onStart = { questions, pool, options, summary ->
                                 scope.launch {
                                     val session = container.repository.createSessionFromQuestions(
@@ -474,6 +482,7 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                     items = tabItems,
                     selectedRoute = currentRoute,
                     onSelect = { route -> navigateTop(route) },
+                    hazeState = dockHazeState,
                 )
             }
 

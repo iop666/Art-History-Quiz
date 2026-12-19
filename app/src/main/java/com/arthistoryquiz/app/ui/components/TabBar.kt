@@ -45,6 +45,9 @@ import androidx.compose.ui.unit.sp
 import com.arthistoryquiz.app.ui.theme.ArtShapes
 import com.arthistoryquiz.app.ui.theme.ArtTheme
 import com.arthistoryquiz.app.ui.theme.ArtType
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 
 data class TabBarItem(
     val route: String,
@@ -58,6 +61,7 @@ fun FloatingTabBar(
     selectedRoute: String,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
+    hazeState: HazeState? = null,
 ) {
     val colors = ArtTheme.colors
     val count = items.size.coerceAtLeast(1)
@@ -71,6 +75,16 @@ fun FloatingTabBar(
         animationSpec = if (dragState.pressed) tween(110, easing = PressEaseOut) else tween(300, easing = ReleaseEaseOutBack),
         label = "dockPressScale",
     )
+    val dockFill = if (hazeState != null) colors.tabBarFill.copy(alpha = 0.18f) else colors.tabBarFill
+    val dockHazeModifier = if (hazeState != null) {
+        Modifier.hazeEffect(state = hazeState) {
+            blurRadius = 24.dp
+            tints = listOf(HazeTint(colors.tabBarFill.copy(alpha = 0.18f)))
+            noiseFactor = 0.04f
+        }
+    } else {
+        Modifier
+    }
 
     Box(
         modifier = modifier
@@ -79,12 +93,11 @@ fun FloatingTabBar(
             .padding(bottom = 8.dp)
             .fillMaxWidth()
             .height(66.dp)
-            .glassSurface(
-                shape = ArtShapes.pill,
-                colorTop = colors.tabBarFill,
-                colorBottom = colors.tabBarFill,
-                elevation = 24.dp,
-            )
+            .shadow(24.dp, ArtShapes.pill, ambientColor = colors.glassShadow, spotColor = colors.glassShadow)
+            .clip(ArtShapes.pill)
+            .then(dockHazeModifier)
+            .background(dockFill)
+            .border(1.dp, colors.glassStrokeTop.copy(alpha = 0.36f), ArtShapes.pill)
             .padding(6.dp),
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {

@@ -46,6 +46,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import com.arthistoryquiz.app.BuildConfig
 import com.arthistoryquiz.app.data.SettingsRepository
 import com.arthistoryquiz.app.data.model.AccentChoice
@@ -97,16 +99,17 @@ fun SettingsScreen(
     var showResetDialog by remember { mutableStateOf(false) }
     var goalSlider by remember { mutableFloatStateOf(settings.dailyGoal.toFloat()) }
     val headerState = rememberCollapsingHeaderState()
+    val hazeState = rememberHazeState()
     LaunchedEffect(settings.dailyGoal) { goalSlider = settings.dailyGoal.toFloat() }
 
     SystemBackground(modifier = Modifier.collapsingHeaderScroll(headerState)) {
         Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().hazeSource(hazeState),
                 contentPadding = PaddingValues(
                     start = 20.dp,
                     end = 20.dp,
-                    top = statusBarTopPadding() + lerp(104.dp, 64.dp, headerState.progress),
+                    top = statusBarTopPadding() + lerp(76.dp, 64.dp, headerState.progress),
                     bottom = navigationBarBottomPadding() + 104.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -209,15 +212,6 @@ fun SettingsScreen(
                         Spacer(Modifier.weight(1f))
                         Text("60 题", style = ArtType.Caption2, color = colors.labelTertiary)
                     }
-                    Spacer(Modifier.height(12.dp))
-                    GlassDivider(inset = 0.dp)
-                    Spacer(Modifier.height(12.dp))
-                    ToggleRow(
-                        title = "答对后自动下一题",
-                        subtitle = "答对后停留约 1.7 秒展示解析，再自动进入下一题（答错时不会自动跳转）",
-                        checked = settings.autoNext,
-                        onChange = { scope.launch { settingsRepository.setAutoNext(it) } },
-                    )
                     Spacer(Modifier.height(12.dp))
                     GlassDivider(inset = 0.dp)
                     Spacer(Modifier.height(12.dp))
@@ -335,7 +329,6 @@ fun SettingsScreen(
                             Text("艺术史刷题", style = ArtType.Title3, color = colors.labelPrimary)
                             Spacer(Modifier.height(2.dp))
                             Text("ArtHistoryQuiz · v${BuildConfig.VERSION_NAME}", style = ArtType.Caption1, color = colors.labelSecondary)
-                            Text("以图证史 · 以书为据", style = ArtType.Caption1, color = colors.labelSecondary)
                         }
                         PillTag(text = "Liquid Glass", color = colors.accent)
                     }
@@ -360,8 +353,8 @@ fun SettingsScreen(
             }
             CollapsingHeader(
                 title = "设置",
-                subtitle = "外观、练习与题库数据",
                 progress = headerState.progress,
+                hazeState = hazeState,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }

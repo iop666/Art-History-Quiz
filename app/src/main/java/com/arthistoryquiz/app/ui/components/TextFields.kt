@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Shape
@@ -70,6 +71,7 @@ fun ArtTextField(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = minHeight.dp)
+            .alpha(if (enabled) 1f else 0.45f)
             .glassSurface(shape, elevation = 4.dp, border = false)
             .border(if (focused) 1.5.dp else 1.dp, borderColor, shape),
         enabled = enabled,
@@ -158,6 +160,7 @@ fun ArtNumberField(
     modifier: Modifier = Modifier,
     placeholder: String = "0",
     maxDigits: Int = 4,
+    enabled: Boolean = true,
 ) {
     val colors = ArtTheme.colors
     ArtTextField(
@@ -165,6 +168,7 @@ fun ArtNumberField(
         onValueChange = { raw -> onValueChange(raw.filter(Char::isDigit).take(maxDigits)) },
         modifier = modifier,
         placeholder = placeholder,
+        enabled = enabled,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
         trailingIcon = {
             Text(suffix, style = ArtType.Footnote, color = colors.labelSecondary)

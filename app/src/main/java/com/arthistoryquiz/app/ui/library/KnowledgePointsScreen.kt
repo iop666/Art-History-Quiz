@@ -40,6 +40,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import com.arthistoryquiz.app.data.model.BankData
 import com.arthistoryquiz.app.data.model.KnowledgePoint
 import com.arthistoryquiz.app.ui.components.ArtButton
@@ -89,6 +91,7 @@ fun KnowledgePointsScreen(
     var expanded by remember(bookId) { mutableStateOf(allKps.map { it.id }.toSet()) }
     var query by rememberSaveable { mutableStateOf("") }
     val headerState = rememberCollapsingHeaderState()
+    val hazeState = rememberHazeState()
     val filtered = remember(allKps, query) {
         val q = query.trim().lowercase()
         if (q.isEmpty()) allKps else allKps.filter { kp ->
@@ -110,8 +113,8 @@ fun KnowledgePointsScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             CollapsingHeader(
                 title = "知识点总览",
-                subtitle = book?.let { "${allKps.size} 个知识点 · 平均难度 $avgDifficulty" } ?: "书目不存在",
                 progress = headerState.progress,
+                hazeState = hazeState,
                 leading = {
                     ArtIconButton(
                         icon = Icons.Rounded.ArrowBack,
@@ -162,7 +165,7 @@ fun KnowledgePointsScreen(
                 )
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().hazeSource(hazeState),
                     contentPadding = PaddingValues(
                         start = 20.dp,
                         end = 20.dp,

@@ -73,13 +73,18 @@ fun SegmentedControl(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     compact: Boolean = false,
+    selectionPosition: Float? = null,
 ) {
     val colors = ArtTheme.colors
     val count = items.size.coerceAtLeast(1)
     val safeSelected = selectedIndex.coerceIn(0, count - 1)
     val dragState = rememberIndexDragState(safeSelected, count)
-    val activeIndex by remember(safeSelected) {
-        androidx.compose.runtime.derivedStateOf { dragState.activeIndex(safeSelected) }
+    val externalPosition = selectionPosition?.coerceIn(0f, (count - 1).toFloat())
+    val useExternalPosition = externalPosition != null && !dragState.dragging
+    val activeIndex by remember(safeSelected, externalPosition, useExternalPosition) {
+        androidx.compose.runtime.derivedStateOf {
+            if (useExternalPosition) externalPosition!!.roundToInt() else dragState.activeIndex(safeSelected)
+        }
     }
     val pressScale by animateFloatAsState(
         targetValue = if (dragState.pressed) 0.94f else 1f,
@@ -124,7 +129,7 @@ fun SegmentedControl(
                                 .graphicsLayer {
                                     scaleX = pressScale
                                     scaleY = pressScale
-                                    translationX = dragState.displayPosition * stepPx
+                                    translationX = (if (useExternalPosition) externalPosition ?: dragState.displayPosition else dragState.displayPosition) * stepPx
                                 }
                                 .shadow(if (compact) 2.dp else 3.dp, ArtShapes.pill, ambientColor = colors.glassShadow, spotColor = colors.glassShadow)
                                 .clip(ArtShapes.pill)

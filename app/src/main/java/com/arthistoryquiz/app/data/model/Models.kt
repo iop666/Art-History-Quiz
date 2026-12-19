@@ -128,7 +128,7 @@ data class PracticeScope(
  */
 data class PracticeOptions(
     val answerMode: AnswerMode = AnswerMode.IMMEDIATE,
-    val timerSeconds: Int = 15,
+    val timerSeconds: Int = 0,
     val endless: Boolean = false,
     val autoNextOnSelect: Boolean = false,
     val totalTimeMinutes: Int = 0,
@@ -311,7 +311,7 @@ data class PracticeSession(
     val finishedAt: Long? = null,
     val status: String = STATUS_ACTIVE,
     val answerMode: AnswerMode = AnswerMode.IMMEDIATE,
-    val timerSeconds: Int = 15,
+    val timerSeconds: Int = 0,
     val endless: Boolean = false,
     val poolUids: List<String> = emptyList(),
     val autoNextOnSelect: Boolean = false,

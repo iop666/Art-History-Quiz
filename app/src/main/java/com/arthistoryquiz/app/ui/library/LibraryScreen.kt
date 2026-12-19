@@ -2,6 +2,7 @@ package com.arthistoryquiz.app.ui.library
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -25,6 +26,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -47,11 +50,13 @@ import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -59,7 +64,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import com.arthistoryquiz.app.data.model.BankData
 import com.arthistoryquiz.app.data.model.Book
 import com.arthistoryquiz.app.data.model.ExamType
@@ -70,9 +78,9 @@ import com.arthistoryquiz.app.data.model.ScopeKind
 import com.arthistoryquiz.app.data.model.UserSettings
 import com.arthistoryquiz.app.ui.components.ArtButton
 import com.arthistoryquiz.app.ui.components.ArtButtonStyle
+import com.arthistoryquiz.app.ui.components.ArtBottomSheet
 import com.arthistoryquiz.app.ui.components.ArtIconButton
 import com.arthistoryquiz.app.ui.components.ArtSearchField
-import com.arthistoryquiz.app.ui.components.CollapsedHeaderCompactStart
 import com.arthistoryquiz.app.ui.components.CollapsingHeader
 import com.arthistoryquiz.app.ui.components.SystemBackground
 import com.arthistoryquiz.app.ui.components.collapsingHeaderScroll
@@ -86,6 +94,7 @@ import com.arthistoryquiz.app.ui.components.PillTag
 import com.arthistoryquiz.app.ui.components.PracticeSetupSheet
 import com.arthistoryquiz.app.ui.components.QuestionDetailSheet
 import com.arthistoryquiz.app.ui.components.SegmentedControl
+import com.arthistoryquiz.app.ui.components.SheetHeader
 import com.arthistoryquiz.app.ui.components.categoryTone
 import com.arthistoryquiz.app.ui.components.navigationBarBottomPadding
 import com.arthistoryquiz.app.ui.components.rememberCollapsingHeaderState
@@ -95,6 +104,7 @@ import com.arthistoryquiz.app.ui.theme.ArtShapes
 import com.arthistoryquiz.app.ui.theme.ArtTheme
 import com.arthistoryquiz.app.ui.theme.ArtType
 import com.arthistoryquiz.app.ui.theme.ButtonSize
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.roundToInt
 
 @Composable
@@ -108,15 +118,37 @@ fun LibraryScreen(
     onOpenImport: () -> Unit,
     onOpenCustomPractice: () -> Unit,
     onToggleFavorite: (String) -> Unit,
+    onSaveTimerSeconds: (Int) -> Unit,
     onMessage: (String) -> Unit,
 ) {
     val colors = ArtTheme.colors
     var query by rememberSaveable { mutableStateOf("") }
-    var searchExpanded by rememberSaveable { mutableStateOf(false) }
+    var showSearchSheet by rememberSaveable { mutableStateOf(false) }
     var setupScope by remember { mutableStateOf<PracticeScope?>(null) }
     var detailUid by remember { mutableStateOf<String?>(null) }
     val headerState = rememberCollapsingHeaderState()
+    val hazeState = rememberHazeState()
     val trimmedQuery = query.trim()
+    val safeSelectedTab = selectedTab.coerceIn(0, 2)
+    val pagerState = rememberPagerState(initialPage = safeSelectedTab, pageCount = { 3 })
+    var headerTarget by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(safeSelectedTab) {
+        if (pagerState.currentPage != safeSelectedTab) pagerState.animateScrollToPage(safeSelectedTab)
+    }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.distinctUntilChanged().collect { onSelectTab(it) }
+    }
+    LaunchedEffect(headerTarget, pagerState.isScrollInProgress, pagerState.settledPage) {
+        if (headerTarget != null && !pagerState.isScrollInProgress && pagerState.settledPage == headerTarget) {
+            headerTarget = null
+        }
+    }
+    val pagerSelectionPosition = if (headerTarget == null) {
+        (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 2f)
+    } else null
+    val headerBottom = statusBarTopPadding() + lerp(68.dp, 52.dp, headerState.progress)
+    val contentTopInset = headerBottom + 2.dp
+    val bottomPad = navigationBarBottomPadding() + 104.dp
     val searchResults = remember(data.questions, data.knowledgePoints, trimmedQuery) {
         if (trimmedQuery.isEmpty()) emptyList() else {
             val q = trimmedQuery.lowercase()
@@ -135,129 +167,79 @@ fun LibraryScreen(
     }
 
     SystemBackground(modifier = Modifier.collapsingHeaderScroll(headerState)) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            CollapsingHeader(
-                title = "题库",
-                subtitle = "考试 · 书目 · 同模块多书联刷",
-                progress = headerState.progress,
-                compactContent = if (trimmedQuery.isEmpty()) {
-                    {
-                        SegmentedControl(
-                            items = listOf("考试", "书目", "模块"),
-                            selectedIndex = selectedTab.coerceIn(0, 2),
-                            onSelect = onSelectTab,
-                            compact = true,
-                        )
-                    }
-                } else null,
-                compactContentWidth = 148.dp,
-                trailing = {
-                    ArtIconButton(
-                        icon = if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
-                        contentDescription = if (searchExpanded) "收起搜索" else "搜索题库",
-                        onClick = {
-                            if (searchExpanded) {
-                                searchExpanded = false
-                                query = ""
-                            } else {
-                                headerState.expand()
-                                searchExpanded = true
-                            }
-                        },
-                        style = if (searchExpanded) ArtButtonStyle.TINTED else ArtButtonStyle.GLASS,
-                        size = 42.dp,
-                    )
-                },
-            )
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                AnimatedVisibility(visible = searchExpanded) {
-                    Column {
-                        ArtSearchField(
-                            value = query,
-                            onValueChange = { query = it },
-                            placeholder = "搜索题目、解析、知识点或考试",
-                        )
-                        Spacer(Modifier.height(13.dp))
-                    }
-                }
-                if (trimmedQuery.isEmpty() && headerState.progress < CollapsedHeaderCompactStart) {
-                    Column {
-                        SegmentedControl(
-                            items = listOf("考试", "书目", "模块"),
-                            selectedIndex = selectedTab.coerceIn(0, 2),
-                            onSelect = onSelectTab,
-                        )
-                        Spacer(Modifier.height(12.dp))
-                    }
-                }
-            }
-
-            if (trimmedQuery.isNotEmpty()) {
-                val bottomPad = navigationBarBottomPadding() + 104.dp
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 2.dp, bottom = bottomPad),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    item {
-                        Text(
-                            text = "找到 ${searchResults.size} 道相关题目",
-                            style = ArtType.Footnote,
-                            color = colors.labelSecondary,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                        )
-                    }
-                    if (searchResults.isEmpty()) {
-                        item {
-                            EmptyState(
-                                icon = Icons.Rounded.SearchOff,
-                                title = "没有找到相关题目",
-                                message = "试试更短的关键词，例如作者名、作品名或“六法”。",
-                            )
-                        }
-                    } else {
-                        items(searchResults, key = { it.uid }) { question ->
-                            QuestionSearchRow(
-                                question = question,
-                                data = data,
-                                onClick = { detailUid = question.uid },
-                            )
-                        }
-                    }
-                }
-            } else {
-                AnimatedContent(
-                    targetState = selectedTab.coerceIn(0, 2),
-                    transitionSpec = {
-                        (fadeIn(tween(220)) + slideInHorizontally(tween(260)) { it / 12 }) togetherWith
-                            (fadeOut(tween(150)) + slideOutHorizontally(tween(200)) { -it / 12 })
-                    },
-                    label = "libraryTabs",
-                    modifier = Modifier.weight(1f),
-                ) { tab ->
-                    val bottomPad = navigationBarBottomPadding() + 104.dp
-                    when (tab) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize().hazeSource(hazeState)) {
+                HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+                    val pagePadding = PaddingValues(20.dp, contentTopInset, 20.dp, bottomPad)
+                    when (page) {
                         0 -> ExamTab(
                             data = data,
-                            contentPadding = PaddingValues(20.dp, 2.dp, 20.dp, bottomPad),
+                            contentPadding = pagePadding,
                             onOpenSetup = { setupScope = it },
                             onOpenCustomPractice = onOpenCustomPractice,
                         )
                         1 -> BooksTab(
                             data = data,
-                            contentPadding = PaddingValues(20.dp, 2.dp, 20.dp, bottomPad),
+                            contentPadding = pagePadding,
                             onOpenBook = onOpenBook,
                             onOpenImport = onOpenImport,
                         )
                         else -> ModulesTab(
                             data = data,
-                            contentPadding = PaddingValues(20.dp, 2.dp, 20.dp, bottomPad),
+                            contentPadding = pagePadding,
                             onOpenSetup = { setupScope = it },
                         )
                     }
                 }
             }
+            CollapsingHeader(
+                title = "题库",
+                progress = headerState.progress,
+                hazeState = hazeState,
+                compactContent = {
+                    SegmentedControl(
+                        items = listOf("考试", "书目", "模块"),
+                        selectedIndex = safeSelectedTab,
+                        onSelect = {
+                            headerTarget = it
+                            onSelectTab(it)
+                        },
+                        compact = true,
+                        selectionPosition = pagerSelectionPosition,
+                    )
+                },
+                compactContentWidth = 148.dp,
+                alwaysShowCompactContent = true,
+                modifier = Modifier.align(Alignment.TopCenter),
+                trailing = {
+                    ArtIconButton(
+                        icon = Icons.Rounded.Search,
+                        contentDescription = "搜索题库",
+                        onClick = { showSearchSheet = true },
+                        style = ArtButtonStyle.GLASS,
+                        size = 42.dp,
+                    )
+                },
+            )
         }
+    }
+
+    if (showSearchSheet) {
+        LibrarySearchSheet(
+            query = query,
+            onQueryChange = { query = it },
+            results = searchResults,
+            data = data,
+            onOpenQuestion = { uid ->
+                showSearchSheet = false
+                query = ""
+                detailUid = uid
+            },
+            onDismiss = {
+                showSearchSheet = false
+                query = ""
+            },
+        )
     }
 
     setupScope?.let { scope ->
@@ -266,6 +248,8 @@ fun LibraryScreen(
             data = data,
             defaultAnswerMode = settings.defaultAnswerMode,
             defaultTimerSeconds = settings.timerSeconds,
+            defaultAutoNextOnSelect = settings.autoNext,
+            onTimerSecondsChange = onSaveTimerSeconds,
             onDismiss = { setupScope = null },
             onStart = { count, shuffle, options ->
                 setupScope = null
@@ -289,6 +273,71 @@ fun LibraryScreen(
                 onToggleFavorite = { onToggleFavorite(question.uid) },
                 onDismiss = { detailUid = null },
             )
+        }
+    }
+}
+
+@Composable
+private fun LibrarySearchSheet(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    results: List<Question>,
+    data: BankData,
+    onOpenQuestion: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = ArtTheme.colors
+    val hasQuery = query.trim().isNotEmpty()
+    ArtBottomSheet(onDismissRequest = onDismiss, scrollable = true) {
+        SheetHeader(
+            title = "搜索题库",
+            subtitle = "搜索题目、解析、知识点或考试",
+            trailing = {
+                ArtIconButton(
+                    icon = Icons.Rounded.Close,
+                    contentDescription = "关闭搜索",
+                    onClick = onDismiss,
+                    style = ArtButtonStyle.GLASS,
+                    size = 36.dp,
+                    iconSize = 17.dp,
+                )
+            },
+        )
+        ArtSearchField(
+            value = query,
+            onValueChange = onQueryChange,
+            placeholder = "输入作者、作品、知识点或关键词",
+        )
+        Spacer(Modifier.height(14.dp))
+        if (!hasQuery) {
+            Text(
+                text = "输入关键词后，将在题干、选项、解析、考试类型与知识点中搜索。",
+                style = ArtType.Subheadline,
+                color = colors.labelSecondary,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 18.dp),
+            )
+        } else if (results.isEmpty()) {
+            EmptyState(
+                icon = Icons.Rounded.SearchOff,
+                title = "没有找到相关题目",
+                message = "试试更短的关键词，例如作者名、作品名或“六法”。",
+            )
+        } else {
+            Text(
+                text = "找到 ${results.size} 道相关题目",
+                style = ArtType.Footnote,
+                color = colors.labelSecondary,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+            )
+            Spacer(Modifier.height(8.dp))
+            results.forEach { question ->
+                QuestionSearchRow(
+                    question = question,
+                    data = data,
+                    onClick = { onOpenQuestion(question.uid) },
+                )
+                Spacer(Modifier.height(10.dp))
+            }
         }
     }
 }

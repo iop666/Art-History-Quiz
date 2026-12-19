@@ -403,7 +403,7 @@ class QuizRepository(
             title = "错题重练",
             subtitle = "来自「${source.title}」",
             questionUids = valid,
-            options = PracticeOptions(answerMode = com.arthistoryquiz.app.data.model.AnswerMode.IMMEDIATE, timerSeconds = 15, endless = false),
+            options = PracticeOptions(answerMode = com.arthistoryquiz.app.data.model.AnswerMode.IMMEDIATE, timerSeconds = 0, endless = false),
             poolUids = emptyList(),
         )
     }
