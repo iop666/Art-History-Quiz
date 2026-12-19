@@ -122,7 +122,7 @@ class ArtBooksCatalogClient(
     private fun getBytes(url: String, token: String?, maxBytes: Int, rawAccept: Boolean): ByteArray {
         val builder = Request.Builder()
             .url(url)
-            .header("User-Agent", "ArtHistoryQuiz/0.2.4 (Android; Art-Books catalog)")
+            .header("User-Agent", "ArtHistoryQuiz/0.2.5 (Android; Art-Books catalog)")
         if (rawAccept) {
             builder.header("Accept", "application/vnd.github.raw+json")
             builder.header("X-GitHub-Api-Version", "2022-11-28")

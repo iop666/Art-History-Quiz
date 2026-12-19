@@ -99,6 +99,8 @@ fun CollapsingHeader(
     val collapsed = progress.coerceIn(0f, 1f)
     val headerHeight = lerp(96.dp, 52.dp, collapsed)
     val detailsAlpha = (1f - collapsed * 1.35f).coerceIn(0f, 1f)
+    val fadeHeight = lerp(24.dp, 20.dp, collapsed)
+    val fadeOutDistance = lerp(12.dp, 8.dp, collapsed)
     Box(modifier = modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
@@ -153,12 +155,14 @@ fun CollapsingHeader(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .height(24.dp)
-                .graphicsLayer { translationY = 12.dp.toPx() }
+                .height(fadeHeight)
+                .graphicsLayer { translationY = fadeOutDistance.toPx() }
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            colors.background.copy(alpha = 0.96f),
+                            colors.background.copy(alpha = 0.96f + 0.04f * collapsed),
+                            colors.background.copy(alpha = 0.64f + 0.26f * collapsed),
+                            colors.background.copy(alpha = 0.32f + 0.18f * collapsed),
                             colors.background.copy(alpha = 0f),
                         ),
                     ),
