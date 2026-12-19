@@ -55,7 +55,9 @@ import com.arthistoryquiz.app.data.model.UserSettings
 import com.arthistoryquiz.app.ui.components.ArtAlertDialog
 import com.arthistoryquiz.app.ui.components.ArtSlider
 import com.arthistoryquiz.app.ui.components.ArtSwitch
+import com.arthistoryquiz.app.ui.components.CollapsingHeader
 import com.arthistoryquiz.app.ui.components.SystemBackground
+import com.arthistoryquiz.app.ui.components.collapsingHeaderScroll
 import com.arthistoryquiz.app.ui.components.GlassCard
 import com.arthistoryquiz.app.ui.components.GlassDivider
 import com.arthistoryquiz.app.ui.components.GlassListRow
@@ -66,6 +68,7 @@ import com.arthistoryquiz.app.ui.components.SectionHeader
 import com.arthistoryquiz.app.ui.components.SegmentedControl
 import com.arthistoryquiz.app.ui.components.SettingIcon
 import com.arthistoryquiz.app.ui.components.navigationBarBottomPadding
+import com.arthistoryquiz.app.ui.components.rememberCollapsingHeaderState
 import com.arthistoryquiz.app.ui.components.statusBarTopPadding
 import com.arthistoryquiz.app.ui.theme.AccentPalette
 import com.arthistoryquiz.app.ui.theme.ArtShapes
@@ -91,27 +94,21 @@ fun SettingsScreen(
     var showClearDialog by remember { mutableStateOf(false) }
     var showResetDialog by remember { mutableStateOf(false) }
     var goalSlider by remember { mutableFloatStateOf(settings.dailyGoal.toFloat()) }
+    val headerState = rememberCollapsingHeaderState()
     LaunchedEffect(settings.dailyGoal) { goalSlider = settings.dailyGoal.toFloat() }
 
-    SystemBackground {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = 20.dp,
-                end = 20.dp,
-                top = statusBarTopPadding() + 14.dp,
-                bottom = navigationBarBottomPadding() + 104.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item {
-                LargeHeader(
-                    eyebrow = "SETTINGS",
-                    title = "设置",
-                    subtitle = "外观、练习与题库数据",
-                )
-            }
-            item { Spacer(Modifier.height(2.dp)) }
+    SystemBackground(modifier = Modifier.collapsingHeaderScroll(headerState)) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 20.dp,
+                    end = 20.dp,
+                    top = statusBarTopPadding() + 124.dp,
+                    bottom = navigationBarBottomPadding() + 104.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
 
             item { SectionHeader(title = "外观") }
             item {
@@ -324,7 +321,7 @@ fun SettingsScreen(
                     GlassDivider(inset = 62.dp)
                     GlassListRow(
                         title = "恢复内置书目",
-                        subtitle = "重载 4 本默认示例书目，不影响导入书目与做题进度",
+                        subtitle = "重载 2 本内置基础书目，不影响导入书目与做题进度",
                         leading = { SettingIcon(Icons.Rounded.Restore, colors.orange) },
                         showChevron = true,
                         onClick = { showResetDialog = true },
@@ -369,13 +366,21 @@ fun SettingsScreen(
             }
             item {
                 Text(
-                    text = "解析均标注书目依据；示例内容仅用于功能测试，后续可通过书目包持续扩充。",
+                    text = "解析均关联书目知识点、要点与教材原文；题库可随书目包更新持续扩充。",
                     style = ArtType.Caption1,
                     color = colors.labelTertiary,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                 )
             }
+            }
+            CollapsingHeader(
+                title = "设置",
+                eyebrow = "SETTINGS",
+                subtitle = "外观、练习与题库数据",
+                progress = headerState.progress,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
         }
     }
 
@@ -397,7 +402,7 @@ fun SettingsScreen(
     if (showResetDialog) {
         ArtAlertDialog(
             title = "恢复内置书目？",
-            message = "将重新载入应用内置的默认示例书目并覆盖其内容；导入的书目会保留，ID 相同的题目会保留作答进度。",
+            message = "将重新载入应用内置的两本基础书目并覆盖其内容；导入的书目会保留，ID 相同的题目会保留作答进度。",
             confirmText = "恢复默认书目",
             onConfirm = {
                 showResetDialog = false

@@ -1,6 +1,9 @@
 package com.arthistoryquiz.app
 
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -8,6 +11,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Before
 import org.junit.Rule
@@ -56,10 +61,19 @@ class AppScreenshotTest {
         rule.onNodeWithText("模块").performClick()
         rule.waitForIdle()
         shot("04-library-modules")
+        rule.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+        rule.mainClock.advanceTimeBy(1_500)
+        rule.waitForIdle()
+        shot("04b-library-collapsed-header")
 
         rule.onNodeWithText("记录").performClick()
         rule.waitForIdle()
         shot("05-records-stats")
+        rule.onNodeWithContentDescription("搜索记录").performClick()
+        rule.waitForIdle()
+        shot("05b-records-search")
+        rule.onNodeWithContentDescription("收起搜索").performClick()
+        rule.waitForIdle()
 
         rule.onNodeWithText("错题本").performClick()
         rule.waitForIdle()
@@ -76,13 +90,15 @@ class AppScreenshotTest {
         // Search, question detail sheet and light import sheet
         rule.onNodeWithText("题库").performClick()
         rule.waitForIdle()
+        rule.onNodeWithContentDescription("搜索题库").performClick()
+        rule.waitForIdle()
         rule.onNode(hasSetTextAction()).performTextInput("郭熙")
         rule.waitUntil(timeoutMillis = 10_000) {
-            rule.onAllNodesWithText("找到 ", substring = true).fetchSemanticsNodes().isNotEmpty() && rule.onAllNodesWithText("右图为北宋画家郭熙", substring = true).fetchSemanticsNodes().isNotEmpty()
+            rule.onAllNodesWithText("找到 ", substring = true).fetchSemanticsNodes().isNotEmpty() && rule.onAllNodesWithText("如图为北宋画家郭熙", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         shot("25-search-results")
 
-        rule.onAllNodesWithText("右图为北宋画家郭熙", substring = true)[0].performClick()
+        rule.onAllNodesWithText("如图为北宋画家郭熙", substring = true)[0].performClick()
         rule.waitUntil(timeoutMillis = 10_000) {
             rule.onAllNodesWithText("题目详情").fetchSemanticsNodes().isNotEmpty()
         }
@@ -90,7 +106,11 @@ class AppScreenshotTest {
         rule.onNodeWithContentDescription("关闭题目详情").performClick()
         rule.waitForIdle()
 
-        rule.onNodeWithContentDescription("导入书目包").performClick()
+        rule.onNodeWithContentDescription("收起搜索").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("书目").performClick()
+        rule.waitForIdle()
+        rule.onNode(hasText("导入 GitHub", substring = true) and hasClickAction()).performClick()
         rule.waitUntil(timeoutMillis = 10_000) {
             rule.onAllNodesWithText("从 GitHub 导入").fetchSemanticsNodes().isNotEmpty()
         }

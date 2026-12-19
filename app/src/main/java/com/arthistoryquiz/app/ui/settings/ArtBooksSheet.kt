@@ -407,6 +407,10 @@ private fun ArtBooksBookCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                if (book.updatedAt.isNotBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text("更新于 ${book.updatedAt}", style = ArtType.Caption2, color = colors.labelTertiary)
+                }
                 if (book.publisher.isNotBlank() || book.year.isNotBlank()) {
                     Spacer(Modifier.height(2.dp))
                     Text(

@@ -117,6 +117,7 @@ data class PracticeOptions(
     val answerMode: AnswerMode = AnswerMode.IMMEDIATE,
     val timerSeconds: Int = 15,
     val endless: Boolean = false,
+    val autoNextOnSelect: Boolean = false,
 )
 
 data class Book(
@@ -138,6 +139,7 @@ data class Book(
     val coverImage: String? = null,
     val category: String = "",
     val isbn: String = "",
+    val updatedAt: String = "",
 ) {
     val authorsText: String get() = authors.joinToString(" / ")
     val editionLine: String
@@ -173,6 +175,12 @@ data class KnowledgePoint(
     val unitId: String? = null,
     val content: String = "",
     val difficultyIndex: Int = 0,
+    val path: List<String> = emptyList(),
+    val importance: String = "基础",
+    val priority: Int = 1,
+    val keyPoints: List<String> = emptyList(),
+    val sourceExcerpt: String = "",
+    val relatedKnowledgePoints: List<String> = emptyList(),
 ) {
     val effectiveDifficulty: Int get() = if (difficultyIndex > 0) difficultyIndex else 60
 }
@@ -183,6 +191,7 @@ data class Citation(
     val unitId: String? = null,
     val locator: String = "",
     val note: String = "",
+    val knowledgePointId: String? = null,
 ) {
     fun displayLocator(): String = locator.ifBlank { note }
 }
@@ -212,6 +221,7 @@ data class Question(
     val type: QuestionType,
     val stem: String,
     val image: QuestionImage? = null,
+    val additionalImages: List<QuestionImage> = emptyList(),
     val options: List<QuestionOption>,
     val answer: Set<String>,
     val difficulty: Int = 2,
@@ -222,7 +232,11 @@ data class Question(
     val explanation: List<ExplanationPoint>,
     val tip: String? = null,
     val difficultyIndex: Int = 0,
+    val variant: String = "standard",
 ) {
+    val allImages: List<QuestionImage>
+        get() = listOfNotNull(image) + additionalImages
+
     fun correctAnswerText(): String {
         val texts = options.filter { it.id in answer }.map { it.text }
         return texts.joinToString("；").ifBlank { answer.joinToString("、") }
@@ -276,6 +290,7 @@ data class PracticeSession(
     val timerSeconds: Int = 15,
     val endless: Boolean = false,
     val poolUids: List<String> = emptyList(),
+    val autoNextOnSelect: Boolean = false,
 ) {
     val answeredCount: Int get() = currentIndex.coerceAtMost(questionUids.size)
     val accuracy: Float get() = if (total == 0) 0f else correctCount.toFloat() / total

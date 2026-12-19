@@ -49,6 +49,7 @@ import com.arthistoryquiz.app.ui.components.ArtSearchField
 import com.arthistoryquiz.app.ui.components.SystemBackground
 import com.arthistoryquiz.app.ui.components.EmptyState
 import com.arthistoryquiz.app.ui.components.GlassCard
+import com.arthistoryquiz.app.ui.components.KnowledgePointDetailBody
 import com.arthistoryquiz.app.ui.components.PillTag
 import com.arthistoryquiz.app.ui.components.glassSurface
 import com.arthistoryquiz.app.ui.components.navigationBarBottomPadding
@@ -74,7 +75,11 @@ fun KnowledgePointsScreen(
     val unitOrder = remember(units) { units.withIndex().associate { it.value.id to it.index } }
     val allKps = remember(data.knowledgePoints, bookId, units) {
         data.knowledgePoints.filter { it.bookId == bookId }.sortedWith(
-            compareBy({ unitOrder[it.unitId] ?: Int.MAX_VALUE }, { it.id }),
+            compareBy(
+                { unitOrder[it.unitId] ?: Int.MAX_VALUE },
+                { it.id.substringAfterLast("-s", "").toIntOrNull() ?: Int.MAX_VALUE },
+                { it.id },
+            ),
         )
     }
     val unitTitle = remember(units) { units.associate { it.id to shortUnitTitle(it.title) } }
@@ -91,6 +96,11 @@ fun KnowledgePointsScreen(
         }
     }
     val avgDifficulty = if (allKps.isEmpty()) 0 else allKps.map { it.effectiveDifficulty }.average().roundToInt()
+    val filteredGroups = remember(filtered, units) {
+        val grouped = filtered.groupBy { it.unitId.orEmpty() }
+        units.mapNotNull { unit -> grouped[unit.id]?.let { unit to it } } +
+            (grouped[""]?.let { listOf(null to it) } ?: emptyList())
+    }
 
     SystemBackground {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -166,17 +176,37 @@ fun KnowledgePointsScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    items(filtered, key = { it.uid }) { kp ->
-                        val isExpanded = kp.id in expanded
-                        KnowledgePointCard(
-                            kp = kp,
-                            unitTitle = kp.unitId?.let { unitTitle[it] } ?: "未分单元",
-                            relatedQuestions = data.questions.count { it.bookId == kp.bookId && kp.id in it.knowledgePoints },
-                            expanded = isExpanded,
-                            onToggle = {
-                                expanded = if (isExpanded) expanded - kp.id else expanded + kp.id
-                            },
-                        )
+                    filteredGroups.forEach { (unit, kps) ->
+                        item(key = "unit-${unit?.id ?: "other"}") {
+                            Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp)) {
+                                if (!unit?.part.isNullOrBlank()) {
+                                    Text(unit!!.part, style = ArtType.Caption1Medium, color = colors.accent)
+                                    Spacer(Modifier.height(2.dp))
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = unit?.title ?: "未分单元",
+                                        style = ArtType.Title3,
+                                        color = colors.labelPrimary,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Text("${kps.size} 个知识点", style = ArtType.Caption1, color = colors.labelSecondary)
+                                }
+                            }
+                        }
+                        items(kps, key = { it.uid }) { kp ->
+                            val isExpanded = kp.id in expanded
+                            KnowledgePointCard(
+                                kp = kp,
+                                data = data,
+                                unitTitle = kp.unitId?.let { unitTitle[it] } ?: "未分单元",
+                                relatedQuestions = data.questions.count { it.bookId == kp.bookId && kp.id in it.knowledgePoints },
+                                expanded = isExpanded,
+                                onToggle = {
+                                    expanded = if (isExpanded) expanded - kp.id else expanded + kp.id
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -204,6 +234,7 @@ private fun dedupeExpandedContent(summary: String, content: String): String {
 @Composable
 private fun KnowledgePointCard(
     kp: KnowledgePoint,
+    data: BankData,
     unitTitle: String,
     relatedQuestions: Int,
     expanded: Boolean,
@@ -224,6 +255,14 @@ private fun KnowledgePointCard(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     PillTag(text = unitTitle, color = colors.accent)
+                    PillTag(
+                        text = kp.importance,
+                        color = when (kp.priority) {
+                            3 -> colors.red
+                            2 -> colors.orange
+                            else -> colors.green
+                        },
+                    )
                     PillTag(text = "难度 $difficulty", color = difficultyColor)
                     if (relatedQuestions > 0) PillTag(text = "关联 $relatedQuestions 题", color = colors.indigo)
                 }
@@ -254,7 +293,13 @@ private fun KnowledgePointCard(
         }
         if (expanded) {
             val detail = dedupeExpandedContent(kp.summary, kp.content.ifBlank { kp.summary })
-            if (detail.isNotBlank() && detail != kp.summary) {
+            KnowledgePointDetailBody(
+                knowledgePoint = kp,
+                data = data,
+                includeSummary = false,
+                showMeta = false,
+            )
+            if (detail.isNotBlank() && detail != kp.summary && kp.keyPoints.isEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(colors.separator))
                 Spacer(Modifier.height(10.dp))
@@ -266,17 +311,6 @@ private fun KnowledgePointCard(
             } else if (kp.content.isBlank() && kp.summary.isBlank()) {
                 Spacer(Modifier.height(8.dp))
                 Text("该知识点暂无详细展开内容。", style = ArtType.Footnote, color = colors.labelTertiary)
-            }
-            if (kp.keywords.isNotEmpty()) {
-                Spacer(Modifier.height(10.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    kp.keywords.forEach { keyword ->
-                        PillTag(text = "#$keyword", color = colors.labelSecondary)
-                    }
-                }
             }
         }
     }

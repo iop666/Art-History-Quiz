@@ -64,6 +64,7 @@
 | `cover` | 否 | `{ "from": "#124C9C", "to": "#6FB4FF" }`，无封面图时的渐变兜底 |
 | `coverImage` | 否 | 封面图路径，见第 2.1 节 |
 | `version` | 否 | 书目包版本号（语义化版本，内容/题目变更时递增） |
+| `updatedAt` | 推荐 | 内容最后更新日期，格式 `YYYY-MM-DD`，用于区分新旧包并在 App 内展示 |
 | `repoUrl` | 否 | 发布仓库地址；通过 GitHub 链接导入时自动记录 |
 
 ### 2.1 封面图 `coverImage`
@@ -143,7 +144,13 @@
   "content": "核心概述：……\n\n关键要点：\n1. ……\n2. ……\n\n易混辨析：……",
   "keywords": ["郭熙", "林泉高致", "三远法"],
   "modules": ["landscape-nature"],
-  "difficultyIndex": 58
+  "difficultyIndex": 58,
+  "path": ["第四编 五代宋元美术", "第一章 五代两宋的绘画艺术", "第四节 宋代山水画家和作品"],
+  "importance": "重点",
+  "priority": 2,
+  "keyPoints": ["北宋山水以荆浩、关仝、李成、范宽、郭熙等为代表……"],
+  "sourceExcerpt": "教材原文摘录，最多 1200 字……",
+  "relatedKnowledgePoints": ["cn-p4-c1-s3", "cn-p4-c2-s1"]
 }
 ```
 
@@ -157,6 +164,11 @@
 | `keywords` | 否 | 2–8 个检索关键词/人名/作品名，参与搜索 |
 | `modules` | 否 | 继承所属单元的 `modules` |
 | `difficultyIndex` | 否 | 0–100 整数，0 表示按无指数处理；评分标准见《知识点提取与难度评级规范》 |
+| `path` | 推荐 | 从编、章到节的规范目录路径 |
+| `importance` / `priority` | 推荐 | 重点等级与 1–3 优先级：拓展、基础、重点、核心重点 |
+| `keyPoints` | 推荐 | 展开后逐条展示的重点要点 |
+| `sourceExcerpt` | 推荐 | 与知识点对应的教材原文摘录 |
+| `relatedKnowledgePoints` | 推荐 | 可能关联的本书知识点 ID，用于横向比较与跳转 |
 
 ## 4. 答案与选项顺序规则（强约束）
 
@@ -173,7 +185,7 @@
 {
   "id": "cn-017",
   "type": "single",
-  "stem": "右图为北宋画家郭熙的《树色平远图》。下列画论著作中，最能集中体现其山水画创作主张的是？",
+  "stem": "如图为北宋画家郭熙的《树色平远图》。下列画论著作中，最能集中体现其山水画创作主张的是？",
   "image": {
     "src": "images/guo-xi-shuse-pingyuan.jpg",
     "alt": "郭熙《树色平远图》",
@@ -198,7 +210,7 @@
     {
       "text": "《林泉高致》由郭熙之子郭思整理成书，提出“三远法”……",
       "citations": [
-        { "unitId": "cn-p4-c1", "locator": "第四编 五代宋元美术 · 第一章 五代两宋的绘画艺术 · 第四节 宋代山水画家和作品" }
+        { "unitId": "cn-p4-c1", "knowledgePointId": "cn-p4-c1-s4", "locator": "第四编 五代宋元美术 · 第一章 五代两宋的绘画艺术 · 第四节 宋代山水画家和作品" }
       ]
     }
   ],
@@ -210,17 +222,18 @@
 | --- | --- | --- |
 | `id` | 是 | 书目内唯一 slug（内置：中国 `cn-001`…，外国 `w-001`…）；应用内 UID 为 `<book.id>::<id>` |
 | `type` | 是 | `single` 单选 / `multiple` 多选 / `true_false` 判断 |
-| `stem` | 是 | 题干，≤2000 字；配图题以“右图为……”或“如图所示……”开头 |
-| `image` | 否 | 对象：`src` 必填，`alt`/`caption`/`credit`/`sourceUrl` 可选；刷题作答前隐藏 `caption` 与 `credit`，答案/背题模式显示。App 以 4:3 固定比例占位并 `Fit` 完整显示，不裁剪 |
+| `stem` | 是 | 题干，≤2000 字；配图题统一使用“如图”，多图使用“图一、图二”；禁止使用上、下、左、右图 |
+| `image` / `images` | 否 | 支持单图对象或图片数组；`src` 必填，`alt`/`caption`/`credit`/`sourceUrl` 可选。作答前隐藏注释，答案/背题模式显示；App 按真实比例在 120–380dp 高度内完整显示 |
 | `options` | 是 | 2–8 个 `{id,text}`，`id` 唯一且 ≤16 字符；遵循第 4 节不透明 ID 规则 |
 | `answer` | 是 | 正确选项 ID 数组 |
 | `difficulty` | 否 | 1 基础 / 2 进阶（默认）/ 3 挑战 |
 | `difficultyIndex` | 否 | 0–100 整数；0 时按 `difficulty` 映射为 35/55/75 |
+| `variant` | 推荐 | `standard` 标准问法、`advanced` 进阶辨析、`hard` 难问法、`trap` 挖坑判断 |
 | `examTypes` | 是 | 至少 1 个：`daily` 日常刷题、`postgraduate` 考研、`teacher_qualification` 教师资格考试、`teacher_recruitment` 美术教师招聘 |
 | `unitId` | 是 | 必须引用本书 `units` 中存在的 `id` |
 | `modules` | 否 | 缺省继承单元 `modules`；为空回退 `[unit.id]` |
 | `knowledgePoints` | 否 | 引用本书 `knowledgePoints[].id` 列表 |
-| `explanation` | 是 | 至少 1 条；每条必须有非空 `text` 与非空 `citations` |
+| `explanation` | 是 | 至少 1 条；每条必须有非空 `text` 与非空 `citations`；引用应带 `knowledgePointId`，便于查看要点与原文 |
 | `tip` | 否 | 记忆提示，显示在解析底部提示卡 |
 
 ### 5.1 引用（citations）——每题每条解析必须可溯源
@@ -281,7 +294,7 @@ Art-Books/
   "schema": "arthistory.art-books-index/1",
   "repo": "iop666/Art-Books",
   "branch": "main",
-  "updatedAt": "2026-03-01",
+  "updatedAt": "2026-12-20",
   "categories": [
     {
       "id": "chinese-art-history",
@@ -300,7 +313,8 @@ Art-Books/
           "description": "……",
           "cover": "books/chinese-art-history/cn-art-brief/cover.jpg",
           "packagePath": "books/chinese-art-history/cn-art-brief/book-package.json",
-          "version": "2.0.0",
+          "version": "2.1.0",
+          "updatedAt": "2026-12-20",
           "questionCount": 41,
           "knowledgePointCount": 134,
           "unitCount": 33,

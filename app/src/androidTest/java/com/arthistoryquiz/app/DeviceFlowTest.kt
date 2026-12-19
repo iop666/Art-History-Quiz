@@ -9,6 +9,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.UiScrollable
+import androidx.test.uiautomator.UiSelector
 import com.arthistoryquiz.app.data.model.AccentChoice
 import com.arthistoryquiz.app.data.model.AnswerMode
 import com.arthistoryquiz.app.data.model.ThemeMode
@@ -197,6 +199,11 @@ class DeviceFlowTest {
     }
 
     private fun scrollToLabel(text: String, substring: Boolean = false) {
+        if (!substring && runCatching { UiScrollable(UiSelector().scrollable(true)).scrollTextIntoView(text) }.getOrDefault(false)) {
+            device.waitForIdle()
+            SystemClock.sleep(350)
+            if (findUiObject(text, false, 800) != null) return
+        }
         val deadline = SystemClock.uptimeMillis() + 18_000
         val cx = device.displayWidth / 2
         val cy = (device.displayHeight * 0.68f).toInt()
@@ -245,9 +252,9 @@ class DeviceFlowTest {
         waitText("出题顺序")
         clickLabel("顺序练习")
         shot("05-practice-setup")
-        clickLabel("开始练习 · 全部 4 题")
+        clickLabel("开始练习 · 10 题")
 
-        waitText("第 1 / 4 题", substring = true)
+        waitText("第 1 / 10 题", substring = true)
         waitText("拜占庭", substring = true)
         shot("06-practice-question")
         clickLabel("收藏本题")
@@ -262,21 +269,22 @@ class DeviceFlowTest {
         SystemClock.sleep(500)
 
         clickLabel("下一题")
-        waitText("第 2 / 4 题", substring = true)
+        waitText("第 2 / 10 题", substring = true)
         clickLabel("半圆拱、厚墙、小窗与筒形拱顶或十字拱顶")
         waitText("回答正确")
 
         clickLabel("下一题")
-        waitText("第 3 / 4 题", substring = true)
+        waitText("第 3 / 10 题", substring = true)
         clickLabel("骨架券承重使墙体变薄，可开设大面积彩色玻璃窗，内部高耸明亮")
         waitText("回答正确")
 
         clickLabel("下一题")
-        waitText("第 4 / 4 题", substring = true)
+        waitText("第 4 / 10 题", substring = true)
         clickLabel("意大利文艺复兴")
         waitText("回答错误")
         shot("09-practice-wrong")
-        clickLabel("查看结果")
+        clickLabel("题目总览")
+        clickLabel("结束本次练习并查看结果")
         waitText("练习报告")
         shot("10-result")
 
@@ -303,7 +311,7 @@ class DeviceFlowTest {
         clickLabel("题库")
         waitText("外国美术简史")
         shot("16-library-light")
-        clickLabel("导入书目包")
+        clickLabel("导入 GitHub 书目包")
         waitText("从 GitHub 导入")
         shot("17-import-sheet")
 
@@ -331,9 +339,9 @@ class DeviceFlowTest {
         clickLabel("顺序练习")
         clickLabel("10秒")
         shot("20-setup-deferred")
-        clickLabel("开始练习 · 全部 8 题")
+        clickLabel("开始练习 · 10 题")
 
-        waitText("第 1 / 8 题", substring = true)
+        waitText("第 1 / 10 题", substring = true)
         // Font sheet: switch to large and close.
         clickLabel("刷题字号")
         waitText("实时应用到题干", substring = true)
@@ -346,7 +354,7 @@ class DeviceFlowTest {
         waitText("跳过本题", timeout = 20_000)
         shot("22-timer-expired-skip")
         clickLabel("跳过本题")
-        waitText("第 2 / 8 题", substring = true)
+        waitText("第 2 / 10 题", substring = true)
         clickLabel("原始的维纳斯")
         SystemClock.sleep(500)
         // Deferred mode never reveals correctness before submission.
@@ -378,8 +386,8 @@ class DeviceFlowTest {
         clickLabel("第一章 原始、古代美术")
         waitText("出题顺序")
         clickLabel("背题模式")
-        clickLabel("开始练习 · 全部 8 题")
-        waitText("第 1 / 8 题", substring = true)
+        clickLabel("开始练习 · 10 题")
+        waitText("第 1 / 10 题", substring = true)
         waitText("答案与解析")
         shot("25-recite-mode")
 

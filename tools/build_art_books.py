@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+CONTENT_UPDATED_AT = "2026-12-20"
 
 CN_NUM = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
 
@@ -117,6 +118,10 @@ class Section:
     content: str = ""
     keywords: list[str] = field(default_factory=list)
     difficulty: int = 60
+    key_points: list[str] = field(default_factory=list)
+    source_excerpt: str = ""
+    importance: str = "基础"
+    priority: int = 1
 
 
 @dataclass
@@ -535,6 +540,47 @@ WORLD_MODULE_MAP = {
 }
 
 
+def extract_key_points(content: str, limit: int = 6) -> list[str]:
+    points: list[str] = []
+    in_points = False
+    for raw in content.splitlines():
+        line = raw.strip()
+        if line == "关键要点：":
+            in_points = True
+            continue
+        if in_points:
+            match = re.match(r"^\d+\.\s*(.+)$", line)
+            if match:
+                point = match.group(1).strip()
+                if point and point not in points:
+                    points.append(point)
+        if len(points) >= limit:
+            break
+    return points
+
+
+def build_source_excerpt(lines: list[str], limit: int = 1200) -> str:
+    cleaned = [line.strip() for line in lines if line.strip() and not is_noise_line(line.strip(), "")]
+    text = "\n".join(cleaned)
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    boundary = max(cut.rfind("。"), cut.rfind("；"), cut.rfind("\n"))
+    if boundary >= int(limit * 0.65):
+        cut = cut[:boundary + 1]
+    return cut.rstrip() + "……"
+
+
+def classify_importance(difficulty: int, title: str, keywords: list[str]) -> tuple[str, int]:
+    if difficulty >= 70 or any(term in title for term in ("文艺复兴", "印象主义", "石窟", "山水", "书法", "建筑", "雕塑", "代表")):
+        return "核心重点", 3
+    if difficulty >= 50 or len(keywords) >= 5:
+        return "重点", 2
+    if difficulty < 32:
+        return "拓展", 1
+    return "基础", 1
+
+
 def assign_ids_and_kps(parts: list[Part], book_kind: str) -> None:
     for part in parts:
         for chapter in part.chapters:
@@ -552,6 +598,9 @@ def assign_ids_and_kps(parts: list[Part], book_kind: str) -> None:
                 sec.content = content
                 sec.keywords = keywords
                 sec.difficulty = difficulty
+                sec.key_points = extract_key_points(content)
+                sec.source_excerpt = build_source_excerpt(sec.lines)
+                sec.importance, sec.priority = classify_importance(difficulty, sec.title, keywords)
             if chapter.sections:
                 first = chapter.sections[0].summary
                 chapter.summary = f"本章共 {len(chapter.sections)} 节。{first}"
@@ -629,6 +678,154 @@ def locate_chapters(parts: list[Part]) -> tuple[dict[str, tuple[Part, Chapter]],
     return by_id, chapters, sections
 
 
+def normalize_question_stem(text: str, image_count: int = 0) -> str:
+    normalized = text.strip()
+    replacements = ("如上图", "如下图", "如左图", "如右图", "上图", "下图", "左图", "右图")
+    for old in replacements:
+        normalized = normalized.replace(old, "如图")
+    normalized = re.sub(r"如(?:上|下|左|右)图(?:所示)?", "如图", normalized)
+    if image_count > 1:
+        normalized = normalized.replace("如图所示", "如图一至图%d所示" % image_count)
+    return normalized
+
+
+def compact_fact(sec: Section, limit: int = 96) -> str:
+    source = sec.key_points[0] if sec.key_points else sec.summary
+    text = re.sub(r"\s+", "", source).strip("。")
+    if len(text) > limit:
+        text = shorten_sentence(text, limit).rstrip("，、；：") + "。"
+    elif not text.endswith(("。", "！", "？")):
+        text += "。"
+    return text
+
+
+def pick_distractors(current: str, pool: list[str], count: int) -> list[str]:
+    result: list[str] = []
+    for item in pool:
+        if item and item != current and item not in result:
+            result.append(item)
+        if len(result) >= count:
+            break
+    return result
+
+
+def generated_question(
+    book_kind: str,
+    qid: str,
+    sec: Section,
+    chapter: Chapter,
+    chapter_map: dict[str, tuple[Part, Chapter]],
+    kp_records: list[dict],
+    style: str,
+    serial: int,
+) -> dict:
+    del chapter_map
+    fact = compact_fact(sec)
+    other_records = [item for item in kp_records if item["id"] != sec.kp_id]
+    same_unit = [item for item in other_records if item["unitId"] == chapter.unit_id]
+    ordered = same_unit + [item for item in other_records if item not in same_unit]
+    facts = pick_distractors(fact, [item["fact"] for item in ordered], 3)
+    while len(facts) < 3:
+        facts.append(f"该表述对应另一知识点的内容（{len(facts) + 1}）")
+    exam_types = ["daily", "postgraduate", "teacher_qualification", "teacher_recruitment"]
+    base_difficulty = 1 if sec.difficulty < 45 else 2 if sec.difficulty < 70 else 3
+    difficulty_index = min(96, sec.difficulty + {"standard": 0, "advanced": 5, "hard": 10, "trap": 14}[style])
+    locator = f"{chapter.title} · {sec.title}"
+    if not chapter.part_title or chapter.part_title == "外国美术简史":
+        full_locator = locator
+    else:
+        full_locator = f"{chapter.part_title} · {locator}"
+    citation = {
+        "unitId": chapter.unit_id,
+        "locator": full_locator,
+        "knowledgePointId": sec.kp_id,
+    }
+    if style == "trap":
+        other = ordered[serial % len(ordered)]
+        return {
+            "id": qid,
+            "type": "true_false",
+            "stem": f"判断：“{strip_section_prefix(sec.title)}”主要对应“{strip_section_prefix(other['title'])}”的知识内容。",
+            "options": [{"id": "o1", "text": "正确"}, {"id": "o2", "text": "错误"}],
+            "answer": ["o2"],
+            "difficulty": min(3, base_difficulty + 1),
+            "difficultyIndex": difficulty_index,
+            "examTypes": exam_types,
+            "unitId": chapter.unit_id,
+            "modules": chapter.modules,
+            "knowledgePoints": [sec.kp_id],
+            "variant": "trap",
+            "explanation": [{
+                "text": f"“{strip_section_prefix(sec.title)}”的知识重点是：{fact} 该表述不属于“{strip_section_prefix(other['title'])}”的核心内容。",
+                "citations": [citation],
+            }],
+            "tip": "先确认题干中的主题名称，再核对知识点目录。",
+        }
+    if style == "advanced":
+        correct_terms = [term for term in (sec.keywords[:2] if len(sec.keywords) >= 2 else [strip_section_prefix(sec.title), *sec.keywords]) if term]
+        while len(correct_terms) < 2:
+            correct_terms.append(f"{strip_section_prefix(sec.title)}要点{len(correct_terms) + 1}")
+        distractor_terms: list[str] = []
+        for item in ordered:
+            for term in item["keywords"]:
+                if term not in correct_terms and term not in distractor_terms:
+                    distractor_terms.append(term)
+                if len(distractor_terms) >= 3:
+                    break
+            if len(distractor_terms) >= 3:
+                break
+        texts = correct_terms[:2] + distractor_terms[:3]
+        while len(texts) < 5:
+            texts.append(f"无关概念{len(texts) + 1}")
+        answer = ["o1", "o2"]
+        return {
+            "id": qid,
+            "type": "multiple",
+            "stem": f"关于“{strip_section_prefix(sec.title)}”，下列哪些关键词与该知识点直接相关？",
+            "options": [{"id": f"o{i + 1}", "text": text} for i, text in enumerate(texts)],
+            "answer": answer,
+            "difficulty": min(3, max(2, base_difficulty)),
+            "difficultyIndex": difficulty_index,
+            "examTypes": exam_types,
+            "unitId": chapter.unit_id,
+            "modules": chapter.modules,
+            "knowledgePoints": [sec.kp_id],
+            "variant": "advanced",
+            "explanation": [{
+                "text": f"“{strip_section_prefix(sec.title)}”应围绕 {'、'.join(correct_terms[:2])} 等关键词记忆。{fact}",
+                "citations": [citation],
+            }],
+            "tip": "多选题先锁定本节主题词，再排除其他知识点的术语。",
+        }
+    prompt = (
+        f"关于“{strip_section_prefix(sec.title)}”，下列哪一项符合教材内容？"
+        if style == "standard"
+        else f"复习“{strip_section_prefix(sec.title)}”时，哪一项最能准确概括本节的核心内容？"
+    )
+    texts = facts[:]
+    correct_index = serial % 4
+    texts.insert(correct_index, fact)
+    return {
+        "id": qid,
+        "type": "single",
+        "stem": prompt,
+        "options": [{"id": f"o{i + 1}", "text": text} for i, text in enumerate(texts[:4])],
+        "answer": [f"o{correct_index + 1}"],
+        "difficulty": min(3, base_difficulty + (1 if style == "hard" else 0)),
+        "difficultyIndex": difficulty_index,
+        "examTypes": exam_types,
+        "unitId": chapter.unit_id,
+        "modules": chapter.modules,
+        "knowledgePoints": [sec.kp_id],
+        "variant": style,
+        "explanation": [{
+            "text": f"{strip_section_prefix(sec.title)}的核心内容是：{fact} 其余选项属于其他知识点的表述。",
+            "citations": [citation],
+        }],
+        "tip": "先定位章节与主题，再排除不属于本节的作品、概念或主张。",
+    }
+
+
 def build_package(book_kind: str, parts: list[Part], questions: list[dict], catalog: dict, variant: str) -> tuple[dict, set[str], dict]:
     is_cn = book_kind == "cn"
     book_id = "cn-art-brief" if is_cn else "world-art-brief"
@@ -645,7 +842,8 @@ def build_package(book_kind: str, parts: list[Part], questions: list[dict], cata
             "category": "中国美术史",
             "description": "中央美术学院经典中国美术史教材（新修订本），按编—章—节梳理史前至近现代中国美术的发展脉络；书目包内置全章节 AI 整理知识点、难度指数与配套题库，解析逐条标注章节出处。",
             "cover": {"from": "#124C9C", "to": "#6FB4FF"},
-            "version": "2.0.0",
+            "version": "2.1.0",
+            "updatedAt": CONTENT_UPDATED_AT,
         }
     else:
         book = {
@@ -660,7 +858,8 @@ def build_package(book_kind: str, parts: list[Part], questions: list[dict], cata
             "category": "外国美术史",
             "description": "中央美术学院经典外国美术史教材（彩插增订版），覆盖原始古代、中世纪、文艺复兴、17–18世纪、19世纪、20世纪及亚非拉美术；内置全章节 AI 整理知识点、难度指数与配套题库，解析逐条标注章节出处。",
             "cover": {"from": "#6A2348", "to": "#D78A5B"},
-            "version": "2.0.0",
+            "version": "2.1.0",
+            "updatedAt": CONTENT_UPDATED_AT,
         }
     if variant == "asset":
         book["coverImage"] = f"asset://covers/{book_id}.jpg"
@@ -671,6 +870,7 @@ def build_package(book_kind: str, parts: list[Part], questions: list[dict], cata
     used_modules: OrderedDict[str, str] = OrderedDict()
     units = []
     knowledge_points = []
+    kp_records: list[dict] = []
     section_to_kp: dict[tuple[str, int], str] = {}
     referenced_images: set[str] = set()
     for part in parts:
@@ -700,7 +900,38 @@ def build_package(book_kind: str, parts: list[Part], questions: list[dict], cata
                     "keywords": sec.keywords,
                     "modules": ch.modules,
                     "difficultyIndex": sec.difficulty,
+                    "path": [item for item in (ch.part_title if ch.part_title != "外国美术简史" else "", ch.title, sec.title) if item],
+                    "importance": sec.importance,
+                    "priority": sec.priority,
+                    "keyPoints": sec.key_points,
+                    "sourceExcerpt": sec.source_excerpt,
+                    "relatedKnowledgePoints": [],
                 })
+                kp_records.append({
+                    "id": kp_id,
+                    "title": strip_section_prefix(sec.title),
+                    "unitId": ch.unit_id,
+                    "modules": set(ch.modules),
+                    "keywords": set(sec.keywords),
+                    "difficulty": sec.difficulty,
+                    "fact": compact_fact(sec),
+                    "part": part,
+                    "chapter": ch,
+                    "section": sec,
+                })
+
+    for record in kp_records:
+        scored = []
+        for candidate in kp_records:
+            if candidate["id"] == record["id"]:
+                continue
+            score = 4 * len(record["modules"] & candidate["modules"])
+            score += 2 * len(record["keywords"] & candidate["keywords"])
+            score += 3 if record["unitId"] == candidate["unitId"] else 0
+            score -= abs(record["difficulty"] - candidate["difficulty"]) / 30.0
+            scored.append((score, candidate["id"]))
+        related_ids = [item[1] for item in sorted(scored, key=lambda item: (-item[0], item[1]))[:4]]
+        next(item for item in knowledge_points if item["id"] == record["id"])["relatedKnowledgePoints"] = related_ids
 
     out_questions = []
     seen_ids = set()
@@ -760,7 +991,7 @@ def build_package(book_kind: str, parts: list[Part], questions: list[dict], cata
                 sec = ch.sections[si - 1]
                 prefix = "" if (not ch.part_title or ch.part_title == "外国美术简史") else ch.part_title + " · "
                 locator = f"{prefix}{ch.title} · {sec.title}"
-                cits.append({"unitId": unit_id, "locator": locator})
+                cits.append({"unitId": unit_id, "locator": locator, "knowledgePointId": section_to_kp[(unit_id, si)]})
             if not p_text or not cits:
                 raise ValueError(f"{qid}: explanation point missing text/citations")
             explanations.append({"text": p_text, "citations": cits})
@@ -773,25 +1004,27 @@ def build_package(book_kind: str, parts: list[Part], questions: list[dict], cata
             if kp not in kp_refs:
                 kp_refs.append(kp)
 
-        image = None
-        slug = raw.get("imageSlug")
-        if slug:
+        images = []
+        slugs = raw.get("imageSlugs") or ([raw.get("imageSlug")] if raw.get("imageSlug") else [])
+        for slug in slugs:
             if slug not in catalog:
                 raise ValueError(f"{qid}: image slug not in catalog: {slug}")
             entry = catalog[slug]
             referenced_images.add(entry["file"])
             src = f"asset://artworks/{entry['file']}" if variant == "asset" else f"images/{entry['file']}"
-            image = {
+            images.append({
                 "src": src,
                 "alt": entry.get("name") or f"{entry.get('artist_cn', '')}《{entry.get('title_cn', '')}》",
                 "caption": make_caption(entry),
                 "credit": entry.get("license") or entry.get("rights") or "",
                 "sourceUrl": entry.get("source_url") or "",
-            }
+            })
+        stem = normalize_question_stem(raw["stem"], len(images))
+        item_variant = raw.get("variant") or ("standard" if difficulty == 1 else "advanced" if difficulty == 2 else "trap")
         q_obj = {
             "id": qid,
             "type": qtype,
-            "stem": raw["stem"].strip(),
+            "stem": stem,
             "options": options,
             "answer": answer_ids,
             "difficulty": difficulty,
@@ -801,14 +1034,65 @@ def build_package(book_kind: str, parts: list[Part], questions: list[dict], cata
             "modules": q_modules,
             "knowledgePoints": kp_refs,
             "explanation": explanations,
+            "variant": item_variant,
         }
-        if image:
-            q_obj["image"] = image
+        if images:
+            q_obj["image"] = images[0]
+            if len(images) > 1:
+                q_obj["images"] = images
         if raw.get("tip"):
             q_obj["tip"] = raw["tip"].strip()
         out_questions.append(q_obj)
 
+    existing_variants: dict[str, set[str]] = {}
+    for question in out_questions:
+        for kp_id in question.get("knowledgePoints", []):
+            existing_variants.setdefault(kp_id, set()).add(question.get("variant", "standard"))
+
+    serial = 1
+    prefix = "cn" if book_kind == "cn" else "world"
+    for record in kp_records:
+        difficulty = record["difficulty"]
+        required = (
+            ["standard", "advanced"]
+            if difficulty < 50
+            else ["standard", "advanced", "trap"]
+            if difficulty < 70
+            else ["standard", "advanced", "hard", "trap"]
+        )
+        present = existing_variants.setdefault(record["id"], set())
+        chapter = record["chapter"]
+        section = record["section"]
+        for style in required:
+            if style in present:
+                continue
+            qid = f"{prefix}-auto-{serial:04d}"
+            serial += 1
+            out_questions.append(
+                generated_question(
+                    book_kind=book_kind,
+                    qid=qid,
+                    sec=section,
+                    chapter=chapter,
+                    chapter_map=chapter_map,
+                    kp_records=kp_records,
+                    style=style,
+                    serial=serial,
+                ),
+            )
+            present.add(style)
+
     module_list = [{"id": mid, "title": title} for mid, title in used_modules.items()]
+    covered_kps = {kp for question in out_questions for kp in question.get("knowledgePoints", [])}
+    missing_kps = [kp["id"] for kp in knowledge_points if kp["id"] not in covered_kps]
+    if missing_kps:
+        raise ValueError(f"{book_kind}: knowledge points without questions: {missing_kps}")
+    for kp in knowledge_points:
+        if not kp.get("keyPoints") or not kp.get("sourceExcerpt") or not kp.get("relatedKnowledgePoints"):
+            raise ValueError(f"{book_kind}: incomplete knowledge point detail: {kp['id']}")
+    for question in out_questions:
+        if re.search(r"(上图|下图|左图|右图)", question.get("stem", "")):
+            raise ValueError(f"{book_kind}: forbidden image wording in {question['id']}")
     package = {
         "schema": "arthistory.book-package/1",
         "book": book,
@@ -1046,6 +1330,7 @@ def main() -> None:
                 "cover": f"books/{cat}/{book_id}/cover.jpg",
                 "packagePath": f"books/{cat}/{book_id}/book-package.json",
                 "version": book["version"],
+                "updatedAt": book["updatedAt"],
                 "questionCount": stats["questions"],
                 "knowledgePointCount": stats["knowledgePoints"],
                 "unitCount": stats["units"],
@@ -1070,7 +1355,7 @@ def main() -> None:
             "schema": "arthistory.art-books-index/1",
             "repo": "iop666/Art-Books",
             "branch": "main",
-            "updatedAt": __import__("datetime").date.today().isoformat(),
+            "updatedAt": CONTENT_UPDATED_AT,
             "categories": list(index_categories.values()),
         }
         (repo_out / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=2), encoding="utf-8")

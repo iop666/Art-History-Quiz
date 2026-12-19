@@ -106,6 +106,7 @@ object BookPackageParser {
                 ?: cover?.optString("image")?.trim()?.takeIf { it.isNotBlank() },
             category = bookJson.optString("category").trim(),
             isbn = bookJson.optString("isbn").trim(),
+            updatedAt = bookJson.optString("updatedAt").trim().ifBlank { bookJson.optString("lastUpdated").trim() },
         )
 
         // Modules
@@ -174,6 +175,7 @@ object BookPackageParser {
         // Knowledge points (optional)
         val knowledgePoints = mutableListOf<KnowledgePoint>()
         val kpIds = mutableSetOf<String>()
+        val kpRelated = mutableListOf<Pair<String, List<String>>>()
         root.optJSONArray("knowledgePoints")?.let { arr ->
             for (i in 0 until arr.length()) {
                 val kp = arr.optJSONObject(i) ?: continue
@@ -204,7 +206,29 @@ object BookPackageParser {
                     unitId = kpUnitId,
                     content = kp.optString("content").trim().ifBlank { kpSummary },
                     difficultyIndex = kpDifficulty,
+                    path = kp.optJSONArray("path").stringList(),
+                    importance = kp.optString("importance").trim().ifBlank {
+                        when {
+                            kpDifficulty >= 70 -> "核心重点"
+                            kpDifficulty >= 50 -> "重点"
+                            else -> "基础"
+                        }
+                    },
+                    priority = kp.optInt("priority", when {
+                        kpDifficulty >= 70 -> 3
+                        kpDifficulty >= 50 -> 2
+                        else -> 1
+                    }).coerceIn(1, 3),
+                    keyPoints = kp.optJSONArray("keyPoints").stringList(),
+                    sourceExcerpt = kp.optString("sourceExcerpt").trim(),
+                    relatedKnowledgePoints = kp.optJSONArray("relatedKnowledgePoints").stringList(),
                 )
+                kpRelated += id to kp.optJSONArray("relatedKnowledgePoints").stringList()
+            }
+        }
+        kpRelated.forEach { (id, related) ->
+            related.filterNot { it in kpIds }.forEach { missing ->
+                errors += "knowledgePoints[$id].relatedKnowledgePoints 不存在：\"$missing\""
             }
         }
 
@@ -222,6 +246,7 @@ object BookPackageParser {
                     book = book,
                     unitMap = unitMap,
                     moduleMap = moduleMap,
+                    kpIds = kpIds,
                     errors = errors,
                     onModuleFallback = { id, title -> registerModule(id, title) },
                 )?.let { parsed ->
@@ -247,6 +272,7 @@ object BookPackageParser {
         book: Book,
         unitMap: Map<String, BookUnit>,
         moduleMap: MutableMap<String, ArtModule>,
+        kpIds: Set<String>,
         errors: MutableList<String>,
         onModuleFallback: (String, String) -> Unit,
     ): Question? {
@@ -381,8 +407,13 @@ object BookPackageParser {
                         val locatorRaw = c.optString("locator").trim()
                         val note = c.optString("note").trim()
                         val cTitle = c.optString("bookTitle").trim().ifBlank { if (ownBook) book.title else cBookId }
+                        val cKpId = c.optString("knowledgePointId").trim().takeIf { it.isNotBlank() }
                         if (ownBook && cUnitId != null && unitMap[cUnitId] == null) {
                             errors += "$tag explanation[$j].citations[$k] 引用了本书不存在的单元：$cUnitId"
+                            valid = false
+                        }
+                        if (ownBook && cKpId != null && cKpId !in kpIds) {
+                            errors += "$tag explanation[$j].citations[$k] 引用了本书不存在的知识点：$cKpId"
                             valid = false
                         }
                         val locator = when {
@@ -404,6 +435,7 @@ object BookPackageParser {
                             unitId = cUnitId,
                             locator = locator,
                             note = note,
+                            knowledgePointId = cKpId,
                         )
                     }
                 }
@@ -411,7 +443,15 @@ object BookPackageParser {
             }
         }
 
-        val image = parseImage(q.opt("image"), tag, errors)
+        val parsedImages = mutableListOf<QuestionImage>()
+        parseImage(q.opt("image"), tag, errors)?.let { parsedImages += it }
+        q.optJSONArray("images")?.let { arr ->
+            for (j in 0 until arr.length()) {
+                parseImage(arr.opt(j), "$tag.images[$j]", errors)?.let { image ->
+                    if (parsedImages.none { it.src == image.src }) parsedImages += image
+                }
+            }
+        }
         val tip = q.optString("tip").trim().takeIf { it.isNotBlank() }
 
         if (!valid || type == null) return null
@@ -421,7 +461,8 @@ object BookPackageParser {
             localId = localId,
             type = type,
             stem = stem,
-            image = image,
+            image = parsedImages.firstOrNull(),
+            additionalImages = parsedImages.drop(1),
             options = options,
             answer = answer,
             difficulty = difficulty,
@@ -432,6 +473,7 @@ object BookPackageParser {
             explanation = explanation,
             tip = tip,
             difficultyIndex = difficultyIndex,
+            variant = q.optString("variant").trim().ifBlank { "standard" },
         )
     }
 

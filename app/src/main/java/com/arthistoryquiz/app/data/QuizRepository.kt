@@ -208,6 +208,12 @@ class QuizRepository(
                         if (kp.unitId != null) put("unit_id", kp.unitId) else putNull("unit_id")
                         put("content", kp.content)
                         put("difficulty_index", kp.difficultyIndex)
+                        put("path", JsonCodec.stringsToJson(kp.path))
+                        put("importance", kp.importance)
+                        put("priority", kp.priority)
+                        put("key_points", JsonCodec.stringsToJson(kp.keyPoints))
+                        put("source_excerpt", kp.sourceExcerpt)
+                        put("related_knowledge_points", JsonCodec.stringsToJson(kp.relatedKnowledgePoints))
                     }
                     writable.insertWithOnConflict("knowledge_points", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
                 }
@@ -220,6 +226,7 @@ class QuizRepository(
                         put("type", q.type.key)
                         put("stem", q.stem)
                         if (q.image != null) put("image", JsonCodec.imageToJson(q.image)) else putNull("image")
+                        put("additional_images", JsonCodec.imagesToJson(q.additionalImages))
                         put("options", JsonCodec.optionsToJson(q.options))
                         put("answer", JsonCodec.stringSetToJson(q.answer))
                         put("difficulty", q.difficulty)
@@ -230,6 +237,7 @@ class QuizRepository(
                         put("knowledge_points", JsonCodec.stringsToJson(q.knowledgePoints))
                         put("explanation", JsonCodec.explanationToJson(q.explanation))
                         if (q.tip != null) put("tip", q.tip) else putNull("tip")
+                        put("variant", q.variant)
                     }
                     writable.insertWithOnConflict("questions", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
                 }
@@ -424,6 +432,7 @@ class QuizRepository(
             timerSeconds = timerSeconds,
             endless = options.endless,
             poolUids = poolUids,
+            autoNextOnSelect = options.autoNextOnSelect,
         )
         withContext(Dispatchers.IO) {
             val writable = db
@@ -468,6 +477,7 @@ class QuizRepository(
         put("timer_seconds", session.timerSeconds)
         put("endless", if (session.endless) 1 else 0)
         put("pool_uids", JsonCodec.stringsToJson(session.poolUids))
+        put("auto_next_on_select", if (session.autoNextOnSelect) 1 else 0)
     }
 
     suspend fun updateSessionIndex(sessionId: String, index: Int) {
@@ -940,7 +950,8 @@ class QuizRepository(
                         .put("answerMode", s.answerMode.name)
                         .put("timerSeconds", s.timerSeconds)
                         .put("endless", s.endless)
-                        .put("poolUids", JSONArray(s.poolUids)),
+                        .put("poolUids", JSONArray(s.poolUids))
+                        .put("autoNextOnSelect", s.autoNextOnSelect),
                 )
             }
         })
@@ -1125,6 +1136,12 @@ class QuizRepository(
                     unitId = if (c.isNull(unitCol)) null else c.getString(unitCol),
                     content = c.getString(c.getColumnIndexOrThrow("content")),
                     difficultyIndex = c.getInt(c.getColumnIndexOrThrow("difficulty_index")),
+                    path = JsonCodec.stringsFromJson(c.getString(c.getColumnIndexOrThrow("path"))),
+                    importance = c.getString(c.getColumnIndexOrThrow("importance")),
+                    priority = c.getInt(c.getColumnIndexOrThrow("priority")),
+                    keyPoints = JsonCodec.stringsFromJson(c.getString(c.getColumnIndexOrThrow("key_points"))),
+                    sourceExcerpt = c.getString(c.getColumnIndexOrThrow("source_excerpt")),
+                    relatedKnowledgePoints = JsonCodec.stringsFromJson(c.getString(c.getColumnIndexOrThrow("related_knowledge_points"))),
                 )
             }
         }
@@ -1142,6 +1159,7 @@ class QuizRepository(
                     type = type,
                     stem = c.getString(c.getColumnIndexOrThrow("stem")),
                     image = if (c.isNull(imageIdx)) null else JsonCodec.imageFromJson(c.getString(imageIdx)),
+                    additionalImages = JsonCodec.imagesFromJson(c.getString(c.getColumnIndexOrThrow("additional_images"))),
                     options = JsonCodec.optionsFromJson(c.getString(c.getColumnIndexOrThrow("options"))),
                     answer = JsonCodec.stringSetFromJson(c.getString(c.getColumnIndexOrThrow("answer"))),
                     difficulty = c.getInt(c.getColumnIndexOrThrow("difficulty")),
@@ -1152,6 +1170,7 @@ class QuizRepository(
                     explanation = JsonCodec.explanationFromJson(c.getString(c.getColumnIndexOrThrow("explanation"))),
                     tip = if (c.isNull(tipIdx)) null else c.getString(tipIdx),
                     difficultyIndex = c.getInt(c.getColumnIndexOrThrow("difficulty_index")),
+                    variant = c.getString(c.getColumnIndexOrThrow("variant")),
                 )
             }
         }
@@ -1221,6 +1240,7 @@ class QuizRepository(
                     timerSeconds = c.getInt(c.getColumnIndexOrThrow("timer_seconds")),
                     endless = c.getInt(c.getColumnIndexOrThrow("endless")) == 1,
                     poolUids = JsonCodec.stringsFromJson(c.getString(c.getColumnIndexOrThrow("pool_uids"))),
+                    autoNextOnSelect = c.getInt(c.getColumnIndexOrThrow("auto_next_on_select")) == 1,
                 )
             }
         }
@@ -1278,6 +1298,7 @@ class QuizRepository(
             coverImage = if (isNull(coverIdx)) null else getString(coverIdx),
             category = getString(getColumnIndexOrThrow("category")),
             isbn = getString(getColumnIndexOrThrow("isbn")),
+            updatedAt = getString(getColumnIndexOrThrow("updated_at")),
         )
     }
 
@@ -1300,6 +1321,7 @@ class QuizRepository(
         if (book.coverImage != null) put("cover_image", book.coverImage) else putNull("cover_image")
         put("category", book.category)
         put("isbn", book.isbn)
+        put("updated_at", book.updatedAt)
     }
 
     private fun getMeta(key: String): String? =
@@ -1318,6 +1340,6 @@ class QuizRepository(
     // endregion
 
     companion object {
-        const val BUILTIN_BANK_VERSION = "3"
+        const val BUILTIN_BANK_VERSION = "4"
     }
 }

@@ -32,7 +32,8 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
                 sort_order INTEGER NOT NULL DEFAULT 0,
                 cover_image TEXT,
                 category TEXT NOT NULL DEFAULT '',
-                isbn TEXT NOT NULL DEFAULT ''
+                isbn TEXT NOT NULL DEFAULT '',
+                updated_at TEXT NOT NULL DEFAULT ''
             )
             """.trimIndent(),
         )
@@ -75,6 +76,12 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
                 unit_id TEXT,
                 content TEXT NOT NULL DEFAULT '',
                 difficulty_index INTEGER NOT NULL DEFAULT 0,
+                path TEXT NOT NULL DEFAULT '[]',
+                importance TEXT NOT NULL DEFAULT '基础',
+                priority INTEGER NOT NULL DEFAULT 1,
+                key_points TEXT NOT NULL DEFAULT '[]',
+                source_excerpt TEXT NOT NULL DEFAULT '',
+                related_knowledge_points TEXT NOT NULL DEFAULT '[]',
                 FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
             )
             """.trimIndent(),
@@ -88,6 +95,7 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
                 type TEXT NOT NULL,
                 stem TEXT NOT NULL,
                 image TEXT,
+                additional_images TEXT NOT NULL DEFAULT '[]',
                 options TEXT NOT NULL,
                 answer TEXT NOT NULL,
                 difficulty INTEGER NOT NULL DEFAULT 2,
@@ -98,6 +106,7 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
                 knowledge_points TEXT NOT NULL DEFAULT '[]',
                 explanation TEXT NOT NULL,
                 tip TEXT,
+                variant TEXT NOT NULL DEFAULT 'standard',
                 FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
             )
             """.trimIndent(),
@@ -153,7 +162,8 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
                 answer_mode TEXT NOT NULL DEFAULT 'IMMEDIATE',
                 timer_seconds INTEGER NOT NULL DEFAULT 15,
                 endless INTEGER NOT NULL DEFAULT 0,
-                pool_uids TEXT NOT NULL DEFAULT '[]'
+                pool_uids TEXT NOT NULL DEFAULT '[]',
+                auto_next_on_select INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent(),
         )
@@ -221,6 +231,18 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
             )
             createIndexes(db)
         }
+        if (oldVersion < 3) {
+            addColumnIfMissing(db, "books", "updated_at", "TEXT NOT NULL DEFAULT ''")
+            addColumnIfMissing(db, "knowledge_points", "path", "TEXT NOT NULL DEFAULT '[]'")
+            addColumnIfMissing(db, "knowledge_points", "importance", "TEXT NOT NULL DEFAULT '基础'")
+            addColumnIfMissing(db, "knowledge_points", "priority", "INTEGER NOT NULL DEFAULT 1")
+            addColumnIfMissing(db, "knowledge_points", "key_points", "TEXT NOT NULL DEFAULT '[]'")
+            addColumnIfMissing(db, "knowledge_points", "source_excerpt", "TEXT NOT NULL DEFAULT ''")
+            addColumnIfMissing(db, "knowledge_points", "related_knowledge_points", "TEXT NOT NULL DEFAULT '[]'")
+            addColumnIfMissing(db, "questions", "additional_images", "TEXT NOT NULL DEFAULT '[]'")
+            addColumnIfMissing(db, "questions", "variant", "TEXT NOT NULL DEFAULT 'standard'")
+            addColumnIfMissing(db, "sessions", "auto_next_on_select", "INTEGER NOT NULL DEFAULT 0")
+        }
     }
 
     private fun addColumnIfMissing(db: SQLiteDatabase, table: String, column: String, definition: String) {
@@ -242,6 +264,6 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
 
     companion object {
         private const val DB_NAME = "arthistory.db"
-        private const val DB_VERSION = 2
+        private const val DB_VERSION = 3
     }
 }

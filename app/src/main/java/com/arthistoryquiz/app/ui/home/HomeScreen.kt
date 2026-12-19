@@ -63,7 +63,9 @@ import com.arthistoryquiz.app.domain.StatsCalculator
 import com.arthistoryquiz.app.ui.components.ArtButton
 import com.arthistoryquiz.app.ui.components.ArtButtonStyle
 import com.arthistoryquiz.app.ui.components.ArtworkImage
+import com.arthistoryquiz.app.ui.components.CollapsingHeader
 import com.arthistoryquiz.app.ui.components.SystemBackground
+import com.arthistoryquiz.app.ui.components.collapsingHeaderScroll
 import com.arthistoryquiz.app.ui.components.BookCoverArt
 import com.arthistoryquiz.app.ui.components.GlassCard
 import com.arthistoryquiz.app.ui.components.GlassDivider
@@ -78,6 +80,7 @@ import com.arthistoryquiz.app.ui.components.SectionHeader
 import com.arthistoryquiz.app.ui.components.shortUnitTitle
 import com.arthistoryquiz.app.ui.components.statusBarTopPadding
 import com.arthistoryquiz.app.ui.components.navigationBarBottomPadding
+import com.arthistoryquiz.app.ui.components.rememberCollapsingHeaderState
 import com.arthistoryquiz.app.ui.theme.ArtShapes
 import com.arthistoryquiz.app.ui.theme.ArtTheme
 import com.arthistoryquiz.app.ui.theme.ArtType
@@ -118,48 +121,20 @@ fun HomeScreen(
         }
     }
     var setupScope by remember { mutableStateOf<PracticeScope?>(null) }
+    val headerState = rememberCollapsingHeaderState()
 
-    SystemBackground {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = 20.dp,
-                end = 20.dp,
-                top = statusBarTopPadding() + 14.dp,
-                bottom = navigationBarBottomPadding() + 104.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(0.dp),
-        ) {
-            item {
-                LargeHeader(
-                    eyebrow = "ART HISTORY QUIZ",
-                    title = "艺术史刷题",
-                    subtitle = "以图证史 · 以书为据",
-                    trailing = {
-                        Row(
-                            modifier = Modifier
-                                .glassSurfaceCapsule()
-                                .padding(horizontal = 11.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.LocalFireDepartment,
-                                contentDescription = null,
-                                tint = colors.orange,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = "${stats.streakDays} 天",
-                                style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.SemiBold),
-                                color = colors.labelPrimary,
-                            )
-                        }
-                    },
-                )
-            }
-
-            item { Spacer(Modifier.height(18.dp)) }
+    SystemBackground(modifier = Modifier.collapsingHeaderScroll(headerState)) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 20.dp,
+                    end = 20.dp,
+                    top = statusBarTopPadding() + 124.dp,
+                    bottom = navigationBarBottomPadding() + 104.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+            ) {
 
             item {
                 if (activeSession != null) {
@@ -379,6 +354,26 @@ fun HomeScreen(
                     }
                 }
             }
+            }
+            CollapsingHeader(
+                title = "艺术史刷题",
+                eyebrow = "ART HISTORY QUIZ",
+                subtitle = "以图证史 · 以书为据",
+                progress = headerState.progress,
+                modifier = Modifier.align(Alignment.TopCenter),
+                trailing = {
+                    Row(
+                        modifier = Modifier
+                            .glassSurfaceCapsule()
+                            .padding(horizontal = 11.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = colors.orange, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("${stats.streakDays} 天", style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.SemiBold), color = colors.labelPrimary)
+                    }
+                },
+            )
         }
     }
 

@@ -110,20 +110,15 @@ fun SegmentedControl(
                         onSelect = { index -> if (enabled) onSelect(index) },
                     ),
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            scaleX = pressScale
-                            scaleY = pressScale
-                        },
-                ) {
+                Box(modifier = Modifier.fillMaxSize()) {
                     if (items.isNotEmpty()) {
                         Box(
                             modifier = Modifier
                                 .width(capW)
                                 .fillMaxHeight()
                                 .graphicsLayer {
+                                    scaleX = pressScale
+                                    scaleY = pressScale
                                     translationX = dragState.displayPosition * stepPx
                                 }
                                 .shadow(3.dp, ArtShapes.pill, ambientColor = colors.glassShadow, spotColor = colors.glassShadow)

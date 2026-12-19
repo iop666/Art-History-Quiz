@@ -30,6 +30,7 @@ data class ArtBooksBook(
     val unitCount: Int = 0,
     val moduleCount: Int = 0,
     val version: String = "",
+    val updatedAt: String = "",
     val difficultyIndex: Int = 0,
     val knowledgePointTitles: List<String> = emptyList(),
 ) {
@@ -121,7 +122,7 @@ class ArtBooksCatalogClient(
     private fun getBytes(url: String, token: String?, maxBytes: Int, rawAccept: Boolean): ByteArray {
         val builder = Request.Builder()
             .url(url)
-            .header("User-Agent", "ArtHistoryQuiz/0.2 (Android; Art-Books catalog)")
+            .header("User-Agent", "ArtHistoryQuiz/0.2.1 (Android; Art-Books catalog)")
         if (rawAccept) {
             builder.header("Accept", "application/vnd.github.raw+json")
             builder.header("X-GitHub-Api-Version", "2022-11-28")
@@ -193,6 +194,7 @@ class ArtBooksCatalogClient(
                     unitCount = b.optInt("unitCount", 0),
                     moduleCount = b.optInt("moduleCount", 0),
                     version = b.optString("version").trim(),
+                    updatedAt = b.optString("updatedAt").trim(),
                     difficultyIndex = b.optInt("difficultyIndex", 0),
                     knowledgePointTitles = kpTitles,
                 )

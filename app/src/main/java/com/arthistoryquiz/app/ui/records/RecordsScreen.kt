@@ -1,6 +1,7 @@
 package com.arthistoryquiz.app.ui.records
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -29,6 +31,9 @@ import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
@@ -61,7 +66,10 @@ import com.arthistoryquiz.app.domain.StatsCalculator
 import com.arthistoryquiz.app.ui.components.ArtButton
 import com.arthistoryquiz.app.ui.components.ArtButtonStyle
 import com.arthistoryquiz.app.ui.components.ArtIconButton
+import com.arthistoryquiz.app.ui.components.ArtSearchField
+import com.arthistoryquiz.app.ui.components.CollapsingHeader
 import com.arthistoryquiz.app.ui.components.SystemBackground
+import com.arthistoryquiz.app.ui.components.collapsingHeaderScroll
 import com.arthistoryquiz.app.ui.components.EmptyState
 import com.arthistoryquiz.app.ui.components.GlassCard
 import com.arthistoryquiz.app.ui.components.GlassDivider
@@ -73,6 +81,7 @@ import com.arthistoryquiz.app.ui.components.MetricBlock
 import com.arthistoryquiz.app.ui.components.PillTag
 import com.arthistoryquiz.app.ui.components.PracticeSetupSheet
 import com.arthistoryquiz.app.ui.components.QuestionDetailSheet
+import com.arthistoryquiz.app.ui.components.rememberCollapsingHeaderState
 import com.arthistoryquiz.app.ui.components.SectionHeader
 import com.arthistoryquiz.app.ui.components.WeeklyBarChart
 import com.arthistoryquiz.app.ui.components.categoryTone
@@ -105,33 +114,65 @@ fun RecordsScreen(
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var setupScope by remember { mutableStateOf<PracticeScope?>(null) }
     var detailUid by remember { mutableStateOf<String?>(null) }
+    var searchExpanded by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val headerState = rememberCollapsingHeaderState()
     val today = LocalDate.now()
     val stats = remember(data.progress, data.attempts, data.favorites, data.questions, today) {
         StatsCalculator.compute(data, today)
     }
-
-    SystemBackground {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = statusBarTopPadding() + 14.dp),
-            ) {
-                LargeHeader(
-                    eyebrow = "PROGRESS",
-                    title = "记录",
-                    subtitle = "每一次作答，都在留下可追溯的痕迹",
-                    trailing = {
-                        ArtIconButton(
-                            icon = Icons.Rounded.BarChart,
-                            contentDescription = "学习统计",
-                            onClick = { tab = 0 },
-                            style = if (tab == 0) ArtButtonStyle.TINTED else ArtButtonStyle.GLASS,
-                            size = 42.dp,
-                        )
-                    },
+    val trimmedQuery = query.trim().lowercase()
+    val recordedUids = remember(data.attempts, data.favorites) {
+        data.attempts.map { it.questionUid }.toSet() + data.favorites
+    }
+    val searchResults = remember(data.questions, recordedUids, trimmedQuery) {
+        if (trimmedQuery.isEmpty()) emptyList() else data.questions.filter { question ->
+            question.uid in recordedUids && (
+                question.stem.lowercase().contains(trimmedQuery) ||
+                    question.options.any { it.text.lowercase().contains(trimmedQuery) } ||
+                    data.bookById(question.bookId)?.title?.lowercase()?.contains(trimmedQuery) == true ||
+                    data.unitById(question.bookId, question.unitId)?.title?.lowercase()?.contains(trimmedQuery) == true ||
+                    question.explanation.any { it.text.lowercase().contains(trimmedQuery) }
                 )
-                Spacer(Modifier.height(14.dp))
+        }.take(80)
+    }
+
+    SystemBackground(modifier = Modifier.collapsingHeaderScroll(headerState)) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            CollapsingHeader(
+                title = "记录",
+                eyebrow = "PROGRESS",
+                subtitle = "每一次作答，都在留下可追溯的痕迹",
+                progress = headerState.progress,
+                trailing = {
+                    ArtIconButton(
+                        icon = if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
+                        contentDescription = if (searchExpanded) "收起搜索" else "搜索记录",
+                        onClick = {
+                            if (searchExpanded) {
+                                searchExpanded = false
+                                query = ""
+                            } else {
+                                headerState.expand()
+                                searchExpanded = true
+                            }
+                        },
+                        style = if (searchExpanded) ArtButtonStyle.TINTED else ArtButtonStyle.GLASS,
+                        size = 42.dp,
+                    )
+                },
+            )
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                AnimatedVisibility(visible = searchExpanded) {
+                    Column {
+                        ArtSearchField(
+                            value = query,
+                            onValueChange = { query = it },
+                            placeholder = "搜索已作答题、错题或收藏",
+                        )
+                        Spacer(Modifier.height(12.dp))
+                    }
+                }
                 SegmentedControl3(
                     items = listOf("统计", "错题本", "收藏"),
                     selectedIndex = tab,
@@ -140,7 +181,44 @@ fun RecordsScreen(
                 Spacer(Modifier.height(12.dp))
             }
 
-            AnimatedContent(
+            if (trimmedQuery.isNotEmpty()) {
+                val bottomPad = navigationBarBottomPadding() + 104.dp
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(20.dp, 2.dp, 20.dp, bottomPad),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    item {
+                        Text("找到 ${searchResults.size} 道相关题目", style = ArtType.Footnote, color = colors.labelSecondary)
+                    }
+                    if (searchResults.isEmpty()) {
+                        item {
+                            EmptyState(
+                                icon = Icons.Rounded.SearchOff,
+                                title = "没有找到相关记录",
+                                message = "搜索范围仅包含已作答、错题和收藏题目。",
+                            )
+                        }
+                    } else {
+                        items(searchResults, key = { it.uid }) { question ->
+                            val attempts = data.attempts.count { it.questionUid == question.uid }
+                            val meta = when {
+                                question.uid in data.favorites && data.progress[question.uid]?.isWrong == true -> "错题 · 已收藏 · 作答 $attempts 次"
+                                question.uid in data.favorites -> "已收藏 · 作答 $attempts 次"
+                                data.progress[question.uid]?.isWrong == true -> "错题 · 作答 $attempts 次"
+                                else -> "作答 $attempts 次"
+                            }
+                            QuestionListCard(
+                                question = question,
+                                data = data,
+                                accentColor = colors.accent,
+                                metaText = meta,
+                                onClick = { detailUid = question.uid },
+                            )
+                        }
+                    }
+                }
+            } else AnimatedContent(
                 targetState = tab,
                 transitionSpec = {
                     (fadeIn(tween(220)) + slideInHorizontally(tween(260)) { it / 12 }) togetherWith

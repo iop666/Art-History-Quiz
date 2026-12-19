@@ -33,6 +33,13 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class NewFeaturesTest {
 
+    @Test
+    fun `expired unanswered state locks option changes until submission`() {
+        val locked = PracticeUiState(timerExpired = true, selected = setOf("o1"))
+        assertTrue(locked.optionsLocked)
+        assertFalse(locked.copy(submitted = true).optionsLocked)
+    }
+
     private fun sampleQuestion(
         uid: String,
         bookId: String,
@@ -178,7 +185,7 @@ class NewFeaturesTest {
         val repo = container.repository
         val data = repo.data.value
         assertNotNull(data.bookById("world-art-brief"))
-        val chapter = data.questionsOfBook("world-art-brief").filter { it.unitId == "w-c2" }
+        val chapter = data.questionsOfBook("world-art-brief").filter { it.unitId == "w-c2" }.take(4)
         assertEquals(4, chapter.size)
         val first = chapter[0]
         val third = chapter[2]
@@ -189,12 +196,13 @@ class NewFeaturesTest {
             title = "延时练习",
             subtitle = "",
             questions = chapter,
-            options = PracticeOptions(answerMode = AnswerMode.DEFERRED, timerSeconds = 10, endless = true),
+            options = PracticeOptions(answerMode = AnswerMode.DEFERRED, timerSeconds = 10, endless = true, autoNextOnSelect = true),
             pool = chapter,
         )!!
         assertEquals(AnswerMode.DEFERRED, deferred.answerMode)
         assertEquals(10, deferred.timerSeconds)
         assertTrue(deferred.endless)
+        assertTrue(deferred.autoNextOnSelect)
         repo.saveSessionDraft(deferred.id, 0, first.uid, first.answer)
         repo.skipSessionQuestion(deferred.id, 1, chapter[1].uid)
         repo.recordAnswer(
@@ -252,5 +260,6 @@ class NewFeaturesTest {
         // First question was graded once by deferred completion and once by the immediate session.
         assertEquals(2, repo.data.value.progress[first.uid]?.correctCount)
         assertTrue(first.uid in repo.data.value.favorites)
+        assertTrue(repo.data.value.sessions.any { it.autoNextOnSelect })
     }
 }

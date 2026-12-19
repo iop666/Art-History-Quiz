@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,7 +44,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
@@ -154,6 +154,7 @@ fun ArtworkImage(
     shape: Shape = ArtShapes.artwork,
     contentScale: ContentScale = ContentScale.Crop,
     onClick: (() -> Unit)? = null,
+    onAspectRatio: ((Float) -> Unit)? = null,
 ) {
     val colors = ArtTheme.colors
     val context = LocalContext.current
@@ -166,17 +167,17 @@ fun ArtworkImage(
         animationSpec = tween(320),
         label = "artworkFade",
     )
+    LaunchedEffect(state.bitmap) {
+        state.bitmap?.let { bitmap ->
+            if (bitmap.width > 0 && bitmap.height > 0) {
+                onAspectRatio?.invoke(bitmap.width.toFloat() / bitmap.height.toFloat())
+            }
+        }
+    }
     Box(
         modifier = modifier
             .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        colors.accentSoft,
-                        if (colors.dark) colors.groupedTertiary else colors.orangeSoft,
-                    ),
-                ),
-            )
+            .background(colors.fillQuaternary)
             .then(
                 if (onClick != null) {
                     Modifier.clickable(

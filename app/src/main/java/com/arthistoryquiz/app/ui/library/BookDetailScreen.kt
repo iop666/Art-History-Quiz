@@ -389,8 +389,9 @@ fun BookDetailScreen(
                         }
                         if (book.subtitle.isNotBlank()) InfoLine("版本", book.subtitle)
                         InfoLine("收录情况", "${units.size} 个章节 · ${qs.size} 道题 · ${kps.size} 个知识点 · ${moduleIds.size} 个知识模块")
-                        InfoLine("书目来源", if (book.isDefault) "应用内置示例书目" else if (book.source == "github") "GitHub 导入" else "本地文件导入")
+                        InfoLine("书目来源", if (book.isDefault) "应用内置基础书目" else if (book.source == "github") "GitHub 导入" else "本地文件导入")
                         book.version?.takeIf { it.isNotBlank() }?.let { InfoLine("书目包版本", it) }
+                        if (book.updatedAt.isNotBlank()) InfoLine("最后更新", book.updatedAt)
                         book.repoUrl?.takeIf { it.isNotBlank() }?.let { InfoLine("来源链接", it) }
                     }
                 }
@@ -485,6 +486,10 @@ private fun BookHero(
                         if (book.editionLine.isNotBlank()) {
                             Spacer(Modifier.height(3.dp))
                             Text(book.editionLine, style = ArtType.Caption1, color = colors.labelSecondary)
+                        }
+                        if (book.updatedAt.isNotBlank()) {
+                            Spacer(Modifier.height(2.dp))
+                            Text("最后更新 ${book.updatedAt}", style = ArtType.Caption2, color = colors.labelSecondary)
                         }
                     }
                     Spacer(Modifier.width(12.dp))

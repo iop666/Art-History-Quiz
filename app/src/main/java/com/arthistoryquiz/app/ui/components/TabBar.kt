@@ -105,19 +105,14 @@ fun FloatingTabBar(
                         onSelect = { index -> items.getOrNull(index)?.let { onSelect(it.route) } },
                     ),
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            scaleX = pressScale
-                            scaleY = pressScale
-                        },
-                ) {
+                Box(modifier = Modifier.fillMaxSize()) {
                     Box(
                         modifier = Modifier
                             .width(capW)
                             .fillMaxHeight()
                             .graphicsLayer {
+                                scaleX = pressScale
+                                scaleY = pressScale
                                 translationX = dragState.displayPosition * stepPx
                             }
                             .shadow(4.dp, ArtShapes.pill, ambientColor = colors.glassShadow, spotColor = colors.glassShadow)

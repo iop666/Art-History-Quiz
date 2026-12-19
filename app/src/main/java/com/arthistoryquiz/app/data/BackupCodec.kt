@@ -157,6 +157,7 @@ object BackupCodec {
                     timerSeconds = o.optInt("timerSeconds", 15).coerceIn(0, 300),
                     endless = o.optBoolean("endless", false),
                     poolUids = arrayStrings(o.optJSONArray("poolUids")),
+                    autoNextOnSelect = o.optBoolean("autoNextOnSelect", false),
                 )
             }
         }

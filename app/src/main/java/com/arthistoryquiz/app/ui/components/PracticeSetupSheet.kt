@@ -75,6 +75,7 @@ fun PracticeSetupSheet(
         mutableIntStateOf(defaultTimerSeconds.coerceIn(0, 300))
     }
     var endless by remember(scope) { mutableStateOf(false) }
+    var autoNextOnSelect by remember(scope) { mutableStateOf(false) }
     val selectedOption = options.getOrNull(countIndex.coerceIn(0, options.lastIndex)) ?: CountOption("全部 $total 题", null)
     val bookCount = remember(scope, data) {
         PracticePlanner.filterQuestions(data, scope).map { it.bookId }.distinct().size
@@ -117,7 +118,7 @@ fun PracticeSetupSheet(
             Text(
                 text = when (scope.kind) {
                     ScopeKind.EXAM -> "按考试类型筛选真题风格练习，每题附逐条出处解析。"
-                    ScopeKind.BOOK -> "覆盖整本书的全部示例题，适合系统回顾。"
+                    ScopeKind.BOOK -> "覆盖整本书的已收录题目，适合系统回顾。"
                     ScopeKind.UNIT -> "聚焦单个章节或单元，逐题巩固知识点。"
                     ScopeKind.MODULE -> "同一知识模块跨书联刷，对比不同教材的表述与共同考点。"
                     ScopeKind.WRONG -> "重做最近一次作答错误的题目，答对后自动移出错题本。"
@@ -175,6 +176,24 @@ fun PracticeSetupSheet(
                 color = colors.labelSecondary,
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "单选题和判断题选后自动下一题",
+                        style = ArtType.SubheadlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                        color = colors.labelPrimary,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "即时模式仍会短暂显示判题结果；延后判分模式自动保存所选答案",
+                        style = ArtType.Caption1,
+                        color = colors.labelSecondary,
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                ArtSwitch(checked = autoNextOnSelect, onCheckedChange = { autoNextOnSelect = it })
+            }
         }
         if (canEndless) {
             Spacer(Modifier.height(14.dp))
@@ -221,6 +240,7 @@ fun PracticeSetupSheet(
                             answerMode = answerMode,
                             timerSeconds = if (answerMode == AnswerMode.RECITE) 0 else timerSeconds,
                             endless = endless && canEndless,
+                            autoNextOnSelect = autoNextOnSelect && answerMode != AnswerMode.RECITE,
                         ),
                     )
                 }

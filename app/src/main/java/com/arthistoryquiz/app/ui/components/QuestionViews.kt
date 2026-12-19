@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,12 +50,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.arthistoryquiz.app.data.model.BankData
 import com.arthistoryquiz.app.data.model.Citation
+import com.arthistoryquiz.app.data.model.KnowledgePoint
 import com.arthistoryquiz.app.data.model.Question
 import com.arthistoryquiz.app.data.model.QuestionImage
 import com.arthistoryquiz.app.data.model.QuestionType
 import com.arthistoryquiz.app.ui.theme.ArtShapes
 import com.arthistoryquiz.app.ui.theme.ArtTheme
 import com.arthistoryquiz.app.ui.theme.ArtType
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 
 data class CitationDisplay(val bookTitle: String, val detail: String)
 
@@ -108,6 +114,15 @@ fun QuestionMetaTags(
                 else -> colors.red
             },
         )
+        val variantLabel = when (question.variant) {
+            "advanced" -> "进阶问法"
+            "hard" -> "难问法"
+            "trap" -> "挖坑辨析"
+            else -> ""
+        }
+        if (variantLabel.isNotBlank()) {
+            PillTag(text = variantLabel, color = if (question.variant == "trap") colors.red else colors.indigo)
+        }
         if (showUnit && unit != null) {
             PillTag(text = shortUnitTitle(unit.title), color = colors.labelSecondary)
         }
@@ -185,6 +200,7 @@ fun ExplanationSection(
     data: BankData,
     modifier: Modifier = Modifier,
     onCitationClick: ((Citation) -> Unit)? = null,
+    onKnowledgePointClick: ((KnowledgePoint) -> Unit)? = null,
     textScale: Float = 1f,
 ) {
     val colors = ArtTheme.colors
@@ -269,7 +285,13 @@ fun ExplanationSection(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 kpTitles.forEach { kp ->
-                    PillTag(text = kp.title, color = colors.indigo)
+                    PillTag(
+                        text = kp.title,
+                        color = colors.indigo,
+                        modifier = if (onKnowledgePointClick != null) {
+                            Modifier.clip(ArtShapes.pill).clickable(role = Role.Button) { onKnowledgePointClick(kp) }
+                        } else Modifier,
+                    )
                 }
             }
         }
@@ -313,13 +335,27 @@ fun ArtworkWithCaption(
     onOpen: () -> Unit,
 ) {
     val colors = ArtTheme.colors
+    var measuredRatio by remember(image.src) { mutableFloatStateOf(aspectRatio) }
+    val ratio by animateFloatAsState(
+        targetValue = measuredRatio.coerceIn(0.55f, 2.6f),
+        animationSpec = tween(220),
+        label = "artworkCaptionRatio",
+    )
     Column(modifier = modifier.fillMaxWidth()) {
-        ArtworkImage(
-            bookId = bookId,
-            image = image,
-            modifier = Modifier.fillMaxWidth().aspectRatio(aspectRatio),
-            onClick = onOpen,
-        )
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val minHeight = 120.dp.coerceAtMost(maxWidth / 2.6f)
+            val targetHeight = (maxWidth / ratio).coerceIn(minHeight, 380.dp)
+            val targetWidth = (targetHeight * ratio).coerceAtMost(maxWidth)
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                ArtworkImage(
+                    bookId = bookId,
+                    image = image,
+                    modifier = Modifier.width(targetWidth).height(targetWidth / ratio),
+                    onClick = onOpen,
+                    onAspectRatio = { if (it.isFinite() && it > 0f) measuredRatio = it },
+                )
+            }
+        }
         if (image.caption.isNotBlank()) {
             Spacer(Modifier.height(7.dp))
             Text(image.caption, style = ArtType.Caption1, color = colors.labelSecondary)
@@ -340,46 +376,167 @@ fun CitationDetailSheet(
     val colors = ArtTheme.colors
     val display = resolveCitation(citation, data)
     val book = data.bookById(citation.bookId)
+    val knowledgePoint = citation.knowledgePointId?.let { data.knowledgePointByLocalId(citation.bookId, it) }
     ArtBottomSheet(onDismissRequest = onDismiss) {
         SheetHeader(title = "解析依据", subtitle = "每条关键解析均标注书目出处")
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(ArtShapes.card)
-                .background(colors.accent.copy(alpha = 0.08f))
-                .padding(16.dp),
+                .heightIn(max = 590.dp)
+                .verticalScroll(rememberScrollState()),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Book, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("《${display.bookTitle}》", style = ArtType.Title3, color = colors.labelPrimary)
-                    if (book != null) {
-                        val meta = listOf(book.authorsText, book.editionLine).filter { it.isNotBlank() }.joinToString(" · ")
-                        if (meta.isNotBlank()) {
-                            Spacer(Modifier.height(3.dp))
-                            Text(meta, style = ArtType.Footnote, color = colors.labelSecondary)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(ArtShapes.card)
+                    .background(colors.accent.copy(alpha = 0.08f))
+                    .padding(16.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Book, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("《${display.bookTitle}》", style = ArtType.Title3, color = colors.labelPrimary)
+                        if (book != null) {
+                            val meta = listOf(book.authorsText, book.editionLine).filter { it.isNotBlank() }.joinToString(" · ")
+                            if (meta.isNotBlank()) {
+                                Spacer(Modifier.height(3.dp))
+                                Text(meta, style = ArtType.Footnote, color = colors.labelSecondary)
+                            }
                         }
                     }
                 }
-            }
-            Spacer(Modifier.height(14.dp))
-            Text("出处位置", style = ArtType.Caption1Medium, color = colors.labelSecondary)
-            Spacer(Modifier.height(4.dp))
-            Text(display.detail, style = ArtType.Body, color = colors.labelPrimary)
-            if (citation.note.isNotBlank() && citation.note != display.detail) {
-                Spacer(Modifier.height(10.dp))
-                Text("补充说明", style = ArtType.Caption1Medium, color = colors.labelSecondary)
+                Spacer(Modifier.height(14.dp))
+                Text("出处位置", style = ArtType.Caption1Medium, color = colors.labelSecondary)
                 Spacer(Modifier.height(4.dp))
-                Text(citation.note, style = ArtType.Subheadline, color = colors.labelPrimary)
+                Text(display.detail, style = ArtType.Body, color = colors.labelPrimary)
+                if (citation.note.isNotBlank() && citation.note != display.detail) {
+                    Spacer(Modifier.height(10.dp))
+                    Text("补充说明", style = ArtType.Caption1Medium, color = colors.labelSecondary)
+                    Spacer(Modifier.height(4.dp))
+                    Text(citation.note, style = ArtType.Subheadline, color = colors.labelPrimary)
+                }
+            }
+            if (knowledgePoint != null) {
+                Spacer(Modifier.height(16.dp))
+                KnowledgePointDetailBody(knowledgePoint = knowledgePoint, data = data)
+            }
+            if (knowledgePoint == null) {
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    text = "该出处尚未关联到具体知识点，可在书目详情中查看对应章节的知识点、要点与教材原文。",
+                    style = ArtType.Footnote,
+                    color = colors.labelSecondary,
+                )
             }
         }
-        Spacer(Modifier.height(14.dp))
-        Text(
-            text = "说明：当前示例题库采用“书目 + 编/章/节”级定位；后续导入完整书目知识点清单后，可细化到章节、页码与原文摘录，并自动汇总多个书目的共同提及。",
-            style = ArtType.Footnote,
-            color = colors.labelSecondary,
+        Spacer(Modifier.height(18.dp))
+        ArtButton(
+            text = "知道了",
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth(),
+            size = com.arthistoryquiz.app.ui.theme.ButtonSize.MEDIUM,
         )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun KnowledgePointDetailBody(
+    knowledgePoint: KnowledgePoint,
+    data: BankData,
+    modifier: Modifier = Modifier,
+    includeSummary: Boolean = true,
+    showMeta: Boolean = true,
+) {
+    val colors = ArtTheme.colors
+    val related = knowledgePoint.relatedKnowledgePoints.mapNotNull { id ->
+        data.knowledgePointByLocalId(knowledgePoint.bookId, id)
+    }
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (showMeta) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                PillTag(text = knowledgePoint.importance, color = if (knowledgePoint.priority >= 3) colors.red else if (knowledgePoint.priority == 2) colors.orange else colors.green)
+                PillTag(text = "难度 ${knowledgePoint.effectiveDifficulty}", color = colors.accent)
+                knowledgePoint.path.takeLast(2).forEach { PillTag(text = it, color = colors.labelSecondary) }
+            }
+        }
+        if (knowledgePoint.keywords.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Text("关键词标注", style = ArtType.Caption1Medium, color = colors.labelSecondary)
+            Spacer(Modifier.height(5.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                knowledgePoint.keywords.forEach { keyword -> PillTag(text = "#$keyword", color = colors.labelSecondary) }
+            }
+        }
+        if (includeSummary && knowledgePoint.summary.isNotBlank()) {
+            Spacer(Modifier.height(10.dp))
+            Text("知识点总结", style = ArtType.Caption1Medium, color = colors.labelSecondary)
+            Spacer(Modifier.height(4.dp))
+            Text(knowledgePoint.summary, style = ArtType.Subheadline, color = colors.labelPrimary)
+        }
+        if (knowledgePoint.keyPoints.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Text("重点要点", style = ArtType.Caption1Medium, color = colors.labelSecondary)
+            Spacer(Modifier.height(5.dp))
+            knowledgePoint.keyPoints.forEachIndexed { index, point ->
+                Row(modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.Top) {
+                    Text("${index + 1}.", style = ArtType.Footnote, color = colors.accent, modifier = Modifier.width(22.dp))
+                    Text(point, style = ArtType.Footnote, color = colors.labelPrimary, modifier = Modifier.weight(1f))
+                }
+            }
+        }
+        if (knowledgePoint.sourceExcerpt.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text("相关原文", style = ArtType.Caption1Medium, color = colors.labelSecondary)
+            Spacer(Modifier.height(5.dp))
+            Text(
+                text = knowledgePoint.sourceExcerpt,
+                style = ArtType.Footnote,
+                color = colors.labelPrimary,
+                modifier = Modifier.fillMaxWidth().clip(ArtShapes.cardSmall).background(colors.fillQuaternary).padding(12.dp),
+            )
+        }
+        if (related.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Text("可能关联的知识点", style = ArtType.Caption1Medium, color = colors.labelSecondary)
+            Spacer(Modifier.height(6.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                related.forEach { item -> PillTag(text = item.title, color = colors.indigo) }
+            }
+        }
+    }
+}
+
+@Composable
+fun KnowledgePointDetailSheet(
+    knowledgePoint: KnowledgePoint,
+    data: BankData,
+    onDismiss: () -> Unit,
+) {
+    val book = data.bookById(knowledgePoint.bookId)
+    ArtBottomSheet(onDismissRequest = onDismiss) {
+        SheetHeader(
+            title = knowledgePoint.title,
+            subtitle = listOfNotNull(book?.title, knowledgePoint.path.dropLast(1).lastOrNull()).joinToString(" · "),
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 610.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            KnowledgePointDetailBody(knowledgePoint, data)
+        }
         Spacer(Modifier.height(18.dp))
         ArtButton(
             text = "知道了",
@@ -399,7 +556,9 @@ fun QuestionDetailSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = ArtTheme.colors
-    var lightbox by remember { mutableStateOf(false) }
+    var lightboxImage by remember { mutableStateOf<QuestionImage?>(null) }
+    var citation by remember { mutableStateOf<Citation?>(null) }
+    var knowledgePoint by remember { mutableStateOf<KnowledgePoint?>(null) }
     val book = data.bookById(question.bookId)
     val unit = data.unitById(question.bookId, question.unitId)
     ArtBottomSheet(onDismissRequest = onDismiss) {
@@ -434,9 +593,17 @@ fun QuestionDetailSheet(
             QuestionMetaTags(question = question, data = data, showUnit = false)
             Spacer(Modifier.height(12.dp))
             Text(question.stem, style = ArtType.Title3, color = colors.labelPrimary)
-            question.image?.let { image ->
+            question.allImages.forEachIndexed { index, image ->
                 Spacer(Modifier.height(14.dp))
-                ArtworkWithCaption(question.bookId, image, onOpen = { lightbox = true })
+                if (question.allImages.size > 1) {
+                    Text(
+                        text = listOf("图一", "图二", "图三", "图四", "图五", "图六").getOrElse(index) { "图${index + 1}" },
+                        style = ArtType.Caption1Medium,
+                        color = colors.labelSecondary,
+                        modifier = Modifier.padding(bottom = 6.dp),
+                    )
+                }
+                ArtworkWithCaption(question.bookId, image, onOpen = { lightboxImage = image })
             }
             Spacer(Modifier.height(16.dp))
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -470,11 +637,16 @@ fun QuestionDetailSheet(
                 }
             }
             Spacer(Modifier.height(18.dp))
-            ExplanationSection(question = question, data = data)
+            ExplanationSection(
+                question = question,
+                data = data,
+                onCitationClick = { citation = it },
+                onKnowledgePointClick = { knowledgePoint = it },
+            )
             Spacer(Modifier.height(10.dp))
         }
     }
-    if (lightbox && question.image != null) {
-        ArtworkLightbox(question.bookId, question.image, onDismiss = { lightbox = false })
-    }
+    lightboxImage?.let { image -> ArtworkLightbox(question.bookId, image, onDismiss = { lightboxImage = null }) }
+    citation?.let { item -> CitationDetailSheet(item, data, onDismiss = { citation = null }) }
+    knowledgePoint?.let { item -> KnowledgePointDetailSheet(item, data, onDismiss = { knowledgePoint = null }) }
 }

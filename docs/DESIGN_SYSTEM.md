@@ -79,6 +79,8 @@
 | --- | --- |
 | 按钮/图标/选项/卡片按压 | 弹簧缩放 `0.90–0.985`，damping 0.62，stiffness 600–720 |
 | 分段控件滑块 | DP 弹簧位移 damping 0.82 / stiffness 420，文字颜色 180ms |
+| Dock / 选项拖动 | 选中胶囊跟手位移，按压仅缩放选中胶囊 0.94，内部图标与文字保持稳定；松手弹簧吸附到最近项 |
+| 主页面标题栏 | 内容上滑 190dp 行程内，栏高由 112dp 平滑收至 54dp，副标题淡出并叠加底部模糊过渡 |
 | 标签栏选中胶囊 | DP 弹簧位移，配 4dp 阴影；标签栏进出 `slideInVertically + fadeIn` |
 | 分段内容切换 | fade + 水平 1/12 位移动画 220–260ms |
 | 页面转场 | 一级页 fade + scale(0.992)；二级页 slide 1/5 + fade 320ms；返回反向 300ms |
@@ -105,6 +107,7 @@ ui/components/Controls.kt # SegmentedControl、ArtSwitch、ArtSlider、PillTag�
 ui/components/Lists.kt    # LargeHeader、SectionHeader、GlassListRow、GlassDivider、MetricBlock、SettingIcon
 ui/components/TextFields.kt # ArtTextField、ArtSearchField
 ui/components/TabBar.kt   # FloatingTabBar、系统栏 inset 工具
+ui/components/CollapsingHeader.kt # 四个主页面共用的上滑折叠标题栏与底部过渡
 ui/components/Sheets.kt   # ArtBottomSheet、SheetHeader、ArtAlertDialog
 ui/components/QuestionViews.kt # QuestionMetaTags、CitationPill、ExplanationSection、CitationDetailSheet、QuestionDetailSheet
 ui/components/PracticeSetupSheet.kt # 题量/顺序设置

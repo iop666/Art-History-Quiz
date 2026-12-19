@@ -1,6 +1,7 @@
 package com.arthistoryquiz.app.ui.library
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -37,6 +38,8 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Verified
@@ -69,7 +72,9 @@ import com.arthistoryquiz.app.ui.components.ArtButton
 import com.arthistoryquiz.app.ui.components.ArtButtonStyle
 import com.arthistoryquiz.app.ui.components.ArtIconButton
 import com.arthistoryquiz.app.ui.components.ArtSearchField
+import com.arthistoryquiz.app.ui.components.CollapsingHeader
 import com.arthistoryquiz.app.ui.components.SystemBackground
+import com.arthistoryquiz.app.ui.components.collapsingHeaderScroll
 import com.arthistoryquiz.app.ui.components.BookCoverArt
 import com.arthistoryquiz.app.ui.components.EmptyState
 import com.arthistoryquiz.app.ui.components.GlassCard
@@ -82,6 +87,7 @@ import com.arthistoryquiz.app.ui.components.QuestionDetailSheet
 import com.arthistoryquiz.app.ui.components.SegmentedControl
 import com.arthistoryquiz.app.ui.components.categoryTone
 import com.arthistoryquiz.app.ui.components.navigationBarBottomPadding
+import com.arthistoryquiz.app.ui.components.rememberCollapsingHeaderState
 import com.arthistoryquiz.app.ui.components.shortUnitTitle
 import com.arthistoryquiz.app.ui.components.statusBarTopPadding
 import com.arthistoryquiz.app.ui.theme.ArtShapes
@@ -105,8 +111,10 @@ fun LibraryScreen(
 ) {
     val colors = ArtTheme.colors
     var query by rememberSaveable { mutableStateOf("") }
+    var searchExpanded by rememberSaveable { mutableStateOf(false) }
     var setupScope by remember { mutableStateOf<PracticeScope?>(null) }
     var detailUid by remember { mutableStateOf<String?>(null) }
+    val headerState = rememberCollapsingHeaderState()
     val trimmedQuery = query.trim()
     val searchResults = remember(data.questions, data.knowledgePoints, trimmedQuery) {
         if (trimmedQuery.isEmpty()) emptyList() else {
@@ -125,34 +133,42 @@ fun LibraryScreen(
         }
     }
 
-    SystemBackground {
+    SystemBackground(modifier = Modifier.collapsingHeaderScroll(headerState)) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = statusBarTopPadding() + 14.dp),
-            ) {
-                LargeHeader(
-                    eyebrow = "LIBRARY",
-                    title = "题库",
-                    subtitle = "考试 · 书目 · 同模块多书联刷",
-                    trailing = {
-                        ArtIconButton(
-                            icon = Icons.Rounded.Download,
-                            contentDescription = "导入书目包",
-                            onClick = onOpenImport,
-                            style = ArtButtonStyle.PRIMARY,
-                            size = 44.dp,
+            CollapsingHeader(
+                title = "题库",
+                eyebrow = "LIBRARY",
+                subtitle = "考试 · 书目 · 同模块多书联刷",
+                progress = headerState.progress,
+                trailing = {
+                    ArtIconButton(
+                        icon = if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
+                        contentDescription = if (searchExpanded) "收起搜索" else "搜索题库",
+                        onClick = {
+                            if (searchExpanded) {
+                                searchExpanded = false
+                                query = ""
+                            } else {
+                                headerState.expand()
+                                searchExpanded = true
+                            }
+                        },
+                        style = if (searchExpanded) ArtButtonStyle.TINTED else ArtButtonStyle.GLASS,
+                        size = 42.dp,
+                    )
+                },
+            )
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                AnimatedVisibility(visible = searchExpanded) {
+                    Column {
+                        ArtSearchField(
+                            value = query,
+                            onValueChange = { query = it },
+                            placeholder = "搜索题目、解析、知识点或考试",
                         )
-                    },
-                )
-                Spacer(Modifier.height(14.dp))
-                ArtSearchField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = "搜索题目、解析、知识点或考试",
-                )
-                Spacer(Modifier.height(13.dp))
+                        Spacer(Modifier.height(13.dp))
+                    }
+                }
                 if (trimmedQuery.isEmpty()) {
                     SegmentedControl(
                         items = listOf("考试", "书目", "模块"),
@@ -434,7 +450,7 @@ private fun BooksTab(
                 EmptyState(
                     icon = Icons.Rounded.Download,
                     title = "还没有书目",
-                    message = "导入一个 GitHub 书目包，或恢复内置示例书目。",
+                    message = "导入一个 GitHub 书目包，或恢复内置基础书目。",
                     actionText = "导入书目包",
                     onAction = onOpenImport,
                 )

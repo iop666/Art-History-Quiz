@@ -88,9 +88,9 @@ class PracticeFlowTest {
         waitText("出题顺序")
         shot("10-practice-setup")
         clickText("顺序练习")
-        clickText("开始练习 · 全部 4 题")
+        clickText("开始练习 · 10 题")
 
-        waitText("第 1 / 4 题", substring = true, timeout = 20_000)
+        waitText("第 1 / 10 题", substring = true, timeout = 20_000)
         waitText("拜占庭", substring = true)
         shot("11-practice-question")
         clickDescription("收藏本题")
@@ -114,23 +114,24 @@ class PracticeFlowTest {
 
         // Q2 correct: Romanesque architecture
         clickText("下一题")
-        waitText("第 2 / 4 题", substring = true)
+        waitText("第 2 / 10 题", substring = true)
         clickText("半圆拱、厚墙、小窗与筒形拱顶或十字拱顶")
         waitText("回答正确")
 
         // Q3 correct: Gothic architecture
         clickText("下一题")
-        waitText("第 3 / 4 题", substring = true)
+        waitText("第 3 / 10 题", substring = true)
         clickText("骨架券承重使墙体变薄，可开设大面积彩色玻璃窗，内部高耸明亮")
         waitText("回答正确")
 
         // Q4 deliberately wrong: Carolingian Renaissance
         clickText("下一题")
-        waitText("第 4 / 4 题", substring = true)
+        waitText("第 4 / 10 题", substring = true)
         clickText("意大利文艺复兴")
         waitText("回答错误")
         shot("14-practice-wrong-explanation")
-        clickText("查看结果")
+        clickDescription("题目总览")
+        clickText("结束本次练习并查看结果")
 
         waitText("练习报告", timeout = 20_000)
         shot("15-result")
@@ -160,7 +161,7 @@ class PracticeFlowTest {
         waitText("外国美术简史")
         shot("22-library-dark")
 
-        clickDescription("导入书目包")
+        clickText("导入 GitHub 书目包")
         waitText("从 GitHub 导入")
         shot("23-import-sheet")
         clickText("支持哪些链接与格式？")

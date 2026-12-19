@@ -79,6 +79,22 @@ object JsonCodec {
         }.getOrNull()
     }
 
+    fun imagesToJson(images: List<QuestionImage>): String {
+        val arr = JSONArray()
+        images.forEach { image ->
+            arr.put(JSONObject(imageToJson(image).orEmpty()))
+        }
+        return arr.toString()
+    }
+
+    fun imagesFromJson(raw: String?): List<QuestionImage> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { i -> imageFromJson(arr.optJSONObject(i)?.toString()) }
+        }.getOrDefault(emptyList())
+    }
+
     fun explanationToJson(points: List<ExplanationPoint>): String {
         val arr = JSONArray()
         points.forEach { p ->
@@ -90,7 +106,8 @@ object JsonCodec {
                         .put("bookTitle", c.bookTitle)
                         .put("unitId", c.unitId ?: JSONObject.NULL)
                         .put("locator", c.locator)
-                        .put("note", c.note),
+                        .put("note", c.note)
+                        .put("knowledgePointId", c.knowledgePointId ?: JSONObject.NULL),
                 )
             }
             arr.put(JSONObject().put("text", p.text).put("citations", cits))
@@ -113,6 +130,7 @@ object JsonCodec {
                         unitId = if (c.isNull("unitId")) null else c.optString("unitId").takeIf { it.isNotBlank() },
                         locator = c.optString("locator"),
                         note = c.optString("note"),
+                        knowledgePointId = if (c.isNull("knowledgePointId")) null else c.optString("knowledgePointId").takeIf { it.isNotBlank() },
                     )
                 }
                 ExplanationPoint(o.optString("text"), cits)

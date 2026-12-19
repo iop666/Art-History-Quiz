@@ -25,7 +25,7 @@ class BookPackageParserTest {
             BookPackageParser.parse(file.readText(Charsets.UTF_8), isDefault = true)
         }
         val questions = packages.flatMap { it.questions }
-        assertEquals(95, questions.size)
+        assertEquals(482, questions.size)
         assertEquals(listOf("cn-art-brief", "world-art-brief"), packages.map { it.book.id })
 
         // The two default books are fully outlined: every TOC section has a knowledge point.
@@ -37,7 +37,17 @@ class BookPackageParserTest {
         knowledgePoints.forEach { kp ->
             assertTrue("${kp.uid} missing content", kp.content.isNotBlank() || kp.summary.isNotBlank())
             assertTrue("${kp.uid} invalid difficulty", kp.difficultyIndex in 1..100)
+            assertTrue("${kp.uid} missing hierarchy", kp.path.size >= 2)
+            assertTrue("${kp.uid} missing importance", kp.importance.isNotBlank() && kp.priority in 1..3)
+            assertTrue("${kp.uid} missing key points", kp.keyPoints.isNotEmpty())
+            assertTrue("${kp.uid} missing source excerpt", kp.sourceExcerpt.isNotBlank())
+            assertTrue("${kp.uid} missing related points", kp.relatedKnowledgePoints.isNotEmpty())
         }
+        packages.forEach { pkg -> assertEquals("2026-12-20", pkg.book.updatedAt) }
+        val coveredKnowledgePoints = questions.flatMap { it.knowledgePoints }.toSet()
+        knowledgePoints.forEach { kp -> assertTrue("${kp.uid} has no question", kp.id in coveredKnowledgePoints) }
+        assertEquals(setOf("standard", "advanced", "hard", "trap"), questions.map { it.variant }.toSet())
+        assertTrue(questions.none { question -> listOf("上图", "下图", "左图", "右图").any { it in question.stem } })
         questions.forEach { q ->
             assertTrue("${q.uid} invalid difficulty index", q.difficultyIndex in 1..100)
             assertTrue("${q.uid} missing unit", units.any { it.bookId == q.bookId && it.id == q.unitId })
@@ -57,6 +67,7 @@ class BookPackageParserTest {
                 assertTrue("${q.uid} has explanation without citation", point.citations.isNotEmpty())
                 point.citations.forEach { citation ->
                     assertTrue("${q.uid} citation has no locator", citation.locator.isNotBlank())
+                    assertTrue("${q.uid} citation has no knowledge point", !citation.knowledgePointId.isNullOrBlank())
                 }
             }
             assertTrue("${q.uid} answer invalid", q.answer.isNotEmpty() && q.answer.all { id -> q.options.any { it.id == id } })

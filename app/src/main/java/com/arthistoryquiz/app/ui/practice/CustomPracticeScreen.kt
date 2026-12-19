@@ -116,6 +116,7 @@ fun CustomPracticeScreen(
     }
     var timerSeconds by remember(settings.timerSeconds) { mutableIntStateOf(settings.timerSeconds.coerceIn(0, 300)) }
     var endless by remember { mutableStateOf(false) }
+    var autoNextOnSelect by remember { mutableStateOf(false) }
     val canEndless = answerMode != AnswerMode.RECITE
 
     val baseSpec = CustomPracticeSpec(
@@ -450,6 +451,15 @@ fun CustomPracticeScreen(
                             )
                             Spacer(Modifier.height(6.dp))
                             Text("超时未选择时底部提示并可跳过当前题目。", style = ArtType.Caption1, color = colors.labelSecondary)
+                            Spacer(Modifier.height(14.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("单选题和判断题选后自动下一题", style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.labelPrimary)
+                                    Text("其他题型仍可手动提交或切换题目", style = ArtType.Caption1, color = colors.labelSecondary)
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                ArtSwitch(checked = autoNextOnSelect, onCheckedChange = { autoNextOnSelect = it })
+                            }
                         }
                         if (canEndless) {
                             Spacer(Modifier.height(14.dp))
@@ -515,6 +525,7 @@ fun CustomPracticeScreen(
                                     answerMode = answerMode,
                                     timerSeconds = if (answerMode == AnswerMode.RECITE) 0 else timerSeconds,
                                     endless = spec.endless,
+                                    autoNextOnSelect = autoNextOnSelect && answerMode != AnswerMode.RECITE,
                                 ),
                                 summary,
                             )
