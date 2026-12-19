@@ -9,10 +9,13 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.arthistoryquiz.app.data.model.AccentChoice
 import com.arthistoryquiz.app.data.model.AnswerMode
+import com.arthistoryquiz.app.data.model.PracticeOptions
+import com.arthistoryquiz.app.data.model.PracticePreset
 import com.arthistoryquiz.app.data.model.ThemeMode
 import com.arthistoryquiz.app.data.model.UserSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import org.json.JSONObject
 
 private val Context.appDataStore by preferencesDataStore(name = "arthistory_settings")
 
@@ -27,9 +30,15 @@ class SettingsRepository(private val context: Context) {
             shuffleOptions = prefs[KEY_SHUFFLE_OPTIONS] ?: true,
             haptics = prefs[KEY_HAPTICS] ?: true,
             practiceFontScale = (prefs[KEY_FONT_SCALE] ?: 1f).coerceIn(0.85f, 1.4f),
-            timerSeconds = (prefs[KEY_TIMER_SECONDS] ?: 15).coerceIn(0, 300),
+            timerSeconds = (prefs[KEY_TIMER_SECONDS] ?: 0).coerceIn(0, 300),
             defaultAnswerMode = AnswerMode.fromKey(prefs[KEY_ANSWER_MODE]),
             githubToken = prefs[KEY_GITHUB_TOKEN].orEmpty(),
+            dailyKnowledgeBookIds = prefs[KEY_DAILY_KNOWLEDGE_BOOKS]
+                .orEmpty()
+                .split(KnowledgeBookSeparator)
+                .filter { it.isNotBlank() }
+                .toSet(),
+            practicePresets = decodePresets(prefs[KEY_PRACTICE_PRESETS]),
         )
     }
 
@@ -43,12 +52,20 @@ class SettingsRepository(private val context: Context) {
     suspend fun setTimerSeconds(seconds: Int) = edit { it[KEY_TIMER_SECONDS] = seconds.coerceIn(0, 300) }
     suspend fun setDefaultAnswerMode(mode: AnswerMode) = edit { it[KEY_ANSWER_MODE] = mode.key }
     suspend fun setGithubToken(token: String) = edit { it[KEY_GITHUB_TOKEN] = token.trim() }
+    suspend fun setDailyKnowledgeBooks(bookIds: Set<String>) = edit {
+        it[KEY_DAILY_KNOWLEDGE_BOOKS] = bookIds.sorted().joinToString(KnowledgeBookSeparator)
+    }
+    suspend fun setPracticePreset(scopeKey: String, preset: PracticePreset) = edit { prefs ->
+        val all = decodePresets(prefs[KEY_PRACTICE_PRESETS]).toMutableMap()
+        all[scopeKey] = preset
+        prefs[KEY_PRACTICE_PRESETS] = encodePresets(all)
+    }
 
     suspend fun resetPracticeDefaults() {
         edit {
             it[KEY_FONT_SCALE] = 1f
-            it[KEY_TIMER_SECONDS] = 15
-            it[KEY_ANSWER_MODE] = AnswerMode.IMMEDIATE.key
+            it[KEY_TIMER_SECONDS] = 0
+            it[KEY_ANSWER_MODE] = AnswerMode.DEFERRED.key
         }
     }
 
@@ -67,5 +84,47 @@ class SettingsRepository(private val context: Context) {
         val KEY_TIMER_SECONDS = intPreferencesKey("timer_seconds")
         val KEY_ANSWER_MODE = stringPreferencesKey("default_answer_mode")
         val KEY_GITHUB_TOKEN = stringPreferencesKey("github_token")
+        val KEY_DAILY_KNOWLEDGE_BOOKS = stringPreferencesKey("daily_knowledge_books")
+        val KEY_PRACTICE_PRESETS = stringPreferencesKey("practice_presets")
+        const val KnowledgeBookSeparator = "\u001F"
+    }
+
+    private fun decodePresets(raw: String?): Map<String, PracticePreset> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            val root = JSONObject(raw)
+            root.keys().asSequence().associateWith { key ->
+                val item = root.getJSONObject(key)
+                PracticePreset(
+                    count = if (item.isNull("count")) null else item.optInt("count").takeIf { it > 0 },
+                    shuffle = item.optBoolean("shuffle", true),
+                    options = PracticeOptions(
+                        answerMode = AnswerMode.fromKey(item.optString("answerMode")),
+                        timerSeconds = item.optInt("timerSeconds", 0).coerceIn(0, 300),
+                        endless = item.optBoolean("endless", false),
+                        autoNextOnSelect = item.optBoolean("autoNextOnSelect", false),
+                        totalTimeMinutes = item.optInt("totalTimeMinutes", 0).coerceIn(0, 600),
+                    ),
+                )
+            }
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun encodePresets(presets: Map<String, PracticePreset>): String {
+        val root = JSONObject()
+        presets.forEach { (key, preset) ->
+            root.put(
+                key,
+                JSONObject()
+                    .put("count", preset.count ?: JSONObject.NULL)
+                    .put("shuffle", preset.shuffle)
+                    .put("answerMode", preset.options.answerMode.key)
+                    .put("timerSeconds", preset.options.timerSeconds)
+                    .put("endless", preset.options.endless)
+                    .put("autoNextOnSelect", preset.options.autoNextOnSelect)
+                    .put("totalTimeMinutes", preset.options.totalTimeMinutes),
+            )
+        }
+        return root.toString()
     }
 }

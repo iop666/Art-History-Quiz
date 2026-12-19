@@ -37,6 +37,7 @@ data class PracticeUiState(
     val mode: String = "",
     val answerMode: AnswerMode = AnswerMode.IMMEDIATE,
     val timerSeconds: Int = 15,
+    val totalTimeMinutes: Int = 0,
     val endless: Boolean = false,
     val questions: List<Question> = emptyList(),
     val currentIndex: Int = 0,
@@ -51,6 +52,9 @@ data class PracticeUiState(
     val remainingSeconds: Int? = null,
     val timerExpired: Boolean = false,
     val elapsedSeconds: Long = 0L,
+    val examRemainingSeconds: Int? = null,
+    val examElapsedSeconds: Long = 0L,
+    val examTimeExpired: Boolean = false,
     val autoNextOnSelect: Boolean = false,
     val fontScale: Float = 1f,
 ) {
@@ -64,7 +68,7 @@ data class PracticeUiState(
             else -> doneCount.toFloat() / total.toFloat()
         }
     val canSubmit: Boolean get() = selected.isNotEmpty() && !submitted
-    val optionsLocked: Boolean get() = timerExpired && !submitted
+    val optionsLocked: Boolean get() = examTimeExpired && !submitted
     val currentIsObjective: Boolean get() = currentQuestion?.type != QuestionType.MULTIPLE
     val revealAnswer: Boolean
         get() = answerMode == AnswerMode.RECITE || (answerMode == AnswerMode.IMMEDIATE && submitted)
@@ -73,6 +77,7 @@ data class PracticeUiState(
     val currentSkipped: Boolean get() = currentItem?.status == ItemStatus.SKIPPED
     val canSkip: Boolean get() = timerExpired && answerMode != AnswerMode.RECITE && !revealAnswer && !currentSkipped && selected.isEmpty()
     val timerRunning: Boolean get() = remainingSeconds != null && !timerExpired && !revealAnswer
+    val examTimeRunning: Boolean get() = examRemainingSeconds != null && !examTimeExpired && !revealAnswer
 }
 
 sealed interface PracticeEvent {
@@ -97,6 +102,7 @@ class PracticeViewModel(
     private var questionStartedAt: Long = SystemClock.elapsedRealtime()
     private var autoNextJob: Job? = null
     private var timerJob: Job? = null
+    private var examTimerJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -159,13 +165,37 @@ class PracticeViewModel(
             mode = session.mode,
             answerMode = session.answerMode,
             timerSeconds = session.timerSeconds,
+            totalTimeMinutes = session.totalTimeMinutes,
             endless = session.endless,
             autoNextOnSelect = session.autoNextOnSelect,
             questions = questions,
             itemStates = items,
             fontScale = _settings.value.practiceFontScale,
         )
+        startExamTimerIfNeeded(session.totalTimeMinutes)
         prepareQuestion(safeIndex, persistIndex = false, initialLoad = true)
+    }
+
+    private fun startExamTimerIfNeeded(totalMinutes: Int) {
+        examTimerJob?.cancel()
+        examTimerJob = null
+        if (totalMinutes <= 0) {
+            _state.update { it.copy(examRemainingSeconds = null, examElapsedSeconds = 0L, examTimeExpired = false) }
+            return
+        }
+        val totalSeconds = totalMinutes.coerceIn(1, 600) * 60
+        _state.update { it.copy(examRemainingSeconds = totalSeconds, examElapsedSeconds = 0L, examTimeExpired = false) }
+        examTimerJob = viewModelScope.launch {
+            var remaining = totalSeconds
+            while (remaining > 0) {
+                delay(1000)
+                remaining--
+                val elapsed = _state.value.examElapsedSeconds + 1L
+                _state.update { it.copy(examRemainingSeconds = remaining, examElapsedSeconds = elapsed) }
+            }
+            _state.update { it.copy(examTimeExpired = true) }
+            expireExam()
+        }
     }
 
     private fun doneCountFor(items: Map<Int, SessionItem>, mode: AnswerMode): Int = when (mode) {
@@ -250,7 +280,7 @@ class PracticeViewModel(
         val current = _state.value
         val question = current.currentQuestion ?: return
         if (current.answerMode == AnswerMode.RECITE) return
-        if (current.timerExpired) return
+        if (current.optionsLocked) return
         if (current.answerMode == AnswerMode.IMMEDIATE) {
             if (current.submitted) return
             if (question.type == QuestionType.MULTIPLE) {
@@ -310,7 +340,7 @@ class PracticeViewModel(
         }
     }
 
-    private fun submitImmediate() {
+    private fun submitImmediate(finishAfter: Boolean = false) {
         val current = _state.value
         val question = current.currentQuestion ?: return
         if (current.submitted || current.selected.isEmpty()) return
@@ -350,10 +380,34 @@ class PracticeViewModel(
                 answerIndex = index,
             )
             _events.send(PracticeEvent.Feedback(isCorrect))
+            if (finishAfter) {
+                finishImmediate()
+                return@launch
+            }
             if (_state.value.autoNextOnSelect && question.type != QuestionType.MULTIPLE) {
                 scheduleAutoAdvance(650L)
             } else if (_settings.value.autoNext && isCorrect && !_state.value.endless && index < _state.value.questions.lastIndex) {
                 scheduleAutoAdvance(1700L)
+            }
+        }
+    }
+
+    private fun expireExam() {
+        autoNextJob?.cancel()
+        cancelTimer()
+        val current = _state.value
+        if (current.loading || current.missing) return
+        if (current.answerMode == AnswerMode.RECITE) {
+            finishRecite()
+            return
+        }
+        if (current.answerMode == AnswerMode.IMMEDIATE && current.selected.isNotEmpty() && !current.submitted) {
+            submitImmediate(finishAfter = true)
+        } else {
+            when (current.answerMode) {
+                AnswerMode.IMMEDIATE -> finishImmediate()
+                AnswerMode.DEFERRED -> finishDeferred()
+                AnswerMode.RECITE -> finishRecite()
             }
         }
     }
@@ -480,6 +534,8 @@ class PracticeViewModel(
     }
 
     private fun finishImmediate() {
+        examTimerJob?.cancel()
+        examTimerJob = null
         viewModelScope.launch {
             repository.completeSession(sessionId)
             _events.send(PracticeEvent.OpenResult(sessionId))
@@ -487,6 +543,8 @@ class PracticeViewModel(
     }
 
     private fun finishDeferred() {
+        examTimerJob?.cancel()
+        examTimerJob = null
         viewModelScope.launch {
             repository.completeDeferredSession(sessionId)
             _events.send(PracticeEvent.OpenResult(sessionId))
@@ -494,6 +552,8 @@ class PracticeViewModel(
     }
 
     private fun finishRecite() {
+        examTimerJob?.cancel()
+        examTimerJob = null
         viewModelScope.launch {
             repository.completeSession(sessionId)
             _events.send(PracticeEvent.Close)
@@ -504,6 +564,8 @@ class PracticeViewModel(
     fun finishSessionNow() {
         autoNextJob?.cancel()
         cancelTimer()
+        examTimerJob?.cancel()
+        examTimerJob = null
         val current = _state.value
         when (current.answerMode) {
             AnswerMode.IMMEDIATE -> finishImmediate()
@@ -532,6 +594,8 @@ class PracticeViewModel(
         autoNextJob?.cancel()
         autoNextJob = null
         cancelTimer()
+        examTimerJob?.cancel()
+        examTimerJob = null
         val current = _state.value
         if (current.answerMode == AnswerMode.IMMEDIATE && current.submitted && current.isLastQuestion) {
             finishImmediate()
@@ -546,6 +610,7 @@ class PracticeViewModel(
     override fun onCleared() {
         autoNextJob?.cancel()
         timerJob?.cancel()
+        examTimerJob?.cancel()
         super.onCleared()
     }
 

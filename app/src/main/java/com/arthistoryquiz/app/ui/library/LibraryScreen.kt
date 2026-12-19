@@ -137,7 +137,6 @@ fun LibraryScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             CollapsingHeader(
                 title = "题库",
-                eyebrow = "LIBRARY",
                 subtitle = "考试 · 书目 · 同模块多书联刷",
                 progress = headerState.progress,
                 trailing = {
@@ -374,16 +373,18 @@ private fun ExamTab(
                 ExamType.TEACHER_RECRUITMENT -> Icons.Rounded.Work
             }
             GlassCard(
-                onClick = {
-                    onOpenSetup(
-                        PracticeScope(
+                onClick = if (exam.isOpen) {
+                    {
+                        onOpenSetup(
+                            PracticeScope(
                             kind = ScopeKind.EXAM,
                             id = exam.key,
                             title = exam.label,
                             subtitle = "${exam.shortLabel}专项 · 共 $count 题",
-                        ),
-                    )
-                },
+                            ),
+                        )
+                    }
+                } else null,
                 modifier = Modifier.fillMaxWidth(),
                 shape = ArtShapes.card,
                 elevation = 10.dp,
@@ -398,34 +399,38 @@ private fun ExamTab(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(exam.label, style = ArtType.Headline, color = colors.labelPrimary)
                             Spacer(Modifier.width(8.dp))
-                            PillTag(text = "$count 题", color = tone)
+                            PillTag(text = if (exam.isOpen) "$count 题" else "暂未开放", color = if (exam.isOpen) tone else colors.labelSecondary)
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            exam.description,
+                            if (exam.isOpen) exam.description else "该考试专项暂未开放，当前仅开放日常刷题和考研。",
                             style = ArtType.Footnote,
                             color = colors.labelSecondary,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Spacer(Modifier.height(8.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            LinearProgressBar(
-                                progress = if (count == 0) 0f else answered.toFloat() / count,
-                                modifier = Modifier.weight(1f),
-                                height = 5.dp,
-                                color = tone,
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                text = if (accuracy == null) "已答 $answered/$count" else "已答 $answered/$count · 正确率 $accuracy%",
-                                style = ArtType.Caption1,
-                                color = colors.labelSecondary,
-                            )
+                        if (exam.isOpen) {
+                            Spacer(Modifier.height(8.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                LinearProgressBar(
+                                    progress = if (count == 0) 0f else answered.toFloat() / count,
+                                    modifier = Modifier.weight(1f),
+                                    height = 5.dp,
+                                    color = tone,
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    text = if (accuracy == null) "已答 $answered/$count" else "已答 $answered/$count · 正确率 $accuracy%",
+                                    style = ArtType.Caption1,
+                                    color = colors.labelSecondary,
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.width(6.dp))
-                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colors.labelTertiary, modifier = Modifier.size(20.dp))
+                    if (exam.isOpen) {
+                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colors.labelTertiary, modifier = Modifier.size(20.dp))
+                    }
                 }
             }
         }
@@ -575,6 +580,7 @@ private fun ModulesTab(
     onOpenSetup: (PracticeScope) -> Unit,
 ) {
     val colors = ArtTheme.colors
+    var moduleScope by rememberSaveable { mutableStateOf(0) }
     val modules = remember(data.modules, data.questions) {
         val declared = data.modules.associateBy { it.id }
         val usedIds = data.questions.flatMap { it.modules }.distinct()
@@ -588,11 +594,31 @@ private fun ModulesTab(
                 .thenBy { it.module.title },
         )
     }
+    val visibleModules = modules.filter {
+        when (moduleScope) {
+            1 -> it.bookCount >= 2
+            2 -> it.bookCount == 1
+            else -> true
+        }
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(11.dp),
     ) {
+        item {
+            GlassCard(modifier = Modifier.fillMaxWidth(), elevation = 8.dp, padding = PaddingValues(14.dp)) {
+                Text("模块筛选条件", style = ArtType.Caption1Medium, color = colors.labelSecondary)
+                Spacer(Modifier.height(7.dp))
+                SegmentedControl(
+                    items = listOf("全部模块", "多书联刷", "单书模块"),
+                    selectedIndex = moduleScope,
+                    onSelect = { moduleScope = it },
+                )
+                Spacer(Modifier.height(6.dp))
+                Text("当前筛选：${listOf("全部模块", "仅多书模块", "仅单书模块")[moduleScope]} · ${visibleModules.size} 个", style = ArtType.Caption1, color = colors.labelSecondary)
+            }
+        }
         item {
             Text(
                 "同一知识模块跨书联刷：把不同教材对同一主题的题目放在一起，检验知识迁移与多书互证。",
@@ -601,7 +627,7 @@ private fun ModulesTab(
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
             )
         }
-        if (modules.isEmpty()) {
+        if (visibleModules.isEmpty()) {
             item {
                 EmptyState(
                     icon = Icons.Rounded.Layers,
@@ -610,7 +636,7 @@ private fun ModulesTab(
                 )
             }
         } else {
-            items(modules, key = { it.module.id }) { summary ->
+            items(visibleModules, key = { it.module.id }) { summary ->
                 val module = summary.module
                 val qs = data.questionsOfModule(module.id)
                 val bookIds = qs.map { it.bookId }.distinct()

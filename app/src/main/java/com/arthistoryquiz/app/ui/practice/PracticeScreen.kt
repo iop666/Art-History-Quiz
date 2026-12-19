@@ -77,12 +77,16 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.arthistoryquiz.app.AppContainer
@@ -193,6 +197,7 @@ fun PracticeScreen(
     )
     val state by vm.state.collectAsStateWithLifecycle()
     val view = LocalView.current
+    val popupOffsetY = with(LocalDensity.current) { 108.dp.roundToPx() }
     val currentHaptics by rememberUpdatedState(hapticsEnabled)
     val updatedOnOpenResult by rememberUpdatedState(onOpenResult)
     val updatedOnClose by rememberUpdatedState(onClose)
@@ -342,6 +347,24 @@ fun PracticeScreen(
                     // Progress + timer row
                     Column(modifier = Modifier.padding(horizontal = 20.dp).padding(top = 6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            state.examRemainingSeconds?.let { examRemaining ->
+                                Row(
+                                    modifier = Modifier
+                                        .clip(ArtShapes.pill)
+                                        .background(ArtTheme.colors.accent.copy(alpha = 0.09f))
+                                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(Icons.Rounded.Timer, contentDescription = null, tint = ArtTheme.colors.accent, modifier = Modifier.size(13.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = "整卷 ${formatElapsed(examRemaining.toLong())}",
+                                        style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = ArtTheme.colors.accent,
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                            }
                             Row(
                                 modifier = Modifier
                                     .clip(ArtShapes.pill)
@@ -376,7 +399,7 @@ fun PracticeScreen(
                                     Icon(Icons.Rounded.Timer, contentDescription = null, tint = timerColor, modifier = Modifier.size(13.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text(
-                                        text = if (expired) "已超时" else "${remaining}s",
+                                        text = if (expired) "提示" else "${remaining}s",
                                         style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.SemiBold),
                                         color = timerColor,
                                     )
@@ -497,29 +520,6 @@ fun PracticeScreen(
                                         )
                                     }
                                 }
-                                when (state.answerMode) {
-                                    AnswerMode.IMMEDIATE -> if (q.type == QuestionType.MULTIPLE && !state.submitted) {
-                                        Spacer(Modifier.height(9.dp))
-                                        Text(
-                                            text = if (state.optionsLocked) "时间已到，答案已锁定，请提交当前答案" else "多选题：选出全部正确选项后提交",
-                                            style = ArtType.Caption1,
-                                            color = ArtTheme.colors.labelSecondary,
-                                            modifier = Modifier.padding(start = 4.dp),
-                                        )
-                                    } else Unit
-                                    AnswerMode.DEFERRED -> {
-                                        Spacer(Modifier.height(9.dp))
-                                        Text(
-                                            text = if (state.optionsLocked) "时间已到，答案已锁定，请提交当前答案"
-                                            else if (q.type == QuestionType.MULTIPLE) "多选题：可多次选择，切换题目会自动保存；交卷后统一判分"
-                                            else "选择会自动保存，不显示对错；交卷后统一查看答案与解析",
-                                            style = ArtType.Caption1,
-                                            color = ArtTheme.colors.labelSecondary,
-                                            modifier = Modifier.padding(start = 4.dp),
-                                        )
-                                    }
-                                    AnswerMode.RECITE -> Unit
-                                }
                                 AnimatedVisibility(
                                     visible = state.revealAnswer,
                                     enter = fadeIn(tween(280)) + expandVertically(tween(320)),
@@ -617,32 +617,6 @@ fun PracticeScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        if (state.canSkip) {
-                            val colors = ArtTheme.colors
-                            Row(
-                                modifier = Modifier
-                                    .widthIn(max = 320.dp)
-                                    .glassSurface(ArtShapes.pill, colorTop = colors.orange.copy(alpha = 0.16f), colorBottom = colors.orange.copy(alpha = 0.10f), elevation = 6.dp)
-                                    .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(Icons.Rounded.Timer, contentDescription = null, tint = colors.orange, modifier = Modifier.size(17.dp))
-                                Spacer(Modifier.width(7.dp))
-                                Text(
-                                    text = "已超过 ${state.timerSeconds} 秒未选择，可跳过本题",
-                                    style = ArtType.Footnote,
-                                    color = colors.labelPrimary,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                ArtButton(
-                                    text = "跳过本题",
-                                    onClick = { vm.skipCurrent() },
-                                    icon = Icons.Rounded.SkipNext,
-                                    style = ArtButtonStyle.TINTED,
-                                    size = ButtonSize.SMALL,
-                                )
-                            }
-                        }
                         when (state.answerMode) {
                             AnswerMode.IMMEDIATE -> when {
                                 state.submitted -> {
@@ -668,7 +642,7 @@ fun PracticeScreen(
                                 question.type == QuestionType.MULTIPLE -> {
                                     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         ArtButton(
-                                            text = if (state.selected.isEmpty()) "提交答案" else "提交答案（已选 ${state.selected.size} 项）",
+                                            text = if (state.selected.isEmpty()) "提交答案" else "提交答案 · ${state.selected.size}",
                                             onClick = { vm.submit() },
                                             modifier = Modifier.fillMaxWidth(),
                                             enabled = state.canSubmit,
@@ -677,7 +651,7 @@ fun PracticeScreen(
                                         )
                                         if (state.selected.isEmpty() && !state.optionsLocked) {
                                             ArtButton(
-                                                text = "下一题（未作答记为跳过）",
+                                                text = "下一题",
                                                 onClick = { vm.next() },
                                                 modifier = Modifier.fillMaxWidth(),
                                                 icon = Icons.Rounded.ArrowForward,
@@ -688,14 +662,8 @@ fun PracticeScreen(
                                     }
                                 }
                                 else -> {
-                                    Text(
-                                        text = if (state.optionsLocked) "时间已到，当前题未选择答案" else "点击选项作答，作答后立即显示解析与出处",
-                                        style = ArtType.Footnote,
-                                        color = ArtTheme.colors.labelSecondary,
-                                        modifier = Modifier.padding(horizontal = 4.dp),
-                                    )
                                     ArtButton(
-                                        text = "下一题（未作答记为跳过）",
+                                        text = "下一题",
                                         onClick = { vm.next() },
                                         modifier = Modifier.fillMaxWidth(),
                                         icon = Icons.Rounded.ArrowForward,
@@ -739,6 +707,35 @@ fun PracticeScreen(
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+
+                if (state.canSkip) {
+                    Popup(
+                        alignment = Alignment.BottomCenter,
+                        offset = IntOffset(0, -popupOffsetY),
+                        properties = PopupProperties(focusable = false, dismissOnBackPress = false, dismissOnClickOutside = false),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .widthIn(max = 240.dp)
+                                .glassSurface(ArtShapes.pill, elevation = 16.dp)
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "超时，可跳过",
+                                style = ArtType.Footnote,
+                                color = ArtTheme.colors.labelPrimary,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "跳过",
+                                style = ArtType.Footnote.copy(fontWeight = FontWeight.SemiBold),
+                                color = ArtTheme.colors.orange,
+                                modifier = Modifier.clickable(role = Role.Button) { vm.skipCurrent() }.padding(4.dp),
+                            )
                         }
                     }
                 }

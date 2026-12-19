@@ -238,6 +238,8 @@ class QuizRepository(
                         put("explanation", JsonCodec.explanationToJson(q.explanation))
                         if (q.tip != null) put("tip", q.tip) else putNull("tip")
                         put("variant", q.variant)
+                        put("reference_answer", q.referenceAnswer)
+                        put("scoring_points", JsonCodec.stringsToJson(q.scoringPoints))
                     }
                     writable.insertWithOnConflict("questions", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
                 }
@@ -342,7 +344,7 @@ class QuizRepository(
         val data = _data.value
         val filtered = PracticePlanner.filterQuestions(data, scope, today)
         if (filtered.isEmpty()) return null
-        val endless = options.endless && scope.kind != ScopeKind.DAILY
+        val endless = options.endless
         val selected: List<Question>
         val poolUids: List<String>
         if (endless) {
@@ -433,6 +435,7 @@ class QuizRepository(
             endless = options.endless,
             poolUids = poolUids,
             autoNextOnSelect = options.autoNextOnSelect,
+            totalTimeMinutes = options.totalTimeMinutes.coerceIn(0, 600),
         )
         withContext(Dispatchers.IO) {
             val writable = db
@@ -478,6 +481,7 @@ class QuizRepository(
         put("endless", if (session.endless) 1 else 0)
         put("pool_uids", JsonCodec.stringsToJson(session.poolUids))
         put("auto_next_on_select", if (session.autoNextOnSelect) 1 else 0)
+        put("total_time_minutes", session.totalTimeMinutes)
     }
 
     suspend fun updateSessionIndex(sessionId: String, index: Int) {
@@ -951,7 +955,8 @@ class QuizRepository(
                         .put("timerSeconds", s.timerSeconds)
                         .put("endless", s.endless)
                         .put("poolUids", JSONArray(s.poolUids))
-                        .put("autoNextOnSelect", s.autoNextOnSelect),
+                        .put("autoNextOnSelect", s.autoNextOnSelect)
+                        .put("totalTimeMinutes", s.totalTimeMinutes),
                 )
             }
         })
@@ -1171,6 +1176,8 @@ class QuizRepository(
                     tip = if (c.isNull(tipIdx)) null else c.getString(tipIdx),
                     difficultyIndex = c.getInt(c.getColumnIndexOrThrow("difficulty_index")),
                     variant = c.getString(c.getColumnIndexOrThrow("variant")),
+                    referenceAnswer = c.getString(c.getColumnIndexOrThrow("reference_answer")),
+                    scoringPoints = JsonCodec.stringsFromJson(c.getString(c.getColumnIndexOrThrow("scoring_points"))),
                 )
             }
         }
@@ -1241,6 +1248,7 @@ class QuizRepository(
                     endless = c.getInt(c.getColumnIndexOrThrow("endless")) == 1,
                     poolUids = JsonCodec.stringsFromJson(c.getString(c.getColumnIndexOrThrow("pool_uids"))),
                     autoNextOnSelect = c.getInt(c.getColumnIndexOrThrow("auto_next_on_select")) == 1,
+                    totalTimeMinutes = c.getInt(c.getColumnIndexOrThrow("total_time_minutes")),
                 )
             }
         }

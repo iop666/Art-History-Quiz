@@ -10,14 +10,6 @@ import kotlin.random.Random
 
 object PracticePlanner {
 
-    fun dailyQuestion(data: BankData, today: LocalDate): Question? {
-        if (data.questions.isEmpty()) return null
-        val withImage = data.questions.filter { it.image != null }
-        val pool = withImage.ifEmpty { data.questions }
-        val index = Math.floorMod(today.toEpochDay(), pool.size.toLong()).toInt()
-        return pool[index]
-    }
-
     fun filterQuestions(
         data: BankData,
         scope: PracticeScope,
@@ -35,7 +27,6 @@ object PracticePlanner {
             ScopeKind.FAVORITES -> data.questions
                 .filter { it.uid in data.favorites }
                 .sortedByDescending { data.favoriteTimes[it.uid] ?: 0L }
-            ScopeKind.DAILY -> listOfNotNull(dailyQuestion(data, today))
             ScopeKind.CUSTOM -> data.questions
         }
     }
@@ -55,11 +46,7 @@ object PracticePlanner {
         today: LocalDate = LocalDate.now(),
     ): List<Question> {
         val filtered = filterQuestions(data, scope, today)
-        val ordered = when {
-            scope.kind == ScopeKind.DAILY -> filtered
-            shuffle -> filtered.shuffled(Random(seed))
-            else -> filtered
-        }
+        val ordered = if (shuffle) filtered.shuffled(Random(seed)) else filtered
         return if (count != null && count > 0) ordered.take(count) else ordered
     }
 }

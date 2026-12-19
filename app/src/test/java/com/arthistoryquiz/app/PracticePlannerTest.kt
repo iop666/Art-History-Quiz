@@ -13,9 +13,7 @@ import com.arthistoryquiz.app.data.model.QuestionType
 import com.arthistoryquiz.app.data.model.ScopeKind
 import com.arthistoryquiz.app.domain.PracticePlanner
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
-import java.time.LocalDate
 
 class PracticePlannerTest {
 
@@ -85,17 +83,6 @@ class PracticePlannerTest {
         assertEquals(first.map { it.uid }, second.map { it.uid })
         val ordered = PracticePlanner.selectQuestions(data, scope, count = 2, shuffle = false, seed = 42)
         assertEquals(listOf(q1.uid, q2.uid), ordered.map { it.uid })
-    }
-
-    @Test
-    fun `daily question is stable for a date and prefers artwork questions`() {
-        val date = LocalDate.of(2026, 12, 18)
-        val daily = PracticePlanner.dailyQuestion(data, date)!!
-        assertEquals(daily.uid, PracticePlanner.dailyQuestion(data, date)!!.uid)
-        assertEquals(true, daily.image != null)
-        val scope = PracticeScope(ScopeKind.DAILY, title = "每日一题")
-        assertEquals(listOf(daily.uid), PracticePlanner.selectQuestions(data, scope, count = 5, shuffle = true, seed = 1, today = date).map { it.uid })
-        assertNull(PracticePlanner.dailyQuestion(data.copy(questions = emptyList()), date))
     }
 
     private fun question(

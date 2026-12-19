@@ -107,6 +107,8 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
                 explanation TEXT NOT NULL,
                 tip TEXT,
                 variant TEXT NOT NULL DEFAULT 'standard',
+                reference_answer TEXT NOT NULL DEFAULT '',
+                scoring_points TEXT NOT NULL DEFAULT '[]',
                 FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
             )
             """.trimIndent(),
@@ -163,7 +165,8 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
                 timer_seconds INTEGER NOT NULL DEFAULT 15,
                 endless INTEGER NOT NULL DEFAULT 0,
                 pool_uids TEXT NOT NULL DEFAULT '[]',
-                auto_next_on_select INTEGER NOT NULL DEFAULT 0
+                auto_next_on_select INTEGER NOT NULL DEFAULT 0,
+                total_time_minutes INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent(),
         )
@@ -242,6 +245,12 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
             addColumnIfMissing(db, "questions", "additional_images", "TEXT NOT NULL DEFAULT '[]'")
             addColumnIfMissing(db, "questions", "variant", "TEXT NOT NULL DEFAULT 'standard'")
             addColumnIfMissing(db, "sessions", "auto_next_on_select", "INTEGER NOT NULL DEFAULT 0")
+            addColumnIfMissing(db, "sessions", "total_time_minutes", "INTEGER NOT NULL DEFAULT 0")
+        }
+        if (oldVersion < 4) {
+            addColumnIfMissing(db, "sessions", "total_time_minutes", "INTEGER NOT NULL DEFAULT 0")
+            addColumnIfMissing(db, "questions", "reference_answer", "TEXT NOT NULL DEFAULT ''")
+            addColumnIfMissing(db, "questions", "scoring_points", "TEXT NOT NULL DEFAULT '[]'")
         }
     }
 
@@ -264,6 +273,6 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
 
     companion object {
         private const val DB_NAME = "arthistory.db"
-        private const val DB_VERSION = 3
+        private const val DB_VERSION = 4
     }
 }

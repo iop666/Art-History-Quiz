@@ -60,8 +60,11 @@ import com.arthistoryquiz.app.domain.CustomScopeType
 import com.arthistoryquiz.app.ui.components.ArtButton
 import com.arthistoryquiz.app.ui.components.ArtButtonStyle
 import com.arthistoryquiz.app.ui.components.ArtIconButton
+import com.arthistoryquiz.app.ui.components.ArtNumberField
 import com.arthistoryquiz.app.ui.components.ArtSwitch
+import com.arthistoryquiz.app.ui.components.CollapsingHeader
 import com.arthistoryquiz.app.ui.components.SystemBackground
+import com.arthistoryquiz.app.ui.components.collapsingHeaderScroll
 import com.arthistoryquiz.app.ui.components.GlassCard
 import com.arthistoryquiz.app.ui.components.GlassDivider
 import com.arthistoryquiz.app.ui.components.PillTag
@@ -69,6 +72,7 @@ import com.arthistoryquiz.app.ui.components.SectionHeader
 import com.arthistoryquiz.app.ui.components.SegmentedControl
 import com.arthistoryquiz.app.ui.components.glassSurface
 import com.arthistoryquiz.app.ui.components.navigationBarBottomPadding
+import com.arthistoryquiz.app.ui.components.rememberCollapsingHeaderState
 import com.arthistoryquiz.app.ui.components.shortUnitTitle
 import com.arthistoryquiz.app.ui.components.statusBarTopPadding
 import com.arthistoryquiz.app.ui.theme.ArtShapes
@@ -115,8 +119,11 @@ fun CustomPracticeScreen(
             .sortedWith(compareBy({ if (it == 0) -1 else it }))
     }
     var timerSeconds by remember(settings.timerSeconds) { mutableIntStateOf(settings.timerSeconds.coerceIn(0, 300)) }
+    var timerInput by remember(settings.timerSeconds) { mutableStateOf(settings.timerSeconds.coerceIn(0, 300).toString()) }
+    var totalMinutesInput by remember { mutableStateOf("0") }
     var endless by remember { mutableStateOf(false) }
     var autoNextOnSelect by remember { mutableStateOf(false) }
+    val headerState = rememberCollapsingHeaderState()
     val canEndless = answerMode != AnswerMode.RECITE
 
     val baseSpec = CustomPracticeSpec(
@@ -156,28 +163,23 @@ fun CustomPracticeScreen(
         shuffleWithinType = shuffleWithinType,
     )
 
-    SystemBackground {
+    SystemBackground(modifier = Modifier.collapsingHeaderScroll(headerState)) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(start = 14.dp, end = 18.dp, top = 8.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ArtIconButton(
-                    icon = Icons.Rounded.ArrowBack,
-                    contentDescription = "返回",
-                    onClick = onBack,
-                    style = ArtButtonStyle.GLASS,
-                    size = 42.dp,
-                )
-                Spacer(Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("自定义组卷", style = ArtType.Title2, color = colors.labelPrimary)
-                    Text("范围、题型、题量与顺序都由你决定", style = ArtType.Caption1, color = colors.labelSecondary)
-                }
-            }
+            CollapsingHeader(
+                title = "自定义组卷",
+                subtitle = "范围、题型、题量与顺序都由你决定",
+                progress = headerState.progress,
+                leading = {
+                    ArtIconButton(
+                        icon = Icons.Rounded.ArrowBack,
+                        contentDescription = "返回",
+                        onClick = onBack,
+                        style = ArtButtonStyle.GLASS,
+                        size = 40.dp,
+                        iconSize = 18.dp,
+                    )
+                },
+            )
 
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -447,10 +449,39 @@ fun CustomPracticeScreen(
                             SegmentedControl(
                                 items = timerChoices.map { if (it == 0) "关闭" else "${it}秒" },
                                 selectedIndex = choiceIndex,
-                                onSelect = { timerSeconds = timerChoices[it] },
+                                onSelect = {
+                                    timerSeconds = timerChoices[it]
+                                    timerInput = timerSeconds.toString()
+                                },
                             )
+                            Spacer(Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("每题提示秒数", style = ArtType.Caption1Medium, color = colors.labelSecondary)
+                                    Spacer(Modifier.height(5.dp))
+                                    ArtNumberField(
+                                        value = timerInput,
+                                        onValueChange = {
+                                            timerInput = it
+                                            timerSeconds = it.toIntOrNull()?.coerceIn(0, 300) ?: 0
+                                        },
+                                        suffix = "秒",
+                                        maxDigits = 3,
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("整卷时间", style = ArtType.Caption1Medium, color = colors.labelSecondary)
+                                    Spacer(Modifier.height(5.dp))
+                                    ArtNumberField(
+                                        value = totalMinutesInput,
+                                        onValueChange = { totalMinutesInput = it },
+                                        suffix = "分钟",
+                                        maxDigits = 3,
+                                    )
+                                }
+                            }
                             Spacer(Modifier.height(6.dp))
-                            Text("超时未选择时底部提示并可跳过当前题目。", style = ArtType.Caption1, color = colors.labelSecondary)
+                            Text("每题时间只作跳过提示；整卷时间到后统一收卷，0 表示不限时。", style = ArtType.Caption1, color = colors.labelSecondary)
                             Spacer(Modifier.height(14.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
@@ -526,6 +557,7 @@ fun CustomPracticeScreen(
                                     timerSeconds = if (answerMode == AnswerMode.RECITE) 0 else timerSeconds,
                                     endless = spec.endless,
                                     autoNextOnSelect = autoNextOnSelect && answerMode != AnswerMode.RECITE,
+                                    totalTimeMinutes = totalMinutesInput.toIntOrNull()?.coerceIn(0, 600) ?: 0,
                                 ),
                                 summary,
                             )

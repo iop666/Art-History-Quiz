@@ -46,7 +46,9 @@ import com.arthistoryquiz.app.ui.components.ArtButton
 import com.arthistoryquiz.app.ui.components.ArtButtonStyle
 import com.arthistoryquiz.app.ui.components.ArtIconButton
 import com.arthistoryquiz.app.ui.components.ArtSearchField
+import com.arthistoryquiz.app.ui.components.CollapsingHeader
 import com.arthistoryquiz.app.ui.components.SystemBackground
+import com.arthistoryquiz.app.ui.components.collapsingHeaderScroll
 import com.arthistoryquiz.app.ui.components.EmptyState
 import com.arthistoryquiz.app.ui.components.GlassCard
 import com.arthistoryquiz.app.ui.components.KnowledgePointDetailBody
@@ -55,6 +57,7 @@ import com.arthistoryquiz.app.ui.components.glassSurface
 import com.arthistoryquiz.app.ui.components.navigationBarBottomPadding
 import com.arthistoryquiz.app.ui.components.shortUnitTitle
 import com.arthistoryquiz.app.ui.components.statusBarTopPadding
+import com.arthistoryquiz.app.ui.components.rememberCollapsingHeaderState
 import com.arthistoryquiz.app.ui.theme.ArtShapes
 import com.arthistoryquiz.app.ui.theme.ArtTheme
 import com.arthistoryquiz.app.ui.theme.ArtType
@@ -85,6 +88,7 @@ fun KnowledgePointsScreen(
     val unitTitle = remember(units) { units.associate { it.id to shortUnitTitle(it.title) } }
     var expanded by remember(bookId) { mutableStateOf(allKps.map { it.id }.toSet()) }
     var query by rememberSaveable { mutableStateOf("") }
+    val headerState = rememberCollapsingHeaderState()
     val filtered = remember(allKps, query) {
         val q = query.trim().lowercase()
         if (q.isEmpty()) allKps else allKps.filter { kp ->
@@ -102,44 +106,35 @@ fun KnowledgePointsScreen(
             (grouped[""]?.let { listOf(null to it) } ?: emptyList())
     }
 
-    SystemBackground {
+    SystemBackground(modifier = Modifier.collapsingHeaderScroll(headerState)) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(start = 14.dp, end = 18.dp, top = 8.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ArtIconButton(
-                    icon = Icons.Rounded.ArrowBack,
-                    contentDescription = "返回",
-                    onClick = onBack,
-                    style = ArtButtonStyle.GLASS,
-                    size = 42.dp,
-                )
-                Spacer(Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("知识点总览", style = ArtType.Title2, color = colors.labelPrimary)
-                    Text(
-                        text = book?.let { "${allKps.size} 个知识点 · 平均难度 $avgDifficulty" } ?: "书目不存在",
-                        style = ArtType.Caption1,
-                        color = colors.labelSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+            CollapsingHeader(
+                title = "知识点总览",
+                subtitle = book?.let { "${allKps.size} 个知识点 · 平均难度 $avgDifficulty" } ?: "书目不存在",
+                progress = headerState.progress,
+                leading = {
+                    ArtIconButton(
+                        icon = Icons.Rounded.ArrowBack,
+                        contentDescription = "返回",
+                        onClick = onBack,
+                        style = ArtButtonStyle.GLASS,
+                        size = 40.dp,
+                        iconSize = 18.dp,
                     )
-                }
-                if (allKps.isNotEmpty()) {
-                    ArtButton(
-                        text = if (expanded.size >= allKps.size) "全部收起" else "全部展开",
-                        onClick = {
-                            expanded = if (expanded.size >= allKps.size) emptySet() else allKps.map { it.id }.toSet()
-                        },
-                        style = ArtButtonStyle.TINTED,
-                        size = ButtonSize.SMALL,
-                    )
-                }
-            }
+                },
+                trailing = {
+                    if (allKps.isNotEmpty()) {
+                        ArtButton(
+                            text = if (expanded.size >= allKps.size) "全部收起" else "全部展开",
+                            onClick = {
+                                expanded = if (expanded.size >= allKps.size) emptySet() else allKps.map { it.id }.toSet()
+                            },
+                            style = ArtButtonStyle.TINTED,
+                            size = ButtonSize.SMALL,
+                        )
+                    }
+                },
+            )
 
             Column(modifier = Modifier.padding(horizontal = 20.dp)) {
                 ArtSearchField(

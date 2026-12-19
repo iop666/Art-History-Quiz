@@ -5,7 +5,14 @@ import java.time.LocalDate
 enum class QuestionType(val key: String, val label: String) {
     SINGLE("single", "单选题"),
     MULTIPLE("multiple", "多选题"),
-    TRUE_FALSE("true_false", "判断题");
+    TRUE_FALSE("true_false", "判断题"),
+    FILL_BLANK("fill_blank", "填空题"),
+    TERM_DEFINITION("term_definition", "名词解释"),
+    SHORT_ANSWER("short_answer", "简答题"),
+    ESSAY("essay", "论述题");
+
+    val isChoice: Boolean get() = this == SINGLE || this == MULTIPLE || this == TRUE_FALSE
+    val isObjective: Boolean get() = isChoice || this == FILL_BLANK
 
     companion object {
         fun fromKey(key: String): QuestionType? = entries.firstOrNull { it.key == key }
@@ -17,30 +24,35 @@ enum class ExamType(
     val label: String,
     val shortLabel: String,
     val description: String,
+    val isOpen: Boolean,
 ) {
     DAILY(
         "daily",
         "日常刷题",
         "日常",
         "碎片时间巩固基础，按章节与随机模式稳步积累。",
+        true,
     ),
     POSTGRADUATE(
         "postgraduate",
         "考研",
         "考研",
         "侧重美术史脉络、代表作品、风格流派与理论名词解释。",
+        true,
     ),
     TEACHER_QUALIFICATION(
         "teacher_qualification",
         "教师资格考试",
         "教资",
         "覆盖美术学科知识、课程标准与核心素养。",
+        false,
     ),
     TEACHER_RECRUITMENT(
         "teacher_recruitment",
         "美术教师招聘",
         "教招",
         "兼顾学科基础、课标理解与教学情境判断。",
+        false,
     );
 
     companion object {
@@ -98,7 +110,6 @@ enum class ScopeKind(val label: String) {
     RANDOM("随机组卷"),
     WRONG("错题重做"),
     FAVORITES("收藏练习"),
-    DAILY("每日一题"),
     CUSTOM("自定义组卷"),
 }
 
@@ -108,7 +119,9 @@ data class PracticeScope(
     val secondaryId: String? = null,
     val title: String,
     val subtitle: String = "",
-)
+){
+    fun presetKey(): String = listOf(kind.name.lowercase(), id, secondaryId.orEmpty()).joinToString(":")
+}
 
 /**
  * Options shared by all practice entry points.
@@ -118,6 +131,13 @@ data class PracticeOptions(
     val timerSeconds: Int = 15,
     val endless: Boolean = false,
     val autoNextOnSelect: Boolean = false,
+    val totalTimeMinutes: Int = 0,
+)
+
+data class PracticePreset(
+    val count: Int? = 20,
+    val shuffle: Boolean = true,
+    val options: PracticeOptions = PracticeOptions(answerMode = AnswerMode.DEFERRED, timerSeconds = 0, totalTimeMinutes = 0),
 )
 
 data class Book(
@@ -233,11 +253,14 @@ data class Question(
     val tip: String? = null,
     val difficultyIndex: Int = 0,
     val variant: String = "standard",
+    val referenceAnswer: String = "",
+    val scoringPoints: List<String> = emptyList(),
 ) {
     val allImages: List<QuestionImage>
         get() = listOfNotNull(image) + additionalImages
 
     fun correctAnswerText(): String {
+        if (referenceAnswer.isNotBlank()) return referenceAnswer
         val texts = options.filter { it.id in answer }.map { it.text }
         return texts.joinToString("；").ifBlank { answer.joinToString("、") }
     }
@@ -291,6 +314,7 @@ data class PracticeSession(
     val endless: Boolean = false,
     val poolUids: List<String> = emptyList(),
     val autoNextOnSelect: Boolean = false,
+    val totalTimeMinutes: Int = 0,
 ) {
     val answeredCount: Int get() = currentIndex.coerceAtMost(questionUids.size)
     val accuracy: Float get() = if (total == 0) 0f else correctCount.toFloat() / total
@@ -376,9 +400,11 @@ data class UserSettings(
     val shuffleOptions: Boolean = true,
     val haptics: Boolean = true,
     val practiceFontScale: Float = 1f,
-    val timerSeconds: Int = 15,
-    val defaultAnswerMode: AnswerMode = AnswerMode.IMMEDIATE,
+    val timerSeconds: Int = 0,
+    val defaultAnswerMode: AnswerMode = AnswerMode.DEFERRED,
     val githubToken: String = "",
+    val dailyKnowledgeBookIds: Set<String> = emptySet(),
+    val practicePresets: Map<String, PracticePreset> = emptyMap(),
 )
 
 enum class ThemeMode(val key: String, val label: String) {

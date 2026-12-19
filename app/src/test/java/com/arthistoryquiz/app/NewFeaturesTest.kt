@@ -16,6 +16,7 @@ import com.arthistoryquiz.app.data.model.KnowledgePoint
 import com.arthistoryquiz.app.domain.CustomPracticePlanner
 import com.arthistoryquiz.app.domain.CustomPracticeSpec
 import com.arthistoryquiz.app.domain.CustomScopeType
+import com.arthistoryquiz.app.domain.DailyKnowledgePlanner
 import com.arthistoryquiz.app.ui.practice.PracticeUiState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -28,14 +29,34 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class NewFeaturesTest {
 
     @Test
-    fun `expired unanswered state locks option changes until submission`() {
-        val locked = PracticeUiState(timerExpired = true, selected = setOf("o1"))
+    fun `daily knowledge uses six am cycles and stable source filtering`() {
+        val data = customData.copy(
+            knowledgePoints = customData.knowledgePoints.map { it.copy(summary = "${it.title}摘要", content = "${it.title}正文") },
+        )
+        val before = ZonedDateTime.of(2026, 12, 20, 5, 59, 0, 0, ZoneOffset.ofHours(8))
+        val after = before.plusMinutes(2)
+        assertEquals(before.toLocalDate().minusDays(1), DailyKnowledgePlanner.cycleDate(before))
+        assertEquals(after.toLocalDate(), DailyKnowledgePlanner.cycleDate(after))
+        val first = DailyKnowledgePlanner.select(data, emptySet(), before)!!
+        val repeated = DailyKnowledgePlanner.select(data, emptySet(), before.minusMinutes(30))!!
+        assertEquals(first.uid, repeated.uid)
+        val bookTwo = DailyKnowledgePlanner.select(data, setOf("b2"), after)!!
+        assertEquals("b2", bookTwo.bookId)
+    }
+
+    @Test
+    fun `question hint never locks while whole exam timeout does`() {
+        val hinted = PracticeUiState(timerExpired = true, selected = setOf("o1"))
+        assertFalse(hinted.optionsLocked)
+        val locked = PracticeUiState(examTimeExpired = true, selected = setOf("o1"))
         assertTrue(locked.optionsLocked)
         assertFalse(locked.copy(submitted = true).optionsLocked)
     }
@@ -196,13 +217,14 @@ class NewFeaturesTest {
             title = "延时练习",
             subtitle = "",
             questions = chapter,
-            options = PracticeOptions(answerMode = AnswerMode.DEFERRED, timerSeconds = 10, endless = true, autoNextOnSelect = true),
+            options = PracticeOptions(answerMode = AnswerMode.DEFERRED, timerSeconds = 10, endless = true, autoNextOnSelect = true, totalTimeMinutes = 90),
             pool = chapter,
         )!!
         assertEquals(AnswerMode.DEFERRED, deferred.answerMode)
         assertEquals(10, deferred.timerSeconds)
         assertTrue(deferred.endless)
         assertTrue(deferred.autoNextOnSelect)
+        assertEquals(90, deferred.totalTimeMinutes)
         repo.saveSessionDraft(deferred.id, 0, first.uid, first.answer)
         repo.skipSessionQuestion(deferred.id, 1, chapter[1].uid)
         repo.recordAnswer(
@@ -261,5 +283,6 @@ class NewFeaturesTest {
         assertEquals(2, repo.data.value.progress[first.uid]?.correctCount)
         assertTrue(first.uid in repo.data.value.favorites)
         assertTrue(repo.data.value.sessions.any { it.autoNextOnSelect })
+        assertTrue(repo.data.value.sessions.any { it.totalTimeMinutes == 90 })
     }
 }

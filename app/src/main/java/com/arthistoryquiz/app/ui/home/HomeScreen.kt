@@ -29,12 +29,14 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,15 +55,21 @@ import androidx.compose.ui.unit.sp
 import com.arthistoryquiz.app.data.model.AnswerMode
 import com.arthistoryquiz.app.data.model.BankData
 import com.arthistoryquiz.app.data.model.ExamType
+import com.arthistoryquiz.app.data.model.KnowledgePoint
 import com.arthistoryquiz.app.data.model.PracticeOptions
+import com.arthistoryquiz.app.data.model.PracticePreset
 import com.arthistoryquiz.app.data.model.PracticeScope
 import com.arthistoryquiz.app.data.model.PracticeSession
 import com.arthistoryquiz.app.data.model.ScopeKind
 import com.arthistoryquiz.app.data.model.UserSettings
 import com.arthistoryquiz.app.domain.PracticePlanner
+import com.arthistoryquiz.app.domain.DailyKnowledgePlanner
 import com.arthistoryquiz.app.domain.StatsCalculator
 import com.arthistoryquiz.app.ui.components.ArtButton
 import com.arthistoryquiz.app.ui.components.ArtButtonStyle
+import com.arthistoryquiz.app.ui.components.ArtBottomSheet
+import com.arthistoryquiz.app.ui.components.ArtSwitch
+import com.arthistoryquiz.app.ui.components.ArtIconButton
 import com.arthistoryquiz.app.ui.components.ArtworkImage
 import com.arthistoryquiz.app.ui.components.CollapsingHeader
 import com.arthistoryquiz.app.ui.components.SystemBackground
@@ -77,6 +85,7 @@ import com.arthistoryquiz.app.ui.components.MasteryRing
 import com.arthistoryquiz.app.ui.components.PillTag
 import com.arthistoryquiz.app.ui.components.PracticeSetupSheet
 import com.arthistoryquiz.app.ui.components.SectionHeader
+import com.arthistoryquiz.app.ui.components.SheetHeader
 import com.arthistoryquiz.app.ui.components.shortUnitTitle
 import com.arthistoryquiz.app.ui.components.statusBarTopPadding
 import com.arthistoryquiz.app.ui.components.navigationBarBottomPadding
@@ -86,26 +95,31 @@ import com.arthistoryquiz.app.ui.theme.ArtTheme
 import com.arthistoryquiz.app.ui.theme.ArtType
 import com.arthistoryquiz.app.ui.theme.ButtonSize
 import java.time.Instant
+import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 @Composable
 fun HomeScreen(
     data: BankData,
     settings: UserSettings,
     onStartPractice: (PracticeScope, Int?, Boolean, PracticeOptions) -> Unit,
+    onSavePracticePreset: (String, PracticePreset) -> Unit,
     onResumePractice: (String) -> Unit,
     onOpenBook: (String) -> Unit,
     onOpenLibrary: (Int) -> Unit,
     onOpenRecords: () -> Unit,
     onOpenCustomPractice: () -> Unit,
+    onSetDailyKnowledgeBooks: (Set<String>) -> Unit,
     onMessage: (String) -> Unit,
 ) {
-    val defaultOptions = PracticeOptions(
-        answerMode = settings.defaultAnswerMode,
-        timerSeconds = if (settings.defaultAnswerMode == AnswerMode.RECITE) 0 else settings.timerSeconds,
-        endless = false,
+    val defaultPreset = PracticePreset(
+        count = 20,
+        shuffle = true,
+        options = PracticeOptions(answerMode = AnswerMode.DEFERRED, timerSeconds = 0, endless = false, autoNextOnSelect = false, totalTimeMinutes = 0),
     )
     val colors = ArtTheme.colors
     val today = LocalDate.now()
@@ -113,15 +127,34 @@ fun HomeScreen(
         StatsCalculator.compute(data, today)
     }
     val activeSession = data.activeSession
-    val dailyQuestion = remember(data.questions, today) { PracticePlanner.dailyQuestion(data, today) }
-    val dailyDone = remember(data.attempts, today) {
-        data.attempts.any {
-            it.mode == ScopeKind.DAILY.name &&
-                Instant.ofEpochMilli(it.answeredAt).atZone(ZoneId.systemDefault()).toLocalDate() == today
-        }
+    var dailyNow by remember { mutableStateOf(ZonedDateTime.now()) }
+    val dailyCycle = DailyKnowledgePlanner.cycleDate(dailyNow)
+    val dailyKnowledge = remember(data.knowledgePoints, settings.dailyKnowledgeBookIds, dailyCycle) {
+        DailyKnowledgePlanner.select(data, settings.dailyKnowledgeBookIds, dailyNow)
     }
     var setupScope by remember { mutableStateOf<PracticeScope?>(null) }
+    var showDailySourceSheet by remember { mutableStateOf(false) }
     val headerState = rememberCollapsingHeaderState()
+    LaunchedEffect(Unit) {
+        while (true) {
+            val now = ZonedDateTime.now()
+            var refresh = now.toLocalDate().atTime(DailyKnowledgePlanner.RefreshHour, 0).atZone(now.zone)
+            if (!refresh.isAfter(now)) refresh = refresh.plusDays(1)
+            delay(Duration.between(now, refresh).toMillis().coerceAtLeast(1_000L) + 250L)
+            dailyNow = ZonedDateTime.now()
+        }
+    }
+
+    fun presetFor(scope: PracticeScope): PracticePreset = settings.practicePresets[scope.presetKey()] ?: defaultPreset
+
+    fun startWithPreset(scope: PracticeScope) {
+        val preset = presetFor(scope)
+        onStartPractice(scope, preset.count, preset.shuffle, preset.options)
+    }
+
+    fun startOrConfigure(scope: PracticeScope, forceConfigure: Boolean = false) {
+        if (forceConfigure || scope.presetKey() !in settings.practicePresets) setupScope = scope else startWithPreset(scope)
+    }
 
     SystemBackground(modifier = Modifier.collapsingHeaderScroll(headerState)) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -130,7 +163,7 @@ fun HomeScreen(
                 contentPadding = PaddingValues(
                     start = 20.dp,
                     end = 20.dp,
-                    top = statusBarTopPadding() + 124.dp,
+                    top = statusBarTopPadding() + 112.dp,
                     bottom = navigationBarBottomPadding() + 104.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(0.dp),
@@ -151,17 +184,21 @@ fun HomeScreen(
                             if (data.questions.isEmpty()) {
                                 onMessage("题库暂时为空，请先导入书目包")
                             } else {
-                                onStartPractice(
+                                startOrConfigure(
                                     PracticeScope(
                                         kind = ScopeKind.RANDOM,
                                         title = "随机练习",
                                         subtitle = "从全部题库随机抽题",
                                     ),
-                                    10,
-                                    true,
-                                    defaultOptions,
                                 )
                             }
+                        },
+                        onSettings = {
+                            setupScope = PracticeScope(
+                                kind = ScopeKind.RANDOM,
+                                title = "随机练习",
+                                subtitle = "从全部题库随机抽题",
+                            )
                         },
                     )
                 }
@@ -179,6 +216,13 @@ fun HomeScreen(
                             color = colors.accent,
                             modifier = Modifier.weight(1f),
                             onClick = {
+                                startOrConfigure(PracticeScope(
+                                    kind = ScopeKind.RANDOM,
+                                    title = "随机练习",
+                                    subtitle = "从全部题库随机抽题",
+                                ))
+                            },
+                            onSettings = {
                                 setupScope = PracticeScope(
                                     kind = ScopeKind.RANDOM,
                                     title = "随机练习",
@@ -193,7 +237,14 @@ fun HomeScreen(
                             color = colors.red,
                             modifier = Modifier.weight(1f),
                             onClick = {
-                                if (stats.wrongCount == 0) onMessage("暂无错题，继续保持！") else setupScope = PracticeScope(
+                                if (stats.wrongCount == 0) onMessage("暂无错题，继续保持！") else startOrConfigure(PracticeScope(
+                                    kind = ScopeKind.WRONG,
+                                    title = "错题重做",
+                                    subtitle = "重做最近一次答错的题目",
+                                ))
+                            },
+                            onSettings = {
+                                setupScope = PracticeScope(
                                     kind = ScopeKind.WRONG,
                                     title = "错题重做",
                                     subtitle = "重做最近一次答错的题目",
@@ -209,7 +260,14 @@ fun HomeScreen(
                             color = colors.orange,
                             modifier = Modifier.weight(1f),
                             onClick = {
-                                if (stats.favoriteCount == 0) onMessage("还没有收藏题目，可在答题页点星标收藏") else setupScope = PracticeScope(
+                                if (stats.favoriteCount == 0) onMessage("还没有收藏题目，可在答题页点星标收藏") else startOrConfigure(PracticeScope(
+                                    kind = ScopeKind.FAVORITES,
+                                    title = "收藏练习",
+                                    subtitle = "集中练习已收藏的题目",
+                                ))
+                            },
+                            onSettings = {
+                                setupScope = PracticeScope(
                                     kind = ScopeKind.FAVORITES,
                                     title = "收藏练习",
                                     subtitle = "集中练习已收藏的题目",
@@ -228,33 +286,22 @@ fun HomeScreen(
                 }
             }
 
-            if (dailyQuestion != null) {
+            if (dailyKnowledge != null) {
                 item { Spacer(Modifier.height(26.dp)) }
                 item {
-                    SectionHeader(title = "每日一题", subtitle = "每天一道精选作品题，以图证史")
+                    SectionHeader(
+                        title = "每日知识了解",
+                        subtitle = if (settings.dailyKnowledgeBookIds.isEmpty()) "全部书目 · 每日 06:00 刷新" else "已选 ${settings.dailyKnowledgeBookIds.size} 本书 · 每日 06:00 刷新",
+                        actionText = "设置来源",
+                        onAction = { showDailySourceSheet = true },
+                    )
                 }
                 item { Spacer(Modifier.height(10.dp)) }
                 item {
-                    DailyQuestionCard(
+                    DailyKnowledgeCard(
                         data = data,
-                        questionUid = dailyQuestion.uid,
-                        done = dailyDone,
-                        onClick = {
-                            onStartPractice(
-                                PracticeScope(
-                                    kind = ScopeKind.DAILY,
-                                    title = "每日一题 · ${today.monthValue}月${today.dayOfMonth}日",
-                                    subtitle = "每天一道精选作品题",
-                                ),
-                                1,
-                                false,
-                                PracticeOptions(
-                                    answerMode = AnswerMode.IMMEDIATE,
-                                    timerSeconds = settings.timerSeconds,
-                                    endless = false,
-                                ),
-                            )
-                        },
+                        knowledgePoint = dailyKnowledge,
+                        onClick = { onOpenBook(dailyKnowledge.bookId) },
                     )
                 }
             }
@@ -278,21 +325,45 @@ fun HomeScreen(
                         val tone = examTone(exam)
                         val count = data.questions.count { exam in it.examTypes }
                         GlassCard(
-                            onClick = {
-                                setupScope = PracticeScope(
-                                    kind = ScopeKind.EXAM,
-                                    id = exam.key,
-                                    title = exam.label,
-                                    subtitle = "${exam.shortLabel}专项 · 共 $count 题",
-                                )
-                            },
+                            onClick = if (exam.isOpen) {
+                                {
+                                    startOrConfigure(
+                                        PracticeScope(
+                                            kind = ScopeKind.EXAM,
+                                            id = exam.key,
+                                            title = exam.label,
+                                            subtitle = "${exam.shortLabel}专项 · 共 $count 题",
+                                        ),
+                                    )
+                                }
+                            } else null,
                             modifier = Modifier.width(148.dp),
                             shape = ArtShapes.cardSmall,
                             elevation = 10.dp,
                             padding = PaddingValues(14.dp),
                         ) {
-                            IconTile(color = tone, size = 36.dp, shape = RoundedCornerShape(12.dp)) {
-                                Icon(examIcon(exam), contentDescription = null, tint = tone, modifier = Modifier.size(19.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconTile(color = tone, size = 36.dp, shape = RoundedCornerShape(12.dp)) {
+                                    Icon(examIcon(exam), contentDescription = null, tint = tone, modifier = Modifier.size(19.dp))
+                                }
+                                Spacer(Modifier.weight(1f))
+                                if (exam.isOpen) {
+                                    ArtIconButton(
+                                        icon = Icons.Rounded.Settings,
+                                        contentDescription = "${exam.label}设置",
+                                        onClick = {
+                                            setupScope = PracticeScope(
+                                                kind = ScopeKind.EXAM,
+                                                id = exam.key,
+                                                title = exam.label,
+                                                subtitle = "${exam.shortLabel}专项 · 共 $count 题",
+                                            )
+                                        },
+                                        style = ArtButtonStyle.GLASS,
+                                        size = 30.dp,
+                                        iconSize = 15.dp,
+                                    )
+                                }
                             }
                             Spacer(Modifier.height(10.dp))
                             Text(
@@ -303,7 +374,11 @@ fun HomeScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Spacer(Modifier.height(3.dp))
-                            Text("$count 道题", style = ArtType.Caption1Medium, color = colors.labelSecondary)
+                            Text(
+                                text = if (exam.isOpen) "$count 道题" else "暂未开放",
+                                style = ArtType.Caption1Medium,
+                                color = if (exam.isOpen) colors.labelSecondary else colors.labelTertiary,
+                            )
                         }
                     }
                 }
@@ -357,7 +432,6 @@ fun HomeScreen(
             }
             CollapsingHeader(
                 title = "艺术史刷题",
-                eyebrow = "ART HISTORY QUIZ",
                 subtitle = "以图证史 · 以书为据",
                 progress = headerState.progress,
                 modifier = Modifier.align(Alignment.TopCenter),
@@ -378,13 +452,18 @@ fun HomeScreen(
     }
 
     setupScope?.let { scope ->
+        val initialPreset = settings.practicePresets[scope.presetKey()] ?: defaultPreset
         PracticeSetupSheet(
             scope = scope,
             data = data,
-            defaultAnswerMode = settings.defaultAnswerMode,
-            defaultTimerSeconds = settings.timerSeconds,
+            defaultAnswerMode = initialPreset.options.answerMode,
+            defaultTimerSeconds = initialPreset.options.timerSeconds,
+            defaultCount = initialPreset.count,
+            defaultShuffle = initialPreset.shuffle,
+            defaultTotalTimeMinutes = initialPreset.options.totalTimeMinutes,
             onDismiss = { setupScope = null },
             onStart = { count, shuffle, options ->
+                onSavePracticePreset(scope.presetKey(), PracticePreset(count, shuffle, options))
                 setupScope = null
                 onStartPractice(scope, count, shuffle, options)
             },
@@ -393,6 +472,56 @@ fun HomeScreen(
                 onOpenCustomPractice()
             },
             onBlockedMessage = onMessage,
+        )
+    }
+    if (showDailySourceSheet) {
+        DailyKnowledgeSourceSheet(
+            data = data,
+            selectedBookIds = settings.dailyKnowledgeBookIds,
+            onDismiss = { showDailySourceSheet = false },
+            onSave = { ids ->
+                onSetDailyKnowledgeBooks(ids)
+                showDailySourceSheet = false
+            },
+        )
+    }
+}
+
+@Composable
+private fun DailyKnowledgeSourceSheet(
+    data: BankData,
+    selectedBookIds: Set<String>,
+    onDismiss: () -> Unit,
+    onSave: (Set<String>) -> Unit,
+) {
+    val colors = ArtTheme.colors
+    val allIds = data.books.map { it.id }.toSet()
+    val current = selectedBookIds.intersect(allIds).ifEmpty { allIds }
+    var selection by remember(selectedBookIds, allIds) { mutableStateOf(current) }
+    ArtBottomSheet(onDismissRequest = onDismiss, scrollable = true) {
+        SheetHeader(title = "每日知识来源", subtitle = "选择参与每日随机了解的书目")
+        data.books.forEach { book ->
+            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(book.title, style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.labelPrimary)
+                    Text("${data.knowledgePointsOfBook(book.id).size} 个知识点", style = ArtType.Caption1, color = colors.labelSecondary)
+                }
+                ArtSwitch(
+                    checked = book.id in selection,
+                    onCheckedChange = { checked ->
+                        val next = if (checked) selection + book.id else selection - book.id
+                        if (next.isNotEmpty()) selection = next
+                    },
+                )
+            }
+            if (book != data.books.last()) GlassDivider(inset = 0.dp)
+        }
+        Spacer(Modifier.height(16.dp))
+        ArtButton(
+            text = "保存来源",
+            onClick = { onSave(if (selection == allIds) emptySet() else selection) },
+            modifier = Modifier.fillMaxWidth(),
+            size = ButtonSize.MEDIUM,
         )
     }
 }
@@ -430,6 +559,7 @@ private fun GoalHero(
     goal: Int,
     todayCount: Int,
     onStart: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     val colors = ArtTheme.colors
     val fraction = (todayCount.toFloat() / goal.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
@@ -468,13 +598,23 @@ private fun GoalHero(
                     color = colors.labelSecondary,
                 )
                 Spacer(Modifier.height(14.dp))
-                ArtButton(
-                    text = "开始刷题",
-                    onClick = onStart,
-                    icon = Icons.Rounded.PlayArrow,
-                    style = ArtButtonStyle.PRIMARY,
-                    size = ButtonSize.MEDIUM,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ArtButton(
+                        text = "开始刷题",
+                        onClick = onStart,
+                        icon = Icons.Rounded.PlayArrow,
+                        style = ArtButtonStyle.PRIMARY,
+                        size = ButtonSize.MEDIUM,
+                    )
+                    ArtIconButton(
+                        icon = Icons.Rounded.Settings,
+                        contentDescription = "今日学习设置",
+                        onClick = onSettings,
+                        style = ArtButtonStyle.GLASS,
+                        size = 40.dp,
+                        iconSize = 18.dp,
+                    )
+                }
             }
             Spacer(Modifier.width(10.dp))
             MasteryRing(
@@ -570,6 +710,7 @@ private fun QuickActionCard(
     color: Color,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
+    onSettings: (() -> Unit)? = null,
 ) {
     val colors = ArtTheme.colors
     GlassCard(
@@ -600,52 +741,67 @@ private fun QuickActionCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            if (onSettings != null) {
+                ArtIconButton(
+                    icon = Icons.Rounded.Settings,
+                    contentDescription = "$title 设置",
+                    onClick = onSettings,
+                    style = ArtButtonStyle.GLASS,
+                    size = 30.dp,
+                    iconSize = 15.dp,
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun DailyQuestionCard(
+private fun DailyKnowledgeCard(
     data: BankData,
-    questionUid: String,
-    done: Boolean,
+    knowledgePoint: KnowledgePoint,
     onClick: () -> Unit,
 ) {
     val colors = ArtTheme.colors
-    val question = data.questions.firstOrNull { it.uid == questionUid } ?: return
-    val book = data.bookById(question.bookId)
-    val unit = data.unitById(question.bookId, question.unitId)
+    val book = data.bookById(knowledgePoint.bookId)
     GlassCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         elevation = 14.dp,
         padding = PaddingValues(0.dp),
     ) {
-        question.image?.let { image ->
-            ArtworkImage(
-                bookId = question.bookId,
-                image = image,
-                modifier = Modifier.fillMaxWidth().aspectRatio(1.72f),
-                shape = RectangleShape,
-            )
-        }
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                PillTag(text = "每日一题", color = colors.accent)
-                if (done) PillTag(text = "今日已完成", color = colors.green, icon = Icons.Rounded.Check) else PillTag(text = "今日待作答", color = colors.orange)
+                PillTag(text = knowledgePoint.importance, color = colors.accent)
+                PillTag(text = "难度 ${knowledgePoint.effectiveDifficulty}", color = if (knowledgePoint.priority >= 3) colors.red else colors.orange)
             }
             Spacer(Modifier.height(10.dp))
             Text(
-                text = question.stem,
+                text = knowledgePoint.title,
                 style = ArtType.Headline,
                 color = colors.labelPrimary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(8.dp))
+            if (knowledgePoint.summary.isNotBlank()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = knowledgePoint.summary,
+                    style = ArtType.Subheadline,
+                    color = colors.labelSecondary,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (knowledgePoint.keywords.isNotEmpty()) {
+                Spacer(Modifier.height(9.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    knowledgePoint.keywords.take(3).forEach { keyword -> PillTag(text = "#$keyword", color = colors.labelSecondary) }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = listOfNotNull(book?.let { "《${it.title}》" }, unit?.let { shortUnitTitle(it.title) }).joinToString(" · "),
+                    text = listOfNotNull(book?.let { "《${it.title}》" }, knowledgePoint.path.takeLast(1).firstOrNull()).joinToString(" · "),
                     style = ArtType.Footnote,
                     color = colors.labelSecondary,
                     maxLines = 1,
@@ -654,7 +810,7 @@ private fun DailyQuestionCard(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = if (done) "回顾" else "作答",
+                    text = "查看",
                     style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = colors.accent,
                 )

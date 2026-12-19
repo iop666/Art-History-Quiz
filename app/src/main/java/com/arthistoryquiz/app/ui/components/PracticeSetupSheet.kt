@@ -56,16 +56,21 @@ fun PracticeSetupSheet(
     data: BankData,
     onDismiss: () -> Unit,
     onStart: (count: Int?, shuffle: Boolean, options: PracticeOptions) -> Unit,
-    defaultAnswerMode: AnswerMode = AnswerMode.IMMEDIATE,
-    defaultTimerSeconds: Int = 15,
+    defaultAnswerMode: AnswerMode = AnswerMode.DEFERRED,
+    defaultTimerSeconds: Int = 0,
+    defaultCount: Int? = 20,
+    defaultShuffle: Boolean = true,
+    defaultTotalTimeMinutes: Int = 0,
     onOpenCustomBuilder: (() -> Unit)? = null,
     onBlockedMessage: ((String) -> Unit)? = null,
 ) {
     val colors = ArtTheme.colors
     val total = remember(scope, data) { PracticePlanner.countQuestions(data, scope) }
     val options = remember(total) { countOptions(total) }
-    var countIndex by remember(scope, total) { mutableIntStateOf(0) }
-    var orderIndex by remember(scope) { mutableIntStateOf(0) }
+    var countIndex by remember(scope, total, defaultCount) {
+        mutableIntStateOf(options.indices.firstOrNull { options[it].value == defaultCount } ?: 0)
+    }
+    var orderIndex by remember(scope, defaultShuffle) { mutableIntStateOf(if (defaultShuffle) 0 else 1) }
     var answerMode by remember(defaultAnswerMode) { mutableStateOf(defaultAnswerMode) }
     val timerChoices = remember(defaultTimerSeconds) {
         (listOf(0, 10, 15, 30, 60) + defaultTimerSeconds.coerceIn(0, 300)).distinct()
@@ -74,13 +79,15 @@ fun PracticeSetupSheet(
     var timerSeconds by remember(defaultTimerSeconds) {
         mutableIntStateOf(defaultTimerSeconds.coerceIn(0, 300))
     }
+    var timerInput by remember(defaultTimerSeconds) { mutableStateOf(defaultTimerSeconds.coerceIn(0, 300).toString()) }
+    var totalMinutesInput by remember(scope, defaultTotalTimeMinutes) { mutableStateOf(defaultTotalTimeMinutes.coerceIn(0, 600).toString()) }
     var endless by remember(scope) { mutableStateOf(false) }
     var autoNextOnSelect by remember(scope) { mutableStateOf(false) }
     val selectedOption = options.getOrNull(countIndex.coerceIn(0, options.lastIndex)) ?: CountOption("全部 $total 题", null)
     val bookCount = remember(scope, data) {
         PracticePlanner.filterQuestions(data, scope).map { it.bookId }.distinct().size
     }
-    val canEndless = answerMode != AnswerMode.RECITE && scope.kind != ScopeKind.DAILY
+    val canEndless = answerMode != AnswerMode.RECITE
     val modeIndex = answerMode.ordinal
 
     ArtBottomSheet(onDismissRequest = onDismiss, scrollable = true) {
@@ -167,11 +174,42 @@ fun PracticeSetupSheet(
             SegmentedControl(
                 items = timerChoices.map { if (it == 0) "关闭" else "${it}秒" },
                 selectedIndex = choiceIndex,
-                onSelect = { timerSeconds = timerChoices[it] },
+                onSelect = {
+                    timerSeconds = timerChoices[it]
+                    timerInput = timerSeconds.toString()
+                },
             )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("每题提示秒数", style = ArtType.Caption1Medium, color = colors.labelSecondary)
+                    Spacer(Modifier.height(5.dp))
+                    ArtNumberField(
+                        value = timerInput,
+                        onValueChange = {
+                            timerInput = it
+                            timerSeconds = it.toIntOrNull()?.coerceIn(0, 300) ?: 0
+                        },
+                        suffix = "秒",
+                        placeholder = "0",
+                        maxDigits = 3,
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("整卷时间", style = ArtType.Caption1Medium, color = colors.labelSecondary)
+                    Spacer(Modifier.height(5.dp))
+                    ArtNumberField(
+                        value = totalMinutesInput,
+                        onValueChange = { totalMinutesInput = it },
+                        suffix = "分钟",
+                        placeholder = "0",
+                        maxDigits = 3,
+                    )
+                }
+            }
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "超时未选定任何选项时，底部会提示并可跳过当前题目；跳过的题不计入答对。",
+                text = "每题倒计时只作提示，不禁止继续选择；整卷时间填 0 表示不限时，时间到后统一收卷。",
                 style = ArtType.Footnote,
                 color = colors.labelSecondary,
                 modifier = Modifier.padding(horizontal = 4.dp),
@@ -241,6 +279,7 @@ fun PracticeSetupSheet(
                             timerSeconds = if (answerMode == AnswerMode.RECITE) 0 else timerSeconds,
                             endless = endless && canEndless,
                             autoNextOnSelect = autoNextOnSelect && answerMode != AnswerMode.RECITE,
+                            totalTimeMinutes = totalMinutesInput.toIntOrNull()?.coerceIn(0, 600) ?: 0,
                         ),
                     )
                 }

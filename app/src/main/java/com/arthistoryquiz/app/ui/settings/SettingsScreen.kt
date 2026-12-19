@@ -104,7 +104,7 @@ fun SettingsScreen(
                 contentPadding = PaddingValues(
                     start = 20.dp,
                     end = 20.dp,
-                    top = statusBarTopPadding() + 124.dp,
+                    top = statusBarTopPadding() + 112.dp,
                     bottom = navigationBarBottomPadding() + 104.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -376,7 +376,6 @@ fun SettingsScreen(
             }
             CollapsingHeader(
                 title = "设置",
-                eyebrow = "SETTINGS",
                 subtitle = "外观、练习与题库数据",
                 progress = headerState.progress,
                 modifier = Modifier.align(Alignment.TopCenter),

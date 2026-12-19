@@ -87,6 +87,10 @@ fun questionTypeColor(type: QuestionType): Long = when (type) {
     QuestionType.SINGLE -> 0xFF0088FF
     QuestionType.MULTIPLE -> 0xFFCB30E0
     QuestionType.TRUE_FALSE -> 0xFFFF8D28
+    QuestionType.FILL_BLANK -> 0xFF00B8AA
+    QuestionType.TERM_DEFINITION -> 0xFF6161F5
+    QuestionType.SHORT_ANSWER -> 0xFF1FAE5A
+    QuestionType.ESSAY -> 0xFFFF2D55
 }
 
 @OptIn(ExperimentalLayoutApi::class)

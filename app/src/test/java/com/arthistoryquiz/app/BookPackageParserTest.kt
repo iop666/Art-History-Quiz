@@ -170,6 +170,18 @@ class BookPackageParserTest {
     }
 
     @Test
+    fun `subjective question keeps reference answer and scoring points`() {
+        val json = minimalPackage(type = "essay", answer = "[]").replace(
+            "\"difficulty\": 1,",
+            "\"referenceAnswer\":\"参考论述\",\"scoringPoints\":[\"背景\",\"影响\"],\"difficulty\":1,",
+        )
+        val question = BookPackageParser.parse(json).questions.single()
+        assertEquals(QuestionType.ESSAY, question.type)
+        assertEquals("参考论述", question.referenceAnswer)
+        assertEquals(listOf("背景", "影响"), question.scoringPoints)
+    }
+
+    @Test
     fun `unknown unit and unknown exam type are rejected together`() {
         val json = minimalPackage(unitId = "missing-unit", examTypes = """["postgraduate","unknown_exam"]""")
         val error = runCatching { BookPackageParser.parse(json) }.exceptionOrNull()

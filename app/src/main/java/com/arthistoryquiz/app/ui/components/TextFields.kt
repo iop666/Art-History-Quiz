@@ -149,3 +149,25 @@ fun ArtSearchField(
         } else null,
     )
 }
+
+@Composable
+fun ArtNumberField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    suffix: String,
+    modifier: Modifier = Modifier,
+    placeholder: String = "0",
+    maxDigits: Int = 4,
+) {
+    val colors = ArtTheme.colors
+    ArtTextField(
+        value = value,
+        onValueChange = { raw -> onValueChange(raw.filter(Char::isDigit).take(maxDigits)) },
+        modifier = modifier,
+        placeholder = placeholder,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+        trailingIcon = {
+            Text(suffix, style = ArtType.Footnote, color = colors.labelSecondary)
+        },
+    )
+}

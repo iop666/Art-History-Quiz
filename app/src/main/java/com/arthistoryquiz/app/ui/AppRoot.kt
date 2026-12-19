@@ -260,6 +260,7 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                             data = data,
                             settings = settings,
                             onStartPractice = ::startPractice,
+                            onSavePracticePreset = { key, preset -> scope.launch { container.settingsRepository.setPracticePreset(key, preset) } },
                             onResumePractice = { sessionId -> navController.navigate(Routes.practice(sessionId)) },
                             onOpenBook = { bookId -> navController.navigate(Routes.book(bookId)) },
                             onOpenLibrary = { tab ->
@@ -268,6 +269,7 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                             },
                             onOpenRecords = { navigateTop(Routes.RECORDS) },
                             onOpenCustomPractice = ::openCustomPractice,
+                            onSetDailyKnowledgeBooks = { ids -> scope.launch { container.settingsRepository.setDailyKnowledgeBooks(ids) } },
                             onMessage = container::showMessage,
                         )
                     }

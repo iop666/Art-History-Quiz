@@ -81,6 +81,9 @@ import com.arthistoryquiz.app.ui.components.MetricBlock
 import com.arthistoryquiz.app.ui.components.PillTag
 import com.arthistoryquiz.app.ui.components.PracticeSetupSheet
 import com.arthistoryquiz.app.ui.components.QuestionDetailSheet
+import com.arthistoryquiz.app.ui.components.QuestionFilterBar
+import com.arthistoryquiz.app.ui.components.QuestionFilterSelection
+import com.arthistoryquiz.app.ui.components.filterQuestions
 import com.arthistoryquiz.app.ui.components.rememberCollapsingHeaderState
 import com.arthistoryquiz.app.ui.components.SectionHeader
 import com.arthistoryquiz.app.ui.components.WeeklyBarChart
@@ -141,7 +144,6 @@ fun RecordsScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             CollapsingHeader(
                 title = "记录",
-                eyebrow = "PROGRESS",
                 subtitle = "每一次作答，都在留下可追溯的痕迹",
                 progress = headerState.progress,
                 trailing = {
@@ -605,6 +607,8 @@ private fun WrongTab(
         data.questions.filter { data.progress[it.uid]?.isWrong == true }
             .sortedByDescending { data.progress[it.uid]?.lastAnsweredAt ?: 0L }
     }
+    var filter by remember { mutableStateOf(QuestionFilterSelection()) }
+    val visible = remember(wrong, filter) { filterQuestions(wrong, data, filter) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding,
@@ -622,6 +626,11 @@ private fun WrongTab(
             }
         } else {
             item {
+                GlassCard(modifier = Modifier.fillMaxWidth(), elevation = 8.dp, padding = PaddingValues(14.dp)) {
+                    QuestionFilterBar(data = data, selection = filter, resultCount = visible.size, onSelectionChange = { filter = it })
+                }
+            }
+            item {
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     elevation = 12.dp,
@@ -635,7 +644,7 @@ private fun WrongTab(
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("${wrong.size} 道错题待巩固", style = ArtType.Headline, color = colors.labelPrimary)
+                            Text("${visible.size} 道错题待巩固", style = ArtType.Headline, color = colors.labelPrimary)
                             Spacer(Modifier.height(2.dp))
                             Text("按最近答错时间排序 · 答对后自动移出", style = ArtType.Caption1, color = colors.labelSecondary)
                         }
@@ -651,8 +660,13 @@ private fun WrongTab(
                     )
                 }
             }
-            items(wrong.size, key = { wrong[it].uid }) { index ->
-                val q = wrong[index]
+            if (visible.isEmpty()) {
+                item {
+                    Text("当前筛选下没有错题，可切换书目目录或知识点模块。", style = ArtType.Footnote, color = colors.labelSecondary, modifier = Modifier.padding(vertical = 12.dp))
+                }
+            }
+            items(visible.size, key = { visible[it].uid }) { index ->
+                val q = visible[index]
                 val progress = data.progress[q.uid]
                 QuestionListCard(
                     question = q,
@@ -679,6 +693,8 @@ private fun FavoritesTab(
         data.questions.filter { it.uid in data.favorites }
             .sortedByDescending { data.favoriteTimes[it.uid] ?: 0L }
     }
+    var filter by remember { mutableStateOf(QuestionFilterSelection()) }
+    val visible = remember(favorites, filter) { filterQuestions(favorites, data, filter) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding,
@@ -696,6 +712,11 @@ private fun FavoritesTab(
             }
         } else {
             item {
+                GlassCard(modifier = Modifier.fillMaxWidth(), elevation = 8.dp, padding = PaddingValues(14.dp)) {
+                    QuestionFilterBar(data = data, selection = filter, resultCount = visible.size, onSelectionChange = { filter = it })
+                }
+            }
+            item {
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     elevation = 12.dp,
@@ -709,7 +730,7 @@ private fun FavoritesTab(
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("已收藏 ${favorites.size} 道题", style = ArtType.Headline, color = colors.labelPrimary)
+                            Text("已收藏 ${visible.size} 道题", style = ArtType.Headline, color = colors.labelPrimary)
                             Spacer(Modifier.height(2.dp))
                             Text("点击题目查看解析与书目依据", style = ArtType.Caption1, color = colors.labelSecondary)
                         }
@@ -725,8 +746,13 @@ private fun FavoritesTab(
                     )
                 }
             }
-            items(favorites.size, key = { favorites[it].uid }) { index ->
-                val q = favorites[index]
+            if (visible.isEmpty()) {
+                item {
+                    Text("当前筛选下没有收藏题目。", style = ArtType.Footnote, color = colors.labelSecondary, modifier = Modifier.padding(vertical = 12.dp))
+                }
+            }
+            items(visible.size, key = { visible[it].uid }) { index ->
+                val q = visible[index]
                 val progress = data.progress[q.uid]
                 QuestionListCard(
                     question = q,

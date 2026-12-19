@@ -88,6 +88,8 @@ class PracticeFlowTest {
         waitText("出题顺序")
         shot("10-practice-setup")
         clickText("顺序练习")
+        val scrollables = rule.onAllNodes(hasScrollAction())
+        scrollables[scrollables.fetchSemanticsNodes().lastIndex].performScrollToNode(hasText("开始练习 · 10 题"))
         clickText("开始练习 · 10 题")
 
         waitText("第 1 / 10 题", substring = true, timeout = 20_000)

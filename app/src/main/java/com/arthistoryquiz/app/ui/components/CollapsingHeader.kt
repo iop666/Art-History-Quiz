@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -24,14 +25,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
-import androidx.compose.ui.unit.sp
 import com.arthistoryquiz.app.ui.theme.ArtTheme
 import com.arthistoryquiz.app.ui.theme.ArtType
 import kotlinx.coroutines.CoroutineScope
@@ -85,35 +84,30 @@ fun CollapsingHeader(
     title: String,
     progress: Float,
     modifier: Modifier = Modifier,
-    eyebrow: String? = null,
     subtitle: String? = null,
+    leading: (@Composable () -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val colors = ArtTheme.colors
     val collapsed = progress.coerceIn(0f, 1f)
-    val headerHeight = lerp(112.dp, 54.dp, collapsed)
+    val headerHeight = lerp(96.dp, 52.dp, collapsed)
     val detailsAlpha = (1f - collapsed * 1.35f).coerceIn(0f, 1f)
-    Box(modifier = modifier.fillMaxWidth()) {
-        Column(
+    Column(modifier = modifier.fillMaxWidth().background(colors.background)) {
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(colors.background.copy(alpha = (collapsed * 2.5f).coerceIn(0f, 1f)))
                 .statusBarsPadding()
                 .height(headerHeight)
                 .padding(horizontal = 20.dp, vertical = lerp(8.dp, 2.dp, collapsed)),
         ) {
-            if (!eyebrow.isNullOrBlank()) {
-                Text(
-                    text = eyebrow,
-                    style = ArtType.Eyebrow,
-                    color = colors.accent,
-                    modifier = Modifier.alpha(detailsAlpha),
-                )
-            }
             Row(
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (leading != null) {
+                    leading()
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = title,
@@ -134,19 +128,11 @@ fun CollapsingHeader(
                 Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), content = trailing)
             }
         }
-        if (collapsed > 0.01f) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(24.dp)
-                    .graphicsLayer { translationY = 10.dp.toPx() }
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(colors.background.copy(alpha = collapsed * 0.92f), colors.background.copy(alpha = 0f)),
-                        ),
-                    ),
-            )
-        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(18.dp)
+                .background(Brush.verticalGradient(listOf(colors.background, colors.background.copy(alpha = 0f)))),
+        )
     }
 }

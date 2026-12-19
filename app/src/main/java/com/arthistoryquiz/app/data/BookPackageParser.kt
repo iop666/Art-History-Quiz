@@ -290,7 +290,7 @@ object BookPackageParser {
         val typeKey = q.optString("type").trim()
         val type = QuestionType.fromKey(typeKey)
         if (type == null) {
-            errors += "$tag type 必须为 single / multiple / true_false"
+            errors += "$tag type 必须为 single / multiple / true_false / fill_blank / term_definition / short_answer / essay"
             valid = false
         }
 
@@ -304,13 +304,14 @@ object BookPackageParser {
         val options = mutableListOf<QuestionOption>()
         val optionIds = mutableSetOf<String>()
         val optArr = q.optJSONArray("options")
-        if (optArr == null || optArr.length() < 2) {
+        val requiresOptions = type?.isChoice == true
+        if (requiresOptions && (optArr == null || optArr.length() < 2)) {
             errors += "$tag options 至少需要 2 个选项"
             valid = false
-        } else if (optArr.length() > MAX_OPTIONS) {
+        } else if (optArr != null && optArr.length() > MAX_OPTIONS) {
             errors += "$tag options 最多 $MAX_OPTIONS 个选项"
             valid = false
-        } else {
+        } else if (optArr != null) {
             for (j in 0 until optArr.length()) {
                 val o = optArr.optJSONObject(j) ?: run { errors.add("$tag options[$j] 不是对象"); null } ?: continue
                 val id = o.optString("id").trim()
@@ -323,10 +324,10 @@ object BookPackageParser {
         }
 
         val answer = q.optJSONArray("answer").stringList().toSet()
-        if (answer.isEmpty()) {
+        if (requiresOptions && answer.isEmpty()) {
             errors += "$tag answer 不能为空"
             valid = false
-        } else if (!optionIds.containsAll(answer)) {
+        } else if (answer.isNotEmpty() && !optionIds.containsAll(answer)) {
             errors += "$tag answer 包含不存在的选项：${answer.filterNot { it in optionIds }.joinToString()}"
             valid = false
         } else if ((type == QuestionType.SINGLE || type == QuestionType.TRUE_FALSE) && answer.size != 1) {
@@ -334,6 +335,11 @@ object BookPackageParser {
             valid = false
         } else if (type == QuestionType.MULTIPLE && answer.size < 2) {
             errors += "$tag 多选题至少需要 2 个正确答案"
+            valid = false
+        }
+        val referenceAnswer = q.optString("referenceAnswer").trim().ifBlank { q.optString("answerText").trim() }
+        if (type != null && !type.isChoice && referenceAnswer.isBlank()) {
+            errors += "$tag ${type.label}必须提供 referenceAnswer"
             valid = false
         }
 
@@ -474,6 +480,8 @@ object BookPackageParser {
             tip = tip,
             difficultyIndex = difficultyIndex,
             variant = q.optString("variant").trim().ifBlank { "standard" },
+            referenceAnswer = referenceAnswer,
+            scoringPoints = q.optJSONArray("scoringPoints").stringList(),
         )
     }
 

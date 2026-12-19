@@ -52,7 +52,9 @@ import com.arthistoryquiz.app.ui.components.ArtAlertDialog
 import com.arthistoryquiz.app.ui.components.ArtButton
 import com.arthistoryquiz.app.ui.components.ArtButtonStyle
 import com.arthistoryquiz.app.ui.components.ArtIconButton
+import com.arthistoryquiz.app.ui.components.CollapsingHeader
 import com.arthistoryquiz.app.ui.components.SystemBackground
+import com.arthistoryquiz.app.ui.components.collapsingHeaderScroll
 import com.arthistoryquiz.app.ui.components.EmptyState
 import com.arthistoryquiz.app.ui.components.GlassCard
 import com.arthistoryquiz.app.ui.components.IconTile
@@ -63,6 +65,7 @@ import com.arthistoryquiz.app.ui.components.PracticeSetupSheet
 import com.arthistoryquiz.app.ui.components.SectionHeader
 import com.arthistoryquiz.app.ui.components.categoryTone
 import com.arthistoryquiz.app.ui.components.navigationBarBottomPadding
+import com.arthistoryquiz.app.ui.components.rememberCollapsingHeaderState
 import com.arthistoryquiz.app.ui.components.shortUnitTitle
 import com.arthistoryquiz.app.ui.components.statusBarTopPadding
 import com.arthistoryquiz.app.ui.theme.ArtShapes
@@ -88,8 +91,9 @@ fun BookDetailScreen(
     val book = data.bookById(bookId)
     var setupScope by remember { mutableStateOf<PracticeScope?>(null) }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    val headerState = rememberCollapsingHeaderState()
 
-    SystemBackground {
+    SystemBackground(modifier = Modifier.collapsingHeaderScroll(headerState)) {
         if (book == null) {
             Column(
                 modifier = Modifier
@@ -124,37 +128,40 @@ fun BookDetailScreen(
             val kps = data.knowledgePoints.filter { it.bookId == book.id }
             val bottomPad = navigationBarBottomPadding() + 34.dp
 
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = statusBarTopPadding() + 8.dp, bottom = bottomPad),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                CollapsingHeader(
+                    title = "书目详情",
+                    subtitle = book.title,
+                    progress = headerState.progress,
+                    leading = {
                         ArtIconButton(
                             icon = Icons.Rounded.ArrowBack,
                             contentDescription = "返回",
                             onClick = onBack,
                             style = ArtButtonStyle.GLASS,
-                            size = 42.dp,
+                            size = 40.dp,
+                            iconSize = 18.dp,
                         )
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(if (book.isDefault) "内置书目" else "导入书目", style = ArtType.Eyebrow, color = colors.accent)
-                            Text("书目详情", style = ArtType.Headline, color = colors.labelPrimary)
-                        }
+                    },
+                    trailing = {
                         if (!book.isDefault) {
                             ArtIconButton(
                                 icon = Icons.Rounded.Delete,
                                 contentDescription = "删除导入书目",
                                 onClick = { showDeleteDialog = true },
                                 style = ArtButtonStyle.GLASS,
-                                size = 42.dp,
+                                size = 40.dp,
+                                iconSize = 18.dp,
                                 tint = colors.red,
                             )
                         }
-                    }
-                }
+                    },
+                )
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = bottomPad),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
 
                 item {
                     BookHero(
@@ -395,6 +402,7 @@ fun BookDetailScreen(
                         book.repoUrl?.takeIf { it.isNotBlank() }?.let { InfoLine("来源链接", it) }
                     }
                 }
+            }
             }
 
             setupScope?.let { scope ->
