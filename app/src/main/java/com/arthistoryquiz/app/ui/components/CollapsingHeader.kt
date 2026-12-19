@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -31,12 +32,15 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.lerp
 import com.arthistoryquiz.app.ui.theme.ArtTheme
 import com.arthistoryquiz.app.ui.theme.ArtType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+
+const val CollapsedHeaderCompactStart = 0.25f
 
 @Stable
 class CollapsingHeaderState internal constructor(
@@ -87,6 +91,8 @@ fun CollapsingHeader(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     leading: (@Composable () -> Unit)? = null,
+    compactContent: (@Composable () -> Unit)? = null,
+    compactContentWidth: Dp = 176.dp,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val colors = ArtTheme.colors
@@ -125,6 +131,19 @@ fun CollapsingHeader(
                             maxLines = 1,
                             modifier = Modifier.alpha(detailsAlpha),
                         )
+                    }
+                }
+                if (compactContent != null) {
+                    val compactProgress = ((collapsed - CollapsedHeaderCompactStart) / 0.35f).coerceIn(0f, 1f)
+                    if (compactProgress > 0.01f) {
+                        Box(
+                            modifier = Modifier
+                                .width(lerp(0.dp, compactContentWidth, compactProgress))
+                                .alpha(compactProgress),
+                        ) {
+                            compactContent()
+                        }
+                        Spacer(Modifier.width(8.dp * compactProgress))
                     }
                 }
                 Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), content = trailing)

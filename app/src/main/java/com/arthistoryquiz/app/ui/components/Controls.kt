@@ -72,6 +72,7 @@ fun SegmentedControl(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    compact: Boolean = false,
 ) {
     val colors = ArtTheme.colors
     val count = items.size.coerceAtLeast(1)
@@ -86,17 +87,21 @@ fun SegmentedControl(
         label = "segmentedPressScale",
     )
     val selectedFill = if (colors.dark) Color(0x45FFFFFF) else Color(0xFFFFFFFF)
+    val controlHeight = if (compact) 32.dp else 40.dp
+    val controlPadding = if (compact) 2.dp else 3.dp
+    val capExtension = if (compact) 8.dp else 12.dp
+    val labelStyle = if (compact) ArtType.Caption1Medium else ArtType.SubheadlineMedium
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(40.dp)
+            .height(controlHeight)
             .clip(ArtShapes.pill)
             .background(colors.fillTertiary)
             .border(1.dp, colors.separator.copy(alpha = colors.separator.alpha * 0.8f), ArtShapes.pill)
-            .padding(3.dp),
+            .padding(controlPadding),
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val capW = if (count == 1) maxWidth else maxWidth / count + 12.dp
+            val capW = if (count == 1) maxWidth else maxWidth / count + capExtension
             val step = if (count > 1) (maxWidth - capW) / (count - 1) else 0.dp
             val sideGap = if (count > 1) ((capW - step) / 2f).coerceAtLeast(0.dp) else 0.dp
             val stepPx = with(LocalDensity.current) { step.toPx() }
@@ -121,7 +126,7 @@ fun SegmentedControl(
                                     scaleY = pressScale
                                     translationX = dragState.displayPosition * stepPx
                                 }
-                                .shadow(3.dp, ArtShapes.pill, ambientColor = colors.glassShadow, spotColor = colors.glassShadow)
+                                .shadow(if (compact) 2.dp else 3.dp, ArtShapes.pill, ambientColor = colors.glassShadow, spotColor = colors.glassShadow)
                                 .clip(ArtShapes.pill)
                                 .background(selectedFill)
                                 .border(1.dp, colors.glassStrokeTop.copy(alpha = 0.6f), ArtShapes.pill),
@@ -158,7 +163,7 @@ fun SegmentedControl(
                             ) {
                                 Text(
                                     text = label,
-                                    style = ArtType.SubheadlineMedium.copy(
+                                    style = labelStyle.copy(
                                         fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Medium,
                                     ),
                                     color = textColor,

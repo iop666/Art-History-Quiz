@@ -73,6 +73,10 @@ class AppScreenshotTest {
         rule.onNodeWithText("记录").performClick()
         rule.waitForIdle()
         shot("05-records-stats")
+        rule.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+        rule.mainClock.advanceTimeBy(1_200)
+        rule.waitForIdle()
+        shot("05a-records-collapsed-header")
         rule.onNodeWithContentDescription("搜索记录").performClick()
         rule.waitForIdle()
         shot("05b-records-search")

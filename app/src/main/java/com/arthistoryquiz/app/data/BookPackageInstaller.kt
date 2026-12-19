@@ -778,7 +778,7 @@ class BookPackageInstaller(
     // endregion
 
     companion object {
-        private const val USER_AGENT = "ArtHistoryQuiz/0.2.3 (Android; book-package import)"
+        private const val USER_AGENT = "ArtHistoryQuiz/0.2.4 (Android; book-package import)"
         private const val MAX_MANIFEST_BYTES = 5 * 1024 * 1024
         private const val MAX_ZIP_BYTES = 100L * 1024 * 1024
         private const val MAX_ZIP_UNCOMPRESSED_BYTES = 150L * 1024 * 1024

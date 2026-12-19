@@ -72,6 +72,7 @@ import com.arthistoryquiz.app.ui.components.ArtButton
 import com.arthistoryquiz.app.ui.components.ArtButtonStyle
 import com.arthistoryquiz.app.ui.components.ArtIconButton
 import com.arthistoryquiz.app.ui.components.ArtSearchField
+import com.arthistoryquiz.app.ui.components.CollapsedHeaderCompactStart
 import com.arthistoryquiz.app.ui.components.CollapsingHeader
 import com.arthistoryquiz.app.ui.components.SystemBackground
 import com.arthistoryquiz.app.ui.components.collapsingHeaderScroll
@@ -139,6 +140,17 @@ fun LibraryScreen(
                 title = "题库",
                 subtitle = "考试 · 书目 · 同模块多书联刷",
                 progress = headerState.progress,
+                compactContent = if (trimmedQuery.isEmpty()) {
+                    {
+                        SegmentedControl(
+                            items = listOf("考试", "书目", "模块"),
+                            selectedIndex = selectedTab.coerceIn(0, 2),
+                            onSelect = onSelectTab,
+                            compact = true,
+                        )
+                    }
+                } else null,
+                compactContentWidth = 148.dp,
                 trailing = {
                     ArtIconButton(
                         icon = if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
@@ -168,13 +180,15 @@ fun LibraryScreen(
                         Spacer(Modifier.height(13.dp))
                     }
                 }
-                if (trimmedQuery.isEmpty()) {
-                    SegmentedControl(
-                        items = listOf("考试", "书目", "模块"),
-                        selectedIndex = selectedTab.coerceIn(0, 2),
-                        onSelect = onSelectTab,
-                    )
-                    Spacer(Modifier.height(12.dp))
+                if (trimmedQuery.isEmpty() && headerState.progress < CollapsedHeaderCompactStart) {
+                    Column {
+                        SegmentedControl(
+                            items = listOf("考试", "书目", "模块"),
+                            selectedIndex = selectedTab.coerceIn(0, 2),
+                            onSelect = onSelectTab,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                    }
                 }
             }
 

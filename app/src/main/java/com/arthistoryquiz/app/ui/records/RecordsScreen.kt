@@ -68,6 +68,7 @@ import com.arthistoryquiz.app.ui.components.ArtButton
 import com.arthistoryquiz.app.ui.components.ArtButtonStyle
 import com.arthistoryquiz.app.ui.components.ArtIconButton
 import com.arthistoryquiz.app.ui.components.ArtSearchField
+import com.arthistoryquiz.app.ui.components.CollapsedHeaderCompactStart
 import com.arthistoryquiz.app.ui.components.CollapsingHeader
 import com.arthistoryquiz.app.ui.components.SystemBackground
 import com.arthistoryquiz.app.ui.components.collapsingHeaderScroll
@@ -149,6 +150,17 @@ fun RecordsScreen(
                 title = "记录",
                 subtitle = "每一次作答，都在留下可追溯的痕迹",
                 progress = headerState.progress,
+                compactContent = if (trimmedQuery.isEmpty()) {
+                    {
+                        SegmentedControl3(
+                            items = listOf("统计", "历史", "错题本", "收藏"),
+                            selectedIndex = tab,
+                            onSelect = { tab = it },
+                            compact = true,
+                        )
+                    }
+                } else null,
+                compactContentWidth = 184.dp,
                 trailing = {
                     ArtIconButton(
                         icon = if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
@@ -178,12 +190,16 @@ fun RecordsScreen(
                         Spacer(Modifier.height(12.dp))
                     }
                 }
-                SegmentedControl3(
-                    items = listOf("统计", "历史", "错题本", "收藏"),
-                    selectedIndex = tab,
-                    onSelect = { tab = it },
-                )
-                Spacer(Modifier.height(12.dp))
+                if (trimmedQuery.isEmpty() && headerState.progress < CollapsedHeaderCompactStart) {
+                    Column {
+                        SegmentedControl3(
+                            items = listOf("统计", "历史", "错题本", "收藏"),
+                            selectedIndex = tab,
+                            onSelect = { tab = it },
+                        )
+                        Spacer(Modifier.height(12.dp))
+                    }
+                }
             }
 
             if (trimmedQuery.isNotEmpty()) {
@@ -314,11 +330,17 @@ fun RecordsScreen(
 }
 
 @Composable
-private fun SegmentedControl3(items: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit) {
+private fun SegmentedControl3(
+    items: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    compact: Boolean = false,
+) {
     com.arthistoryquiz.app.ui.components.SegmentedControl(
         items = items,
         selectedIndex = selectedIndex,
         onSelect = onSelect,
+        compact = compact,
     )
 }
 
