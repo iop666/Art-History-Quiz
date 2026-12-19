@@ -109,7 +109,7 @@ class PracticeFlowTest {
         waitText("解析依据")
         waitText("出处位置")
         shot("12b-citation-sheet")
-        clickText("知道了")
+        rule.onNodeWithContentDescription("关闭解析依据").performClick()
         rule.waitUntil(5_000) {
             rule.onAllNodesWithText("解析依据").fetchSemanticsNodes().isEmpty()
         }

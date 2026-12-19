@@ -49,6 +49,10 @@ class AppScreenshotTest {
             rule.onAllNodesWithText("艺术史刷题").fetchSemanticsNodes().isNotEmpty()
         }
         shot("01-home")
+        rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeUp() }
+        rule.mainClock.advanceTimeBy(1_200)
+        rule.waitForIdle()
+        shot("01b-home-collapsed-header")
 
         rule.onNodeWithText("题库").performClick()
         rule.waitForIdle()

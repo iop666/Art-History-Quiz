@@ -8,6 +8,7 @@ import com.arthistoryquiz.app.data.model.BankData
 import com.arthistoryquiz.app.data.model.Book
 import com.arthistoryquiz.app.data.model.BookUnit
 import com.arthistoryquiz.app.data.model.PracticeOptions
+import com.arthistoryquiz.app.data.model.PracticeSession
 import com.arthistoryquiz.app.data.model.Question
 import com.arthistoryquiz.app.data.model.QuestionOption
 import com.arthistoryquiz.app.data.model.QuestionType
@@ -17,6 +18,7 @@ import com.arthistoryquiz.app.domain.CustomPracticePlanner
 import com.arthistoryquiz.app.domain.CustomPracticeSpec
 import com.arthistoryquiz.app.domain.CustomScopeType
 import com.arthistoryquiz.app.domain.DailyKnowledgePlanner
+import com.arthistoryquiz.app.domain.HistoryPlanner
 import com.arthistoryquiz.app.ui.practice.PracticeUiState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -35,6 +37,25 @@ import java.time.ZonedDateTime
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class NewFeaturesTest {
+
+    @Test
+    fun `history planner honors off limited and unlimited settings`() {
+        val sessions = (1..5).map { index ->
+            PracticeSession(
+                id = "s$index",
+                mode = "EXAM",
+                title = "测试$index",
+                questionUids = listOf("q"),
+                total = 1,
+                status = PracticeSession.STATUS_COMPLETED,
+                startedAt = index * 1000L,
+                finishedAt = index * 1000L + 500L,
+            )
+        }
+        assertEquals(listOf("s5", "s4", "s3", "s2"), HistoryPlanner.visible(sessions, 4).map { it.id })
+        assertTrue(HistoryPlanner.visible(sessions, 0).isEmpty())
+        assertEquals(5, HistoryPlanner.visible(sessions, -1).size)
+    }
 
     @Test
     fun `daily knowledge uses six am cycles and stable source filtering`() {

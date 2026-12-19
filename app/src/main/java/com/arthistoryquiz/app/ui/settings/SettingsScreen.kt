@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import com.arthistoryquiz.app.BuildConfig
 import com.arthistoryquiz.app.data.SettingsRepository
 import com.arthistoryquiz.app.data.model.AccentChoice
@@ -86,6 +87,7 @@ fun SettingsScreen(
     onOpenArtBooks: () -> Unit,
     onImportBackup: () -> Unit,
     onExportBackup: () -> Unit,
+    onHistoryLimitChange: (Int) -> Unit,
     onClearData: () -> Unit,
     onResetDefaults: () -> Unit,
 ) {
@@ -104,7 +106,7 @@ fun SettingsScreen(
                 contentPadding = PaddingValues(
                     start = 20.dp,
                     end = 20.dp,
-                    top = statusBarTopPadding() + 112.dp,
+                    top = statusBarTopPadding() + lerp(104.dp, 64.dp, headerState.progress),
                     bottom = navigationBarBottomPadding() + 104.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -250,33 +252,15 @@ fun SettingsScreen(
                     Spacer(Modifier.height(14.dp))
                     GlassDivider(inset = 0.dp)
                     Spacer(Modifier.height(14.dp))
-                    Text("默认答题模式", style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.labelPrimary)
+                    Text("历史测试记录", style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.labelPrimary)
+                    Spacer(Modifier.height(4.dp))
+                    Text("选择成绩历史最多保留并展示的场次；题库作答统计不受此设置影响", style = ArtType.Caption1, color = colors.labelSecondary)
                     Spacer(Modifier.height(8.dp))
+                    val historyOptions = listOf(0, 10, 20, 50, 100, -1)
                     SegmentedControl(
-                        items = AnswerMode.entries.map { it.shortLabel },
-                        selectedIndex = settings.defaultAnswerMode.ordinal.coerceIn(0, AnswerMode.entries.lastIndex),
-                        onSelect = { scope.launch { settingsRepository.setDefaultAnswerMode(AnswerMode.entries[it]) } },
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    GlassDivider(inset = 0.dp)
-                    Spacer(Modifier.height(14.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("默认每题倒计时", style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.labelPrimary)
-                            Text("超时未选择时底部提示并可跳过当前题目", style = ArtType.Caption1, color = colors.labelSecondary)
-                        }
-                        Text(
-                            text = if (settings.timerSeconds == 0) "关闭" else "${settings.timerSeconds} 秒",
-                            style = ArtType.Headline,
-                            color = colors.accent,
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    val timerOptions = (listOf(0, 10, 15, 30, 60) + settings.timerSeconds).distinct().sortedWith(compareBy({ if (it == 0) -1 else it }))
-                    SegmentedControl(
-                        items = timerOptions.map { if (it == 0) "关闭" else "${it}秒" },
-                        selectedIndex = timerOptions.indexOf(settings.timerSeconds).coerceAtLeast(0),
-                        onSelect = { scope.launch { settingsRepository.setTimerSeconds(timerOptions[it]) } },
+                        items = listOf("不记录", "10", "20", "50", "100", "无限制"),
+                        selectedIndex = historyOptions.indexOf(settings.historyLimit).coerceAtLeast(0),
+                        onSelect = { onHistoryLimitChange(historyOptions[it]) },
                     )
                 }
             }

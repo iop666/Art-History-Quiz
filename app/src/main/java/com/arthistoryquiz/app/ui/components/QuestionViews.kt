@@ -57,6 +57,7 @@ import com.arthistoryquiz.app.data.model.QuestionType
 import com.arthistoryquiz.app.ui.theme.ArtShapes
 import com.arthistoryquiz.app.ui.theme.ArtTheme
 import com.arthistoryquiz.app.ui.theme.ArtType
+import com.arthistoryquiz.app.domain.StatsCalculator
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 
@@ -382,7 +383,20 @@ fun CitationDetailSheet(
     val book = data.bookById(citation.bookId)
     val knowledgePoint = citation.knowledgePointId?.let { data.knowledgePointByLocalId(citation.bookId, it) }
     ArtBottomSheet(onDismissRequest = onDismiss) {
-        SheetHeader(title = "解析依据", subtitle = "每条关键解析均标注书目出处")
+        SheetHeader(
+            title = "解析依据",
+            subtitle = "每条关键解析均标注书目出处",
+            trailing = {
+                ArtIconButton(
+                    icon = Icons.Rounded.Close,
+                    contentDescription = "关闭解析依据",
+                    onClick = onDismiss,
+                    style = ArtButtonStyle.GLASS,
+                    size = 38.dp,
+                    iconSize = 17.dp,
+                )
+            },
+        )
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -596,6 +610,17 @@ fun QuestionDetailSheet(
         ) {
             QuestionMetaTags(question = question, data = data, showUnit = false)
             Spacer(Modifier.height(12.dp))
+            data.progress[question.uid]?.let { progress ->
+                val wrong = (progress.attempts - progress.correctCount).coerceAtLeast(0)
+                val average = if (progress.attempts == 0) 0L else progress.totalTimeMs / progress.attempts
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    MetricBlock("作答", "${progress.attempts}", Modifier.weight(1f))
+                    MetricBlock("答对", "${progress.correctCount}", Modifier.weight(1f), valueColor = colors.green)
+                    MetricBlock("答错", "$wrong", Modifier.weight(1f), valueColor = if (wrong > 0) colors.red else colors.labelSecondary)
+                    MetricBlock("均时", StatsCalculator.formatCompactDuration(average), Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(14.dp))
+            }
             Text(question.stem, style = ArtType.Title3, color = colors.labelPrimary)
             question.allImages.forEachIndexed { index, image ->
                 Spacer(Modifier.height(14.dp))

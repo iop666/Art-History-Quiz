@@ -150,6 +150,7 @@ fun ArtIconButton(
     iconSize: Dp = 21.dp,
     enabled: Boolean = true,
     tint: Color? = null,
+    backgroundColor: Color? = null,
 ) {
     val colors = ArtTheme.colors
     val interaction = remember { MutableInteractionSource() }
@@ -178,6 +179,9 @@ fun ArtIconButton(
         ArtButtonStyle.PLAIN -> surface
         ArtButtonStyle.GLASS -> surface.glassSurface(shape, elevation = 10.dp)
         ArtButtonStyle.ON_HERO -> surface.clip(shape).background(colors.accent)
+    }
+    if (backgroundColor != null) {
+        surface = surface.clip(shape).background(backgroundColor)
     }
     Box(
         modifier = surface.clickable(

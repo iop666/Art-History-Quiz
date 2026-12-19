@@ -39,6 +39,7 @@ class SettingsRepository(private val context: Context) {
                 .filter { it.isNotBlank() }
                 .toSet(),
             practicePresets = decodePresets(prefs[KEY_PRACTICE_PRESETS]),
+            historyLimit = (prefs[KEY_HISTORY_LIMIT] ?: 20).coerceIn(-1, 100),
         )
     }
 
@@ -60,6 +61,7 @@ class SettingsRepository(private val context: Context) {
         all[scopeKey] = preset
         prefs[KEY_PRACTICE_PRESETS] = encodePresets(all)
     }
+    suspend fun setHistoryLimit(limit: Int) = edit { it[KEY_HISTORY_LIMIT] = if (limit < 0) -1 else limit.coerceIn(0, 100) }
 
     suspend fun resetPracticeDefaults() {
         edit {
@@ -86,6 +88,7 @@ class SettingsRepository(private val context: Context) {
         val KEY_GITHUB_TOKEN = stringPreferencesKey("github_token")
         val KEY_DAILY_KNOWLEDGE_BOOKS = stringPreferencesKey("daily_knowledge_books")
         val KEY_PRACTICE_PRESETS = stringPreferencesKey("practice_presets")
+        val KEY_HISTORY_LIMIT = intPreferencesKey("history_limit")
         const val KnowledgeBookSeparator = "\u001F"
     }
 

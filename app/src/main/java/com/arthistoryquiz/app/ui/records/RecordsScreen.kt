@@ -63,6 +63,7 @@ import com.arthistoryquiz.app.data.model.Question
 import com.arthistoryquiz.app.data.model.ScopeKind
 import com.arthistoryquiz.app.data.model.UserSettings
 import com.arthistoryquiz.app.domain.StatsCalculator
+import com.arthistoryquiz.app.domain.HistoryPlanner
 import com.arthistoryquiz.app.ui.components.ArtButton
 import com.arthistoryquiz.app.ui.components.ArtButtonStyle
 import com.arthistoryquiz.app.ui.components.ArtIconButton
@@ -101,6 +102,7 @@ import com.arthistoryquiz.app.ui.theme.ButtonSize
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
 @Composable
@@ -109,6 +111,7 @@ fun RecordsScreen(
     settings: UserSettings,
     onStartPractice: (PracticeScope, Int?, Boolean, PracticeOptions) -> Unit,
     onOpenLibrary: () -> Unit,
+    onOpenResult: (String) -> Unit,
     onOpenCustomPractice: () -> Unit,
     onToggleFavorite: (String) -> Unit,
     onMessage: (String) -> Unit,
@@ -176,7 +179,7 @@ fun RecordsScreen(
                     }
                 }
                 SegmentedControl3(
-                    items = listOf("统计", "错题本", "收藏"),
+                    items = listOf("统计", "历史", "错题本", "收藏"),
                     selectedIndex = tab,
                     onSelect = { tab = it },
                 )
@@ -237,9 +240,16 @@ fun RecordsScreen(
                         stats = stats,
                         contentPadding = PaddingValues(20.dp, 2.dp, 20.dp, bottomPad),
                         onOpenLibrary = onOpenLibrary,
-                        onOpenWrong = { tab = 1 },
+                        onOpenWrong = { tab = 2 },
                     )
-                    1 -> WrongTab(
+                    1 -> HistoryTab(
+                        data = data,
+                        settings = settings,
+                        contentPadding = PaddingValues(20.dp, 2.dp, 20.dp, bottomPad),
+                        onOpenResult = onOpenResult,
+                        onOpenLibrary = onOpenLibrary,
+                    )
+                    2 -> WrongTab(
                         data = data,
                         contentPadding = PaddingValues(20.dp, 2.dp, 20.dp, bottomPad),
                         onOpenDetail = { detailUid = it },
@@ -590,6 +600,77 @@ private fun RecentAttemptRow(attempt: Attempt, question: Question?) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+@Composable
+private fun HistoryTab(
+    data: BankData,
+    settings: UserSettings,
+    contentPadding: PaddingValues,
+    onOpenResult: (String) -> Unit,
+    onOpenLibrary: () -> Unit,
+) {
+    val colors = ArtTheme.colors
+    val formatter = remember { DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss") }
+    val history = remember(data.sessions, settings.historyLimit) {
+        HistoryPlanner.visible(data.sessions, settings.historyLimit)
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = contentPadding,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (settings.historyLimit == 0) {
+            item {
+                EmptyState(
+                    icon = Icons.Rounded.History,
+                    title = "历史记录已关闭",
+                    message = "可前往设置 → 练习 → 历史测试记录重新开启。",
+                )
+            }
+        } else if (history.isEmpty()) {
+            item {
+                EmptyState(
+                    icon = Icons.Rounded.History,
+                    title = "暂无历史测试",
+                    message = "完成一次练习或模拟测验后，开始时间、结束时间与成绩会保存在这里。",
+                    actionText = "去题库刷题",
+                    onAction = onOpenLibrary,
+                )
+            }
+        } else {
+            items(history.size, key = { history[it].id }) { index ->
+                val item = history[index]
+                val started = Instant.ofEpochMilli(item.startedAt).atZone(ZoneId.systemDefault()).format(formatter)
+                val finished = Instant.ofEpochMilli(item.finishedAt ?: 0L).atZone(ZoneId.systemDefault()).format(formatter)
+                GlassCard(
+                    onClick = { onOpenResult(item.id) },
+                    modifier = Modifier.fillMaxWidth(),
+                    elevation = 9.dp,
+                    padding = PaddingValues(15.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconTile(color = colors.accent, size = 40.dp, shape = RoundedCornerShape(13.dp)) {
+                            Icon(Icons.Rounded.History, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+                        }
+                        Spacer(Modifier.width(11.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(item.title, style = ArtType.Headline, color = colors.labelPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.height(2.dp))
+                            Text("${modeLabel(item.mode)} · ${item.correctCount}/${item.total} 题", style = ArtType.Caption1Medium, color = colors.accent)
+                        }
+                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colors.labelTertiary, modifier = Modifier.size(19.dp))
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text("开始  $started", style = ArtType.Footnote, color = colors.labelSecondary)
+                    Spacer(Modifier.height(3.dp))
+                    Text("结束  $finished", style = ArtType.Footnote, color = colors.labelSecondary)
+                    Spacer(Modifier.height(5.dp))
+                    Text("点击进入该次成绩、错题回顾与全部题目解析", style = ArtType.Caption1, color = colors.labelTertiary)
+                }
+            }
         }
     }
 }

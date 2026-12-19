@@ -858,6 +858,28 @@ class QuizRepository(
         !isFavorite
     }
 
+    suspend fun pruneCompletedSessions(limit: Int) = mutex.withLock {
+        if (limit < 0) return@withLock
+        val completed = _data.value.sessions
+            .filter { it.status == PracticeSession.STATUS_COMPLETED && it.finishedAt != null }
+            .sortedByDescending { it.finishedAt ?: 0L }
+        val removeIds = completed.drop(limit).map { it.id }
+        if (removeIds.isEmpty()) return@withLock
+        withContext(Dispatchers.IO) {
+            val writable = db
+            writable.beginTransaction()
+            try {
+                removeIds.forEach { writable.delete("sessions", "id = ?", arrayOf(it)) }
+                writable.setTransactionSuccessful()
+            } finally {
+                writable.endTransaction()
+            }
+        }
+        val removed = removeIds.toSet()
+        val current = _data.value
+        _data.value = current.copy(sessions = current.sessions.filterNot { it.id in removed })
+    }
+
     suspend fun clearLearningData() {
         mutex.withLock {
             withContext(Dispatchers.IO) {

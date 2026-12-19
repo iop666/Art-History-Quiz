@@ -443,7 +443,7 @@ fun CustomPracticeScreen(
                         Text(answerMode.description, style = ArtType.Footnote, color = colors.labelSecondary)
                         if (answerMode != AnswerMode.RECITE) {
                             Spacer(Modifier.height(14.dp))
-                            Text("每题倒计时", style = ArtType.Caption1Medium, color = colors.labelSecondary)
+                            Text("每题计时提示", style = ArtType.Caption1Medium, color = colors.labelSecondary)
                             Spacer(Modifier.height(6.dp))
                             val choiceIndex = timerChoices.indexOf(timerSeconds).coerceAtLeast(0)
                             SegmentedControl(

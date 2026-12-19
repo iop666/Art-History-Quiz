@@ -169,7 +169,7 @@ fun PracticeSetupSheet(
         )
         if (answerMode != AnswerMode.RECITE) {
             Spacer(Modifier.height(16.dp))
-            Text("每题倒计时", style = ArtType.Caption1Medium, color = colors.labelSecondary, modifier = Modifier.padding(start = 4.dp, bottom = 7.dp))
+            Text("每题计时提示", style = ArtType.Caption1Medium, color = colors.labelSecondary, modifier = Modifier.padding(start = 4.dp, bottom = 7.dp))
             val choiceIndex = timerChoices.indexOf(timerSeconds).coerceAtLeast(0)
             SegmentedControl(
                 items = timerChoices.map { if (it == 0) "关闭" else "${it}秒" },
@@ -209,7 +209,7 @@ fun PracticeSetupSheet(
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "每题倒计时只作提示，不禁止继续选择；整卷时间填 0 表示不限时，时间到后统一收卷。",
+                text = "每题计时只提示可跳过，不禁止继续作答；整卷时间填 0 表示不限时，时间到后统一收卷。",
                 style = ArtType.Footnote,
                 color = colors.labelSecondary,
                 modifier = Modifier.padding(horizontal = 4.dp),

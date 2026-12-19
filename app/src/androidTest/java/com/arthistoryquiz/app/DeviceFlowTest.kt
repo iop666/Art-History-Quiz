@@ -188,7 +188,15 @@ class DeviceFlowTest {
                 log("CLICK_FAIL_NO_ANCESTOR: $text label=${node.text} bounds=${boundsOf(node)}")
                 throw AssertionError("No clickable ancestor for: $text")
             }
-        val ok = clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        var ok = clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        if (!ok) {
+            val rect = Rect()
+            clickable.getBoundsInScreen(rect)
+            if (rect.width() > 0 && rect.height() > 0) {
+                device.click(rect.centerX(), rect.centerY())
+                ok = true
+            }
+        }
         log("CLICK: $text ok=$ok label=${node.text} bounds=${boundsOf(node)} clickBounds=${boundsOf(clickable)}")
         device.waitForIdle()
         SystemClock.sleep(420)
@@ -224,6 +232,22 @@ class DeviceFlowTest {
             SystemClock.sleep(450)
         }
         waitText(text, substring)
+    }
+
+    private fun scrollForwardOnce() {
+        val cx = device.displayWidth / 2
+        val cy = (device.displayHeight * 0.68f).toInt()
+        allNodes().mapNotNull { node ->
+            if (!node.isScrollable || !node.isVisibleToUser) return@mapNotNull null
+            val rect = Rect()
+            node.getBoundsInScreen(rect)
+            if (!rect.contains(cx, cy)) return@mapNotNull null
+            Triple(node, rect.width().toLong() * rect.height().toLong(), "${rect.left},${rect.top},${rect.right},${rect.bottom}")
+        }.distinctBy { it.third }.sortedBy { it.second }.firstOrNull()?.first?.let { scrollable ->
+            runCatching { scrollable.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) }
+        }
+        device.waitForIdle()
+        SystemClock.sleep(450)
     }
 
     @Test
@@ -265,7 +289,7 @@ class DeviceFlowTest {
         clickLabel("第二章 欧洲中世纪美术 · 第二节 拜占庭美术")
         waitText("解析依据")
         shot("08-citation-sheet")
-        clickLabel("知道了")
+        clickLabel("关闭解析依据")
         SystemClock.sleep(500)
 
         clickLabel("下一题")
@@ -333,9 +357,10 @@ class DeviceFlowTest {
         waitText("外国美术简史")
         clickLabel("外国美术简史")
         waitText("书目详情")
+        scrollForwardOnce()
         clickLabel("第一章 原始、古代美术")
         waitText("出题顺序")
-        clickLabel("延后看答案")
+        clickLabel("提交后解析")
         clickLabel("顺序练习")
         clickLabel("10秒")
         shot("20-setup-deferred")
@@ -351,9 +376,9 @@ class DeviceFlowTest {
         shot("21-practice-font-large")
 
         // Let the 10s countdown expire without choosing, then skip the question.
-        waitText("跳过本题", timeout = 20_000)
+        waitText("超时，可跳过", timeout = 20_000)
         shot("22-timer-expired-skip")
-        clickLabel("跳过本题")
+        clickLabel("跳过")
         waitText("第 2 / 10 题", substring = true)
         clickLabel("原始的维纳斯")
         SystemClock.sleep(500)
@@ -383,12 +408,13 @@ class DeviceFlowTest {
         waitText("外国美术简史")
         clickLabel("外国美术简史")
         waitText("书目详情")
+        scrollForwardOnce()
         clickLabel("第一章 原始、古代美术")
         waitText("出题顺序")
         clickLabel("背题模式")
         clickLabel("开始练习 · 10 题")
         waitText("第 1 / 10 题", substring = true)
-        waitText("答案与解析")
+        scrollToLabel("答案与解析")
         shot("25-recite-mode")
 
         runCatching {

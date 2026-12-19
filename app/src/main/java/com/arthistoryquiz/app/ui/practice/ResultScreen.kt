@@ -82,6 +82,7 @@ fun ResultScreen(
     val session = data.sessions.firstOrNull { it.id == sessionId }
     var detailUid by remember { mutableStateOf<String?>(null) }
     var confettiTriggered by remember { mutableStateOf(false) }
+    var reviewScope by remember { mutableStateOf<SessionReviewScope?>(null) }
 
     if (session == null) {
         SystemBackground {
@@ -106,15 +107,31 @@ fun ResultScreen(
         return
     }
 
+    reviewScope?.let { scope ->
+        SessionReviewScreen(
+            session = session,
+            data = data,
+            scope = scope,
+            onBack = { reviewScope = null },
+        )
+        return
+    }
+
     val attempts = remember(data.attempts, sessionId) { data.attempts.filter { it.sessionId == sessionId } }
     val total = session.total.coerceAtLeast(attempts.size).coerceAtLeast(1)
     val correct = session.correctCount.coerceAtMost(attempts.size).coerceIn(0, total)
     val wrongCount = attempts.count { !it.isCorrect }
     val skippedCount = (total - attempts.size).coerceAtLeast(0)
     val accuracy = correct.toFloat() / total.toFloat()
-    val totalTime = attempts.sumOf { it.elapsedMs }
+    val totalTime = if (session.startedAt > 0L) {
+        ((session.finishedAt ?: attempts.maxOfOrNull { it.answeredAt } ?: session.startedAt) - session.startedAt).coerceAtLeast(0L)
+    } else attempts.sumOf { it.elapsedMs }
     val wrongUids = attempts.filter { !it.isCorrect }.map { it.questionUid }.distinct()
-    val wrongQuestions = wrongUids.mapNotNull { uid -> data.questions.firstOrNull { it.uid == uid } }
+    val wrongIndexed = wrongUids.mapNotNull { uid ->
+        val questionIndex = session.questionUids.indexOf(uid)
+        data.questions.firstOrNull { it.uid == uid }?.let { questionIndex to it }
+    }
+    val wrongQuestions = wrongIndexed.map { it.second }
     val title = when {
         accuracy >= 0.9f -> "出神入化"
         accuracy >= 0.75f -> "功底扎实"
@@ -247,28 +264,28 @@ fun ResultScreen(
                             subtitle = "共 ${wrongQuestions.size} 题 · 点击查看逐条解析与书目出处",
                         )
                     }
-                    items(wrongQuestions.size, key = { wrongQuestions[it].uid }) { index ->
-                        val q = wrongQuestions[index]
+                    items(wrongIndexed.size, key = { wrongIndexed[it].second.uid }) { index ->
+                        val (originalIndex, q) = wrongIndexed[index]
                         val book = data.bookById(q.bookId)
                         val unit = data.unitById(q.bookId, q.unitId)
                         val tone = categoryTone(q.bookId + q.unitId)
                         val basisTitles = q.explanation.flatMap { it.citations }.map { resolveCitation(it, data).bookTitle }.distinct().take(2)
                         GlassCard(
-                            onClick = { detailUid = q.uid },
+                            onClick = { reviewScope = SessionReviewScope.WRONG_ONLY },
                             modifier = Modifier.fillMaxWidth(),
                             shape = ArtShapes.card,
                             elevation = 9.dp,
                             padding = PaddingValues(15.dp),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconTile(color = tone.main, size = 34.dp) {
-                                    Text("${index + 1}", style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.Bold), color = tone.main)
+                                IconTile(color = tone.main, size = 42.dp) {
+                                    Text("${originalIndex + 1}", style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.Bold), color = tone.main)
                                 }
                                 Spacer(Modifier.width(9.dp))
                                 PillTag(text = q.type.label, color = tone.main)
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = listOfNotNull(book?.title, unit?.let { shortUnitTitle(it.title) }).joinToString(" · "),
+                                    text = "本套卷第 ${originalIndex + 1} 题",
                                     style = ArtType.Caption1,
                                     color = colors.labelSecondary,
                                     maxLines = 1,
@@ -301,6 +318,16 @@ fun ResultScreen(
                             }
                         }
                     }
+                    item {
+                        ArtButton(
+                            text = "进入错题回顾（${wrongIndexed.size} 题）",
+                            onClick = { reviewScope = SessionReviewScope.WRONG_ONLY },
+                            modifier = Modifier.fillMaxWidth(),
+                            icon = Icons.Rounded.Replay,
+                            style = ArtButtonStyle.TINTED,
+                            size = ButtonSize.MEDIUM,
+                        )
+                    }
                 } else {
                     item {
                         GlassCard(
@@ -328,6 +355,28 @@ fun ResultScreen(
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+
+                item {
+                    GlassCard(
+                        onClick = { reviewScope = SessionReviewScope.ALL_QUESTIONS },
+                        modifier = Modifier.fillMaxWidth(),
+                        elevation = 10.dp,
+                        padding = PaddingValues(16.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconTile(color = colors.accent, size = 42.dp, shape = CircleShape) {
+                                Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colors.accent, modifier = Modifier.size(22.dp))
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("全部题目解析", style = ArtType.Headline, color = colors.labelPrimary)
+                                Spacer(Modifier.height(2.dp))
+                                Text("${session.questionUids.size} 题 · 按本套卷题号进入背题解析", style = ArtType.Footnote, color = colors.labelSecondary)
+                            }
+                            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colors.labelTertiary, modifier = Modifier.size(20.dp))
                         }
                     }
                 }

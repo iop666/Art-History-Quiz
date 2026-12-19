@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -92,10 +93,11 @@ fun CollapsingHeader(
     val collapsed = progress.coerceIn(0f, 1f)
     val headerHeight = lerp(96.dp, 52.dp, collapsed)
     val detailsAlpha = (1f - collapsed * 1.35f).coerceIn(0f, 1f)
-    Column(modifier = modifier.fillMaxWidth().background(colors.background)) {
+    Box(modifier = modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(colors.background)
                 .statusBarsPadding()
                 .height(headerHeight)
                 .padding(horizontal = 20.dp, vertical = lerp(8.dp, 2.dp, collapsed)),
@@ -130,9 +132,18 @@ fun CollapsingHeader(
         }
         Box(
             modifier = Modifier
+                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .height(18.dp)
-                .background(Brush.verticalGradient(listOf(colors.background, colors.background.copy(alpha = 0f)))),
+                .height(24.dp)
+                .graphicsLayer { translationY = 12.dp.toPx() }
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            colors.background.copy(alpha = 0.96f),
+                            colors.background.copy(alpha = 0f),
+                        ),
+                    ),
+                ),
         )
     }
 }

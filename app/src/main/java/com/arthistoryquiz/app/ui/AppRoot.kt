@@ -92,13 +92,13 @@ object Routes {
     const val BOOK = "book/{bookId}"
     const val KNOWLEDGE = "knowledge/{bookId}"
     const val PRACTICE = "practice/{sessionId}"
-    const val RESULT = "result/{sessionId}"
+    const val RESULT = "result/{sessionId}?history={history}"
     const val CUSTOM = "custom-practice"
 
     fun book(bookId: String): String = "book/$bookId"
     fun knowledge(bookId: String): String = "knowledge/$bookId"
     fun practice(sessionId: String): String = "practice/$sessionId"
-    fun result(sessionId: String): String = "result/$sessionId"
+    fun result(sessionId: String, fromHistory: Boolean = false): String = "result/$sessionId?history=$fromHistory"
 }
 
 private val topLevelRoutes = setOf(Routes.HOME, Routes.LIBRARY, Routes.RECORDS, Routes.SETTINGS)
@@ -295,6 +295,7 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                             settings = settings,
                             onStartPractice = ::startPractice,
                             onOpenLibrary = { navigateTop(Routes.LIBRARY) },
+                            onOpenResult = { sessionId -> navController.navigate(Routes.result(sessionId, fromHistory = true)) },
                             onOpenCustomPractice = ::openCustomPractice,
                             onToggleFavorite = ::toggleFavorite,
                             onMessage = container::showMessage,
@@ -310,6 +311,12 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                             onOpenArtBooks = { showArtBooksSheet = true },
                             onImportBackup = { backupPicker.launch(arrayOf("application/json", "text/plain", "*/*")) },
                             onExportBackup = ::exportBackup,
+                            onHistoryLimitChange = { limit ->
+                                scope.launch {
+                                    container.settingsRepository.setHistoryLimit(limit)
+                                    container.repository.pruneCompletedSessions(limit)
+                                }
+                            },
                             onClearData = {
                                 scope.launch {
                                     container.repository.clearLearningData()
@@ -392,9 +399,13 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
 
                     composable(
                         route = Routes.PRACTICE,
-                        arguments = listOf(navArgument("sessionId") { type = NavType.StringType }),
+                        arguments = listOf(
+                            navArgument("sessionId") { type = NavType.StringType },
+                            navArgument("history") { type = NavType.BoolType; defaultValue = false },
+                        ),
                     ) { entry ->
                         val sessionId = entry.arguments?.getString("sessionId").orEmpty()
+                        val fromHistory = entry.arguments?.getBoolean("history") ?: false
                         PracticeScreen(
                             sessionId = sessionId,
                             container = container,
@@ -415,13 +426,20 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
 
                     composable(
                         route = Routes.RESULT,
-                        arguments = listOf(navArgument("sessionId") { type = NavType.StringType }),
+                        arguments = listOf(
+                            navArgument("sessionId") { type = NavType.StringType },
+                            navArgument("history") { type = NavType.BoolType; defaultValue = false },
+                        ),
                     ) { entry ->
                         val sessionId = entry.arguments?.getString("sessionId").orEmpty()
+                        val fromHistory = entry.arguments?.getBoolean("history") ?: false
                         ResultScreen(
                             sessionId = sessionId,
                             data = data,
                             onDone = {
+                                if (fromHistory && navController.popBackStack()) {
+                                    return@ResultScreen
+                                }
                                 navController.navigate(Routes.HOME) {
                                     popUpTo(Routes.HOME) { inclusive = true }
                                     launchSingleTop = true

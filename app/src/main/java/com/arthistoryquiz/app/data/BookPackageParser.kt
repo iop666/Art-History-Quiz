@@ -319,7 +319,7 @@ object BookPackageParser {
                 if (id.isBlank() || id.length > 16) { errors += "$tag options[$j].id 不合法"; valid = false }
                 if (text.isBlank()) { errors += "$tag options[$id].text 不能为空"; valid = false }
                 if (!optionIds.add(id)) { errors += "$tag options 中存在重复 id：$id"; valid = false }
-                options += QuestionOption(id, text)
+                options += QuestionOption(id, text, o.optString("analysis").trim())
             }
         }
 

@@ -31,7 +31,7 @@ object JsonCodec {
     fun optionsToJson(options: List<QuestionOption>): String {
         val arr = JSONArray()
         options.forEach { o ->
-            arr.put(JSONObject().put("id", o.id).put("text", o.text))
+            arr.put(JSONObject().put("id", o.id).put("text", o.text).put("analysis", o.analysis))
         }
         return arr.toString()
     }
@@ -42,7 +42,7 @@ object JsonCodec {
             val arr = JSONArray(raw)
             (0 until arr.length()).mapNotNull { i ->
                 val o = arr.optJSONObject(i) ?: return@mapNotNull null
-                QuestionOption(o.optString("id"), o.optString("text"))
+                QuestionOption(o.optString("id"), o.optString("text"), o.optString("analysis"))
             }
         }.getOrDefault(emptyList())
     }

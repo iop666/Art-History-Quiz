@@ -52,6 +52,7 @@ data class PracticeUiState(
     val remainingSeconds: Int? = null,
     val timerExpired: Boolean = false,
     val elapsedSeconds: Long = 0L,
+    val sessionElapsedSeconds: Long = 0L,
     val examRemainingSeconds: Int? = null,
     val examElapsedSeconds: Long = 0L,
     val examTimeExpired: Boolean = false,
@@ -103,6 +104,7 @@ class PracticeViewModel(
     private var autoNextJob: Job? = null
     private var timerJob: Job? = null
     private var examTimerJob: Job? = null
+    private var sessionTimerJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -166,14 +168,26 @@ class PracticeViewModel(
             answerMode = session.answerMode,
             timerSeconds = session.timerSeconds,
             totalTimeMinutes = session.totalTimeMinutes,
+            sessionElapsedSeconds = ((System.currentTimeMillis() - session.startedAt).coerceAtLeast(0L) / 1000L),
             endless = session.endless,
             autoNextOnSelect = session.autoNextOnSelect,
             questions = questions,
             itemStates = items,
             fontScale = _settings.value.practiceFontScale,
         )
+        startSessionTimer()
         startExamTimerIfNeeded(session.totalTimeMinutes)
         prepareQuestion(safeIndex, persistIndex = false, initialLoad = true)
+    }
+
+    private fun startSessionTimer() {
+        sessionTimerJob?.cancel()
+        sessionTimerJob = viewModelScope.launch {
+            while (true) {
+                delay(1000)
+                _state.update { it.copy(sessionElapsedSeconds = it.sessionElapsedSeconds + 1L) }
+            }
+        }
     }
 
     private fun startExamTimerIfNeeded(totalMinutes: Int) {
@@ -536,6 +550,8 @@ class PracticeViewModel(
     private fun finishImmediate() {
         examTimerJob?.cancel()
         examTimerJob = null
+        sessionTimerJob?.cancel()
+        sessionTimerJob = null
         viewModelScope.launch {
             repository.completeSession(sessionId)
             _events.send(PracticeEvent.OpenResult(sessionId))
@@ -545,6 +561,8 @@ class PracticeViewModel(
     private fun finishDeferred() {
         examTimerJob?.cancel()
         examTimerJob = null
+        sessionTimerJob?.cancel()
+        sessionTimerJob = null
         viewModelScope.launch {
             repository.completeDeferredSession(sessionId)
             _events.send(PracticeEvent.OpenResult(sessionId))
@@ -554,6 +572,8 @@ class PracticeViewModel(
     private fun finishRecite() {
         examTimerJob?.cancel()
         examTimerJob = null
+        sessionTimerJob?.cancel()
+        sessionTimerJob = null
         viewModelScope.launch {
             repository.completeSession(sessionId)
             _events.send(PracticeEvent.Close)
@@ -566,6 +586,8 @@ class PracticeViewModel(
         cancelTimer()
         examTimerJob?.cancel()
         examTimerJob = null
+        sessionTimerJob?.cancel()
+        sessionTimerJob = null
         val current = _state.value
         when (current.answerMode) {
             AnswerMode.IMMEDIATE -> finishImmediate()
@@ -596,6 +618,8 @@ class PracticeViewModel(
         cancelTimer()
         examTimerJob?.cancel()
         examTimerJob = null
+        sessionTimerJob?.cancel()
+        sessionTimerJob = null
         val current = _state.value
         if (current.answerMode == AnswerMode.IMMEDIATE && current.submitted && current.isLastQuestion) {
             finishImmediate()
@@ -611,6 +635,7 @@ class PracticeViewModel(
         autoNextJob?.cancel()
         timerJob?.cancel()
         examTimerJob?.cancel()
+        sessionTimerJob?.cancel()
         super.onCleared()
     }
 

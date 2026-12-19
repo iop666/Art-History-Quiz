@@ -17,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -78,6 +79,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -109,6 +111,8 @@ import com.arthistoryquiz.app.ui.components.ArtworkLightbox
 import com.arthistoryquiz.app.ui.components.SystemBackground
 import com.arthistoryquiz.app.ui.components.CitationDetailSheet
 import com.arthistoryquiz.app.ui.components.EmptyState
+import com.arthistoryquiz.app.ui.components.difficultyLabel
+import com.arthistoryquiz.app.ui.components.questionTypeColor
 import com.arthistoryquiz.app.ui.components.ExplanationSection
 import com.arthistoryquiz.app.ui.components.glassSurface
 import com.arthistoryquiz.app.ui.components.GlassCard
@@ -116,7 +120,6 @@ import com.arthistoryquiz.app.ui.components.LinearProgressBar
 import com.arthistoryquiz.app.ui.components.KnowledgePointDetailSheet
 import com.arthistoryquiz.app.ui.components.LoadingState
 import com.arthistoryquiz.app.ui.components.PillTag
-import com.arthistoryquiz.app.ui.components.QuestionMetaTags
 import com.arthistoryquiz.app.ui.components.SheetHeader
 import com.arthistoryquiz.app.ui.components.navigationBarBottomPadding
 import com.arthistoryquiz.app.ui.components.performAnswerHaptic
@@ -127,6 +130,7 @@ import com.arthistoryquiz.app.ui.theme.ArtTheme
 import com.arthistoryquiz.app.ui.theme.ArtType
 import com.arthistoryquiz.app.ui.theme.ButtonSize
 import kotlinx.coroutines.delay
+import kotlin.math.abs
 
 fun modeLabel(mode: String): String = when (mode.uppercase()) {
     "EXAM" -> "考试专项"
@@ -147,6 +151,28 @@ private fun formatElapsed(totalSeconds: Long): String {
     val minutesPart = seconds / 60L
     val secondsPart = seconds % 60L
     return "%02d:%02d".format(minutesPart, secondsPart)
+}
+
+@Composable
+private fun PracticeHeaderPill(
+    text: String,
+    color: Color,
+) {
+    Box(
+        modifier = Modifier
+            .clip(ArtShapes.pill)
+            .background(color.copy(alpha = 0.08f))
+            .border(1.dp, color.copy(alpha = 0.46f), ArtShapes.pill)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.SemiBold),
+            color = color,
+            maxLines = 1,
+        )
+    }
 }
 
 @Composable
@@ -196,8 +222,10 @@ fun PracticeScreen(
         factory = PracticeViewModel.factory(container.repository, container.settingsRepository, sessionId),
     )
     val state by vm.state.collectAsStateWithLifecycle()
+    val colors = ArtTheme.colors
     val view = LocalView.current
     val popupOffsetY = with(LocalDensity.current) { 108.dp.roundToPx() }
+    val swipeThresholdPx = with(LocalDensity.current) { 72.dp.toPx() }
     val currentHaptics by rememberUpdatedState(hapticsEnabled)
     val updatedOnOpenResult by rememberUpdatedState(onOpenResult)
     val updatedOnClose by rememberUpdatedState(onClose)
@@ -306,6 +334,7 @@ fun PracticeScreen(
                                 text = buildString {
                                     append("第 ${state.currentIndex + 1} / ${state.total} 题")
                                     if (state.endless) append(" · 无尽")
+                                    state.examRemainingSeconds?.let { append(" · 整卷 ${formatElapsed(it.toLong())}") }
                                     val bookTitle = data.bookById(question.bookId)?.title
                                     if (!bookTitle.isNullOrBlank()) append(" · 《$bookTitle》")
                                 },
@@ -320,10 +349,11 @@ fun PracticeScreen(
                                 icon = if (state.favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                                 contentDescription = if (state.favorite) "取消收藏" else "收藏本题",
                                 onClick = { vm.toggleFavorite() },
-                                style = ArtButtonStyle.TINTED,
+                                style = if (state.favorite) ArtButtonStyle.PLAIN else ArtButtonStyle.GLASS,
                                 size = 38.dp,
                                 iconSize = 18.dp,
-                                tint = if (state.favorite) ArtTheme.colors.orange else ArtTheme.colors.labelSecondary,
+                                tint = if (state.favorite) ArtTheme.colors.onAccent else ArtTheme.colors.labelPrimary,
+                                backgroundColor = if (state.favorite) ArtTheme.colors.yellow else null,
                             )
                             ArtIconButton(
                                 icon = Icons.Rounded.GridView,
@@ -344,99 +374,72 @@ fun PracticeScreen(
                         }
                     }
 
-                    // Progress + timer row
-                    Column(modifier = Modifier.padding(horizontal = 20.dp).padding(top = 6.dp)) {
+                    // Fixed progress header
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(ArtTheme.colors.background)
+                            .padding(horizontal = 20.dp)
+                            .padding(top = 6.dp, bottom = 8.dp),
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            state.examRemainingSeconds?.let { examRemaining ->
-                                Row(
-                                    modifier = Modifier
-                                        .clip(ArtShapes.pill)
-                                        .background(ArtTheme.colors.accent.copy(alpha = 0.09f))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(Icons.Rounded.Timer, contentDescription = null, tint = ArtTheme.colors.accent, modifier = Modifier.size(13.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        text = "整卷 ${formatElapsed(examRemaining.toLong())}",
-                                        style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.SemiBold),
-                                        color = ArtTheme.colors.accent,
-                                    )
-                                }
-                                Spacer(Modifier.width(8.dp))
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .clip(ArtShapes.pill)
-                                    .background(ArtTheme.colors.labelPrimary.copy(alpha = 0.06f))
-                                    .padding(horizontal = 8.dp, vertical = 3.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(Icons.Rounded.Timer, contentDescription = null, tint = ArtTheme.colors.labelSecondary, modifier = Modifier.size(13.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = "用时 ${formatElapsed(state.elapsedSeconds)}",
-                                    style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = ArtTheme.colors.labelSecondary,
-                                )
-                            }
-                            Spacer(Modifier.width(8.dp))
+                            PracticeHeaderPill(
+                                text = "累计 ${formatElapsed(state.sessionElapsedSeconds)}",
+                                color = colors.accent,
+                            )
                             val remaining = state.remainingSeconds
-                            if (remaining != null && state.answerMode != AnswerMode.RECITE) {
+                            if (state.timerSeconds > 0 && remaining != null && state.answerMode != AnswerMode.RECITE) {
+                                Spacer(Modifier.width(12.dp))
                                 val expired = state.timerExpired
                                 val timerColor = when {
-                                    expired -> ArtTheme.colors.red
-                                    remaining <= 5 -> ArtTheme.colors.orange
-                                    else -> ArtTheme.colors.labelSecondary
+                                    expired -> colors.red
+                                    remaining <= 5 -> colors.orange
+                                    else -> colors.labelSecondary
                                 }
-                                Row(
-                                    modifier = Modifier
-                                        .clip(ArtShapes.pill)
-                                        .background(timerColor.copy(alpha = if (expired) 0.14f else 0.08f))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(Icons.Rounded.Timer, contentDescription = null, tint = timerColor, modifier = Modifier.size(13.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        text = if (expired) "提示" else "${remaining}s",
-                                        style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.SemiBold),
-                                        color = timerColor,
-                                    )
-                                }
-                                Spacer(Modifier.width(8.dp))
+                                PracticeHeaderPill(
+                                    text = if (expired) "提示已到" else "提示 ${remaining}s",
+                                    color = timerColor,
+                                )
                             }
-                            Text(
-                                text = when (state.answerMode) {
-                                    AnswerMode.DEFERRED -> "已答 ${state.doneCount} / ${state.total}"
-                                    else -> "已完成 ${state.doneCount} / ${state.total}"
-                                },
-                                style = ArtType.Caption1Medium,
-                                color = ArtTheme.colors.labelSecondary,
-                            )
                             Spacer(Modifier.weight(1f))
-                            Text(
-                                text = when (state.answerMode) {
-                                    AnswerMode.IMMEDIATE -> "答对 ${state.correctCount} 题"
-                                    AnswerMode.DEFERRED -> "交卷后统一判分"
-                                    AnswerMode.RECITE -> "背题模式"
+                            PracticeHeaderPill(
+                                text = question.type.label,
+                                color = Color(questionTypeColor(question.type)),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            PracticeHeaderPill(
+                                text = difficultyLabel(question.difficulty),
+                                color = when {
+                                    question.difficulty >= 3 -> colors.red
+                                    question.difficulty == 2 -> colors.orange
+                                    else -> colors.green
                                 },
-                                style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.SemiBold),
-                                color = ArtTheme.colors.accent,
                             )
                         }
-                        Spacer(Modifier.height(7.dp))
-                        if (state.endless) {
-                            LinearProgressBar(progress = state.progress, height = 6.dp)
-                        } else {
-                            LinearProgressBar(progress = state.progress, height = 6.dp)
-                        }
+                        Spacer(Modifier.height(6.dp))
+                        LinearProgressBar(progress = state.progress, height = 6.dp)
                     }
 
                     // Scrollable question area
                     Column(
                         modifier = Modifier
                             .weight(1f)
+                            .pointerInput(state.currentIndex, state.submitted, state.answerMode) {
+                                var totalDrag = 0f
+                                detectHorizontalDragGestures(
+                                    onDragStart = { totalDrag = 0f },
+                                    onDragCancel = { totalDrag = 0f },
+                                    onHorizontalDrag = { change, dragAmount ->
+                                        totalDrag += dragAmount
+                                        change.consume()
+                                    },
+                                    onDragEnd = {
+                                        if (abs(totalDrag) >= swipeThresholdPx) {
+                                            if (totalDrag < 0f) vm.next() else if (state.currentIndex > 0) vm.previous()
+                                        }
+                                    },
+                                )
+                            }
                             .verticalScroll(scrollState)
                             .padding(horizontal = 20.dp)
                             .padding(top = 14.dp, bottom = 18.dp),
@@ -451,8 +454,6 @@ fun PracticeScreen(
                             label = "questionTransition",
                         ) { q ->
                             Column(modifier = Modifier.fillMaxWidth()) {
-                                QuestionMetaTags(question = q, data = data, showUnit = true)
-                                Spacer(Modifier.height(12.dp))
                                 Text(
                                     text = q.stem,
                                     style = ArtType.Title3.copy(
@@ -655,7 +656,7 @@ fun PracticeScreen(
                                                 onClick = { vm.next() },
                                                 modifier = Modifier.fillMaxWidth(),
                                                 icon = Icons.Rounded.ArrowForward,
-                                                style = ArtButtonStyle.GLASS,
+                                                style = ArtButtonStyle.PRIMARY,
                                                 size = ButtonSize.MEDIUM,
                                             )
                                         }
@@ -667,7 +668,7 @@ fun PracticeScreen(
                                         onClick = { vm.next() },
                                         modifier = Modifier.fillMaxWidth(),
                                         icon = Icons.Rounded.ArrowForward,
-                                        style = ArtButtonStyle.GLASS,
+                                        style = ArtButtonStyle.PRIMARY,
                                         size = ButtonSize.LARGE,
                                     )
                                 }
@@ -888,7 +889,7 @@ private fun PracticeOverviewSheet(
         }
         Spacer(Modifier.height(14.dp))
         LazyVerticalGrid(
-            columns = GridCells.Fixed(5),
+            columns = GridCells.Fixed(4),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 360.dp),
@@ -899,11 +900,13 @@ private fun PracticeOverviewSheet(
                 val item = items[index]
                 val isCurrent = index == state.currentIndex
                 val (bg, fg) = overviewCellColors(state.answerMode, item, isCurrent)
+                val typeOrdinal = state.questions.take(index + 1).count { it.type == question.type }
+                val typeShort = question.type.label.removeSuffix("题")
                 val interaction = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
+                        .height(56.dp)
                         .pressScale(interaction, pressedScale = 0.93f)
                         .clip(RoundedCornerShape(16.dp))
                         .background(bg)
@@ -922,8 +925,8 @@ private fun PracticeOverviewSheet(
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = "${index + 1}",
-                            style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.Bold),
+                            text = "$typeShort $typeOrdinal",
+                            style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.Bold),
                             color = if (isCurrent) colors.labelPrimary else fg,
                         )
                         if (isCurrent) {

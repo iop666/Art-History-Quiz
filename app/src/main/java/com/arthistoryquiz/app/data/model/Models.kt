@@ -67,7 +67,7 @@ enum class AnswerMode(
     val description: String,
 ) {
     IMMEDIATE("immediate", "一题一解析", "即时解析", "选定后立即判分并显示答案与解析"),
-    DEFERRED("deferred", "全部答完看答案", "延后看答案", "答题过程不显示对错，交卷后统一判分与回顾"),
+    DEFERRED("deferred", "提交后解析", "提交后解析", "答题过程不显示对错，交卷后统一判分与回顾"),
     RECITE("recite", "背题模式", "背题模式", "直接显示正确答案、解析与图片说明，可前后翻阅");
 
     companion object {
@@ -232,6 +232,7 @@ data class QuestionImage(
 data class QuestionOption(
     val id: String,
     val text: String,
+    val analysis: String = "",
 )
 
 data class Question(
@@ -405,6 +406,7 @@ data class UserSettings(
     val githubToken: String = "",
     val dailyKnowledgeBookIds: Set<String> = emptySet(),
     val practicePresets: Map<String, PracticePreset> = emptyMap(),
+    val historyLimit: Int = 20,
 )
 
 enum class ThemeMode(val key: String, val label: String) {
