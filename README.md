@@ -19,13 +19,11 @@
 
 ## 界面预览
 
-<!-- 实机截图放入 docs/assets/screenshots/，替换下方 src 后删除对应占位图即可。 -->
-
 <table>
   <tr>
-    <td align="center"><img src="docs/assets/screenshots/screenshot-placeholder.svg" width="220" alt="首页实机截图预留位置"><br><sub>首页</sub></td>
-    <td align="center"><img src="docs/assets/screenshots/screenshot-placeholder.svg" width="220" alt="题库实机截图预留位置"><br><sub>题库</sub></td>
-    <td align="center"><img src="docs/assets/screenshots/screenshot-placeholder.svg" width="220" alt="刷题实机截图预留位置"><br><sub>刷题</sub></td>
+    <td align="center"><img src="docs/assets/screenshots/首页.jpg" width="220" alt="艺术史刷题首页实机截图"><br><sub>首页</sub></td>
+    <td align="center"><img src="docs/assets/screenshots/题库.jpg" width="220" alt="艺术史刷题题库页实机截图"><br><sub>题库</sub></td>
+    <td align="center"><img src="docs/assets/screenshots/刷题.jpg" width="220" alt="艺术史刷题页面实机截图"><br><sub>刷题</sub></td>
   </tr>
 </table>
 
