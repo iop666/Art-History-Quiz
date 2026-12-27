@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.arthistoryquiz.app.data.model.Book
 import com.arthistoryquiz.app.data.model.QuestionImage
+import com.arthistoryquiz.app.data.model.displayTitle
 import com.arthistoryquiz.app.ui.theme.ArtType
 
 @Composable
@@ -37,16 +39,17 @@ fun BookCoverArt(
     val shape = RoundedCornerShape(cornerRadius)
     val from = Color(book.colorFrom)
     val to = Color(book.colorTo)
+    val coverBrush = remember(from, to) { Brush.linearGradient(listOf(from, to)) }
     val cover = book.coverImage
     Box(
         modifier = modifier
             .clip(shape)
-            .background(Brush.linearGradient(listOf(from, to))),
+            .background(coverBrush),
     ) {
         if (!cover.isNullOrBlank()) {
             ArtworkImage(
                 bookId = book.id,
-                image = QuestionImage(src = cover, alt = book.title + "封面"),
+                image = QuestionImage(src = cover, alt = book.displayTitle + "封面"),
                 modifier = Modifier.matchParentSize(),
                 shape = shape,
                 contentScale = ContentScale.Crop,
@@ -76,7 +79,7 @@ fun BookCoverArt(
                     .padding(if (compact) 8.dp else 12.dp),
             ) {
                 Text(
-                    text = book.title.take(1),
+                    text = book.displayTitle.take(1),
                     style = ArtType.Title2.copy(
                         fontSize = if (compact) 20.sp else 28.sp,
                         fontWeight = FontWeight.Bold,

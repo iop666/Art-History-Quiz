@@ -138,7 +138,7 @@ fun ConfettiBurst(
     }
     val particles = remember {
         val random = Random(20261218)
-        List(52) {
+        List(36) {
             ConfettiParticle(
                 x = random.nextFloat(),
                 velocityX = (random.nextFloat() - 0.5f) * 0.85f,
@@ -156,7 +156,7 @@ fun ConfettiBurst(
     LaunchedEffect(trigger) {
         if (trigger) {
             progress.snapTo(0f)
-            progress.animateTo(1f, animationSpec = tween(durationMillis = 1900, easing = LinearEasing))
+            progress.animateTo(1f, animationSpec = tween(durationMillis = 1300, easing = LinearEasing))
         }
     }
     androidx.compose.foundation.Canvas(modifier = modifier.fillMaxSize()) {

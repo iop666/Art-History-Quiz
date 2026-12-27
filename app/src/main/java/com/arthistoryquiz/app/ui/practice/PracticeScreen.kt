@@ -98,14 +98,18 @@ import com.arthistoryquiz.app.data.model.Citation
 import com.arthistoryquiz.app.data.model.ItemStatus
 import com.arthistoryquiz.app.data.model.KnowledgePoint
 import com.arthistoryquiz.app.data.model.Question
+import com.arthistoryquiz.app.data.model.QuestionDisplayMode
 import com.arthistoryquiz.app.data.model.QuestionImage
+import com.arthistoryquiz.app.data.model.QuestionOption
 import com.arthistoryquiz.app.data.model.QuestionType
 import com.arthistoryquiz.app.data.model.SessionItem
+import com.arthistoryquiz.app.data.model.cleanLegacyBankMentions
 import com.arthistoryquiz.app.ui.components.ArtAlertDialog
 import com.arthistoryquiz.app.ui.components.ArtBottomSheet
 import com.arthistoryquiz.app.ui.components.ArtButton
 import com.arthistoryquiz.app.ui.components.ArtButtonStyle
 import com.arthistoryquiz.app.ui.components.ArtIconButton
+import com.arthistoryquiz.app.ui.components.ArtTextField
 import com.arthistoryquiz.app.ui.components.ArtworkImage
 import com.arthistoryquiz.app.ui.components.ArtworkLightbox
 import com.arthistoryquiz.app.ui.components.SystemBackground
@@ -131,27 +135,126 @@ import com.arthistoryquiz.app.ui.theme.ArtTheme
 import com.arthistoryquiz.app.ui.theme.ArtType
 import com.arthistoryquiz.app.ui.theme.ButtonSize
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.abs
 
 fun modeLabel(mode: String): String = when (mode.uppercase()) {
+    "DAILY" -> "日常刷题"
     "EXAM" -> "考试专项"
+    "SINGLE" -> "单选练习"
+    "OBJECTIVE" -> "客观题专项"
+    "SUBJECTIVE" -> "主观题专项"
     "BOOK" -> "整书练习"
     "UNIT" -> "章节练习"
     "MODULE" -> "同模块联刷"
     "RANDOM" -> "随机组卷"
     "WRONG" -> "错题重做"
     "FAVORITES" -> "收藏练习"
-    "DAILY" -> "每日一题"
     "REVIEW" -> "错题重练"
     "CUSTOM" -> "自定义组卷"
     else -> "练习"
 }
+
+private data class QuestionPageState(
+    val question: Question,
+    val displayOptions: List<QuestionOption>,
+    val selected: Set<String>,
+    val submitted: Boolean,
+    val isCorrect: Boolean?,
+    val revealAnswer: Boolean,
+    val showCaption: Boolean,
+    val currentSkipped: Boolean,
+    val isLastQuestion: Boolean,
+)
+
+private data class QuestionLightboxTarget(
+    val bookId: String,
+    val image: QuestionImage,
+)
 
 private fun formatElapsed(totalSeconds: Long): String {
     val seconds = totalSeconds.coerceAtLeast(0L)
     val minutesPart = seconds / 60L
     val secondsPart = seconds % 60L
     return "%02d:%02d".format(minutesPart, secondsPart)
+}
+
+@Composable
+private fun PracticeTopSubtitle(
+    baseText: String,
+    clock: StateFlow<PracticeClockState>?,
+) {
+    val clockState = if (clock != null) {
+        clock.collectAsStateWithLifecycle().value
+    } else null
+    Text(
+        text = buildString {
+            append(baseText)
+            clockState?.examRemainingSeconds?.let { append(" · 整卷 ${formatElapsed(it.toLong())}") }
+        },
+        style = ArtType.Caption1,
+        color = ArtTheme.colors.labelSecondary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+private fun PracticeCumulativeClockPill(clock: StateFlow<PracticeClockState>) {
+    val colors = ArtTheme.colors
+    val clockState by clock.collectAsStateWithLifecycle()
+    PracticeHeaderPill(
+        text = "累计 ${formatElapsed(clockState.sessionElapsedSeconds)}",
+        color = colors.accent,
+    )
+}
+
+@Composable
+private fun PracticeQuestionCountdownPill(clock: StateFlow<PracticeClockState>) {
+    val colors = ArtTheme.colors
+    val clockState by clock.collectAsStateWithLifecycle()
+    val remaining = clockState.remainingSeconds ?: return
+    val expired = clockState.timerExpired
+    PracticeHeaderPill(
+        text = if (expired) "提示已到" else "提示 ${remaining}s",
+        color = when {
+            expired -> colors.red
+            remaining <= 5 -> colors.orange
+            else -> colors.labelSecondary
+        },
+    )
+}
+
+@Composable
+private fun PracticeClockHeader(
+    timerSeconds: Int,
+    answerMode: AnswerMode,
+    questionType: QuestionType,
+    difficulty: Int,
+    clock: StateFlow<PracticeClockState>,
+) {
+    val colors = ArtTheme.colors
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        PracticeCumulativeClockPill(clock)
+        if (timerSeconds > 0 && answerMode != AnswerMode.RECITE) {
+            Spacer(Modifier.width(12.dp))
+            PracticeQuestionCountdownPill(clock)
+        }
+        Spacer(Modifier.weight(1f))
+        PracticeHeaderPill(
+            text = questionType.label,
+            color = Color(questionTypeColor(questionType)),
+        )
+        Spacer(Modifier.width(6.dp))
+        PracticeHeaderPill(
+            text = difficultyLabel(difficulty),
+            color = when {
+                difficulty >= 3 -> colors.red
+                difficulty == 2 -> colors.orange
+                else -> colors.green
+            },
+        )
+    }
 }
 
 @Composable
@@ -177,7 +280,7 @@ private fun PracticeHeaderPill(
 }
 
 @Composable
-private fun AdaptiveQuestionArtwork(
+internal fun AdaptiveQuestionArtwork(
     bookId: String,
     image: QuestionImage,
     onOpen: () -> Unit,
@@ -235,7 +338,7 @@ fun PracticeScreen(
     var showSubmitDialog by remember { mutableStateOf(false) }
     var showOverview by remember { mutableStateOf(false) }
     var showFontSheet by remember { mutableStateOf(false) }
-    var lightboxImage by remember { mutableStateOf<QuestionImage?>(null) }
+    var lightboxTarget by remember { mutableStateOf<QuestionLightboxTarget?>(null) }
     var citation by remember { mutableStateOf<Citation?>(null) }
     var knowledgePointDetail by remember { mutableStateOf<KnowledgePoint?>(null) }
 
@@ -253,7 +356,7 @@ fun PracticeScreen(
         val hasProgress = state.doneCount > 0 || state.currentIndex > 0 || state.selected.isNotEmpty()
         if (hasProgress) showExitDialog = true else vm.exit()
     }
-    BackHandler(enabled = !state.loading && !showOverview && !showFontSheet && !showSubmitDialog && citation == null && knowledgePointDetail == null && lightboxImage == null) {
+    BackHandler(enabled = !state.loading && !showOverview && !showFontSheet && !showSubmitDialog && citation == null && knowledgePointDetail == null && lightboxTarget == null) {
         if (showExitDialog) showExitDialog = false else requestExit()
     }
 
@@ -289,8 +392,28 @@ fun PracticeScreen(
                     )
                 }
             }
-            else -> {
+            else -> if (state.displayMode == QuestionDisplayMode.ALL_PAGED && state.answerMode == AnswerMode.DEFERRED) {
+                DeferredAllQuestionsPage(
+                    state = state,
+                    vm = vm,
+                    onExit = requestExit,
+                    onOpenFont = { showFontSheet = true },
+                    onSubmit = { showSubmitDialog = true },
+                    onOpenImage = { bookId, image -> lightboxTarget = QuestionLightboxTarget(bookId, image) },
+                )
+            } else {
                 val question = state.currentQuestion!!
+                val pageState = QuestionPageState(
+                    question = question,
+                    displayOptions = state.displayOptions,
+                    selected = state.selected,
+                    submitted = state.submitted,
+                    isCorrect = state.isCorrect,
+                    revealAnswer = state.revealAnswer,
+                    showCaption = state.showCaption,
+                    currentSkipped = state.currentSkipped,
+                    isLastQuestion = state.isLastQuestion,
+                )
                 val fontScale = state.fontScale
                 val scrollState = rememberScrollState()
                 val explanationBringIntoView = remember { BringIntoViewRequester() }
@@ -326,22 +449,18 @@ fun PracticeScreen(
                         Spacer(Modifier.width(9.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = state.sessionTitle.ifBlank { modeLabel(state.mode) },
+                                text = cleanLegacyBankMentions(state.sessionTitle).ifBlank { modeLabel(state.mode) },
                                 style = ArtType.Headline.copy(fontSize = 16.sp),
                                 color = ArtTheme.colors.labelPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Text(
-                                text = buildString {
+                            PracticeTopSubtitle(
+                                baseText = buildString {
                                     append("第 ${state.currentIndex + 1} / ${state.total} 题")
                                     if (state.endless) append(" · 无尽")
-                                    state.examRemainingSeconds?.let { append(" · 整卷 ${formatElapsed(it.toLong())}") }
                                 },
-                                style = ArtType.Caption1,
-                                color = ArtTheme.colors.labelSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                clock = vm.clock.takeIf { state.totalTimeMinutes > 0 },
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -382,40 +501,13 @@ fun PracticeScreen(
                             .padding(horizontal = 20.dp)
                             .padding(top = 6.dp, bottom = 8.dp),
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            PracticeHeaderPill(
-                                text = "累计 ${formatElapsed(state.sessionElapsedSeconds)}",
-                                color = colors.accent,
-                            )
-                            val remaining = state.remainingSeconds
-                            if (state.timerSeconds > 0 && remaining != null && state.answerMode != AnswerMode.RECITE) {
-                                Spacer(Modifier.width(12.dp))
-                                val expired = state.timerExpired
-                                val timerColor = when {
-                                    expired -> colors.red
-                                    remaining <= 5 -> colors.orange
-                                    else -> colors.labelSecondary
-                                }
-                                PracticeHeaderPill(
-                                    text = if (expired) "提示已到" else "提示 ${remaining}s",
-                                    color = timerColor,
-                                )
-                            }
-                            Spacer(Modifier.weight(1f))
-                            PracticeHeaderPill(
-                                text = question.type.label,
-                                color = Color(questionTypeColor(question.type)),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            PracticeHeaderPill(
-                                text = difficultyLabel(question.difficulty),
-                                color = when {
-                                    question.difficulty >= 3 -> colors.red
-                                    question.difficulty == 2 -> colors.orange
-                                    else -> colors.green
-                                },
-                            )
-                        }
+                        PracticeClockHeader(
+                            timerSeconds = state.timerSeconds,
+                            answerMode = state.answerMode,
+                            questionType = question.type,
+                            difficulty = question.difficulty,
+                            clock = vm.clock,
+                        )
                         Spacer(Modifier.height(6.dp))
                         LinearProgressBar(progress = state.progress, height = 6.dp)
                     }
@@ -450,10 +542,11 @@ fun PracticeScreen(
                             .padding(top = 14.dp, bottom = 112.dp),
                         ) {
                         AnimatedContent(
-                            targetState = question,
-                            contentKey = { it.uid },
+                            targetState = pageState,
+                            contentKey = { it.question.uid },
                             transitionSpec = {
-                                val forward = state.questions.indexOf(targetState) >= state.questions.indexOf(initialState)
+                                val forward = state.questions.indexOf(targetState.question) >=
+                                    state.questions.indexOf(initialState.question)
                                 if (forward) {
                                     (fadeIn(tween(260)) + slideInHorizontally(tween(320)) { it / 5 }) togetherWith
                                         (fadeOut(tween(180)) + slideOutHorizontally(tween(240)) { -it / 6 })
@@ -463,7 +556,8 @@ fun PracticeScreen(
                                 }
                             },
                             label = "questionTransition",
-                        ) { q ->
+                        ) { page ->
+                            val q = page.question
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 Text(
                                     text = q.stem,
@@ -486,10 +580,10 @@ fun PracticeScreen(
                                     AdaptiveQuestionArtwork(
                                         bookId = q.bookId,
                                         image = image,
-                                        onOpen = { lightboxImage = image },
+                                        onOpen = { lightboxTarget = QuestionLightboxTarget(q.bookId, image) },
                                     )
                                     AnimatedVisibility(
-                                        visible = state.showCaption,
+                                        visible = page.showCaption,
                                         enter = fadeIn(tween(220)) + expandVertically(tween(240)),
                                         exit = fadeOut(tween(140)) + shrinkVertically(tween(180)),
                                     ) {
@@ -513,27 +607,40 @@ fun PracticeScreen(
                                     }
                                 }
                                 Spacer(Modifier.height(16.dp))
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    state.displayOptions.forEachIndexed { index, option ->
-                                        val revealed = state.revealAnswer
-                                        val isCorrectOption = option.id in q.answer
-                                        val chosen = option.id in state.selected
-                                        OptionCard(
-                                            index = index,
-                                            text = option.text,
-                                            selected = chosen,
-                                            submitted = revealed,
-                                            correct = isCorrectOption,
-                                            dimmed = revealed && !isCorrectOption && !chosen,
-                                            enabled = state.answerMode != AnswerMode.RECITE && !revealed && !state.optionsLocked,
-                                            multiSelect = q.type == QuestionType.MULTIPLE,
-                                            fontScale = fontScale,
-                                            onClick = { vm.toggleOption(option.id) },
-                                        )
+                                if (q.type == QuestionType.FILL_BLANK) {
+                                    ArtTextField(
+                                        value = page.selected.firstOrNull().orEmpty(),
+                                        onValueChange = vm::setFillAnswer,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        placeholder = "输入答案",
+                                        enabled = state.answerMode != AnswerMode.RECITE &&
+                                            !page.revealAnswer &&
+                                            !state.optionsLocked,
+                                        singleLine = true,
+                                    )
+                                } else {
+                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        page.displayOptions.forEachIndexed { index, option ->
+                                            val revealed = page.revealAnswer
+                                            val isCorrectOption = option.id in q.answer
+                                            val chosen = option.id in page.selected
+                                            OptionCard(
+                                                index = index,
+                                                text = option.text,
+                                                selected = chosen,
+                                                submitted = revealed,
+                                                correct = isCorrectOption,
+                                                dimmed = revealed && !isCorrectOption && !chosen,
+                                                enabled = state.answerMode != AnswerMode.RECITE && !revealed && !state.optionsLocked,
+                                                multiSelect = q.type == QuestionType.MULTIPLE,
+                                                fontScale = fontScale,
+                                                onClick = { vm.toggleOption(option.id) },
+                                            )
+                                        }
                                     }
                                 }
                                 AnimatedVisibility(
-                                    visible = state.revealAnswer,
+                                    visible = page.revealAnswer,
                                     enter = fadeIn(tween(280)) + expandVertically(tween(320)),
                                     exit = fadeOut(tween(150)) + shrinkVertically(tween(200)),
                                 ) {
@@ -548,8 +655,8 @@ fun PracticeScreen(
                                             elevation = 12.dp,
                                             padding = PaddingValues(16.dp),
                                         ) {
-                                            if (state.answerMode == AnswerMode.IMMEDIATE) {
-                                                val isCorrect = state.isCorrect == true
+                                            if (state.answerMode == AnswerMode.IMMEDIATE && q.type.isObjective) {
+                                                val isCorrect = page.isCorrect == true
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                                     val tint = if (isCorrect) ArtTheme.colors.green else ArtTheme.colors.red
                                                     Box(
@@ -575,12 +682,37 @@ fun PracticeScreen(
                                                         )
                                                         Text(
                                                             text = if (isCorrect) {
-                                                                if (state.isLastQuestion && !state.endless) "已完成全部题目" else "很好，继续保持节奏"
+                                                                if (page.isLastQuestion && !state.endless) "已完成全部题目" else "很好，继续保持节奏"
                                                             } else {
                                                                 "已收入错题本，之后答对即可移出"
                                                             },
                                                             style = ArtType.Footnote,
                                                             color = ArtTheme.colors.labelSecondary,
+                                                        )
+                                                    }
+                                                }
+                                            } else if (state.answerMode == AnswerMode.IMMEDIATE) {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(38.dp)
+                                                            .clip(CircleShape)
+                                                            .background(ArtTheme.colors.accent.copy(alpha = 0.15f)),
+                                                        contentAlignment = Alignment.Center,
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.MenuBook,
+                                                            contentDescription = null,
+                                                            tint = ArtTheme.colors.accent,
+                                                            modifier = Modifier.size(20.dp),
+                                                        )
+                                                    }
+                                                    Spacer(Modifier.width(10.dp))
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(
+                                                            "解析",
+                                                            style = ArtType.Headline,
+                                                            color = ArtTheme.colors.accent,
                                                         )
                                                     }
                                                 }
@@ -597,8 +729,18 @@ fun PracticeScreen(
                                                     }
                                                     Spacer(Modifier.width(10.dp))
                                                     Column(modifier = Modifier.weight(1f)) {
-                                                        Text("背题模式", style = ArtType.Headline, color = ArtTheme.colors.accent)
-                                                        Text("直接展示答案与解析，可前后翻阅", style = ArtType.Footnote, color = ArtTheme.colors.labelSecondary)
+                                                        Text(
+                                                            if (q.type.isObjective) "背题模式" else "解析",
+                                                            style = ArtType.Headline,
+                                                            color = ArtTheme.colors.accent,
+                                                        )
+                                                        if (q.type.isObjective) {
+                                                            Text(
+                                                                "直接展示答案与解析，可前后翻阅",
+                                                                style = ArtType.Footnote,
+                                                                color = ArtTheme.colors.labelSecondary,
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             }
@@ -643,9 +785,19 @@ fun PracticeScreen(
                                         size = ButtonSize.LARGE,
                                     )
                                 }
+                                state.currentIsSubjective -> {
+                                    ArtButton(
+                                        text = "查看答案",
+                                        onClick = { vm.revealSubjectiveAnswer() },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        enabled = state.canRevealSubjectiveAnswer,
+                                        style = ArtButtonStyle.PRIMARY,
+                                        size = ButtonSize.LARGE,
+                                    )
+                                }
                                 else -> {
                                     ArtButton(
-                                        text = "确定选项",
+                                        text = if (state.currentQuestion?.type == QuestionType.FILL_BLANK) "提交答案" else "确定选项",
                                         onClick = { vm.submit() },
                                         modifier = Modifier.fillMaxWidth(),
                                         enabled = state.canSubmit,
@@ -740,15 +892,16 @@ fun PracticeScreen(
                     }
                 }
 
-                lightboxImage?.let { image ->
-                    ArtworkLightbox(
-                        bookId = question.bookId,
-                        image = image,
-                        onDismiss = { lightboxImage = null },
-                    )
-                }
             }
         }
+    }
+
+    lightboxTarget?.let { target ->
+        ArtworkLightbox(
+            bookId = target.bookId,
+            image = target.image,
+            onDismiss = { lightboxTarget = null },
+        )
     }
 
     if (showExitDialog) {
@@ -912,6 +1065,9 @@ private fun PracticeOverviewSheet(
                     AnswerMode.IMMEDIATE -> {
                         LegendDot(colors.green, "答对")
                         LegendDot(colors.red, "答错")
+                        if (state.questions.any { !it.type.isObjective }) {
+                            LegendDot(colors.accent, "已看解析")
+                        }
                         LegendDot(colors.orange, "跳过")
                         LegendDot(colors.labelTertiary, "未做")
                     }
@@ -1002,7 +1158,8 @@ private fun overviewCellColors(colors: ArtColors, mode: AnswerMode, item: Sessio
         }
         AnswerMode.IMMEDIATE -> when {
             item?.status == ItemStatus.ANSWERED && item.isCorrect == true -> colors.green.copy(alpha = 0.16f) to colors.green
-            item?.status == ItemStatus.ANSWERED -> colors.red.copy(alpha = 0.16f) to colors.red
+            item?.status == ItemStatus.ANSWERED && item.isCorrect == false -> colors.red.copy(alpha = 0.16f) to colors.red
+            item?.status == ItemStatus.ANSWERED -> colors.accent.copy(alpha = 0.16f) to colors.accent
             item?.status == ItemStatus.SKIPPED -> colors.orange.copy(alpha = 0.16f) to colors.orange
             else -> colors.fillQuaternary to colors.labelSecondary
         }
@@ -1010,7 +1167,7 @@ private fun overviewCellColors(colors: ArtColors, mode: AnswerMode, item: Sessio
 }
 
 @Composable
-private fun OptionCard(
+internal fun OptionCard(
     index: Int,
     text: String,
     selected: Boolean,
@@ -1025,12 +1182,15 @@ private fun OptionCard(
     val colors = ArtTheme.colors
     val shape = RoundedCornerShape(22.dp)
     val wrongChosen = submitted && selected && !correct
-    val right = submitted && correct
+    val right = submitted && correct && selected
+    val missedCorrect = submitted && correct && !selected && multiSelect
+    val yellowInk = if (colors.dark) colors.yellow else Color(0xFF8A6500)
 
     val background by animateColorAsState(
         targetValue = when {
             right -> colors.green.copy(alpha = if (colors.dark) 0.18f else 0.12f)
             wrongChosen -> colors.red.copy(alpha = if (colors.dark) 0.18f else 0.11f)
+            missedCorrect -> colors.yellow.copy(alpha = if (colors.dark) 0.22f else 0.18f)
             selected -> colors.accent.copy(alpha = if (colors.dark) 0.2f else 0.1f)
             else -> colors.glassFillTop.copy(alpha = colors.glassFillTop.alpha * 0.72f)
         },
@@ -1041,6 +1201,7 @@ private fun OptionCard(
         targetValue = when {
             right -> colors.green.copy(alpha = 0.72f)
             wrongChosen -> colors.red.copy(alpha = 0.72f)
+            missedCorrect -> colors.yellow.copy(alpha = 0.9f)
             selected -> colors.accent.copy(alpha = 0.8f)
             else -> colors.separator
         },
@@ -1051,6 +1212,7 @@ private fun OptionCard(
         targetValue = when {
             right -> colors.green
             wrongChosen -> colors.red
+            missedCorrect -> colors.yellow
             selected -> colors.accent
             else -> colors.fillSecondary
         },
@@ -1059,7 +1221,7 @@ private fun OptionCard(
     )
     val interaction = remember { MutableInteractionSource() }
     val letter = ('A' + index).toString()
-    val emphasized = selected || right || wrongChosen
+    val emphasized = selected || right || wrongChosen || missedCorrect
     val badgeSize = (30f + (fontScale - 1f) * 8f).coerceIn(28f, 36f).dp
     val textSize = (16f * fontScale).coerceIn(14f, 22f).sp
     val lineHeight = (23f * fontScale).coerceIn(20f, 31f).sp
@@ -1069,7 +1231,6 @@ private fun OptionCard(
             .fillMaxWidth()
             .alpha(if (dimmed) 0.6f else 1f)
             .pressScale(interaction, enabled, 0.985f)
-            .shadow(5.dp, shape, ambientColor = colors.glassShadow, spotColor = colors.glassShadow)
             .clip(shape)
             .background(background)
             .border(if (emphasized) 1.5.dp else 1.dp, borderColor, shape)
@@ -1094,6 +1255,11 @@ private fun OptionCard(
             when {
                 right -> Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
                 wrongChosen -> Icon(Icons.Rounded.Close, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                missedCorrect -> Text(
+                    text = letter,
+                    style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.Bold),
+                    color = yellowInk,
+                )
                 selected && multiSelect -> Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
                 selected -> Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
                 else -> Text(
@@ -1113,6 +1279,13 @@ private fun OptionCard(
         if (right) {
             Spacer(Modifier.width(8.dp))
             Icon(Icons.Rounded.CheckCircle, contentDescription = "正确答案", tint = colors.green, modifier = Modifier.size(20.dp))
+        } else if (missedCorrect) {
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "漏选",
+                style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.SemiBold),
+                color = yellowInk,
+            )
         } else if (wrongChosen) {
             Spacer(Modifier.width(8.dp))
             Icon(Icons.Rounded.Cancel, contentDescription = "回答错误", tint = colors.red, modifier = Modifier.size(20.dp))

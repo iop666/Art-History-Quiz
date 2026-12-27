@@ -12,10 +12,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.arthistoryquiz.app.data.model.AccentChoice
+import java.util.Locale
 
 /**
  * Design tokens for the iOS 27 / Liquid Glass visual language.
@@ -98,16 +100,52 @@ object AccentPalette {
         AccentChoice.GREEN to Spec(0xFF1FAE5A, 0xFF30D158, 0xFF138548, 0xFF1DA84C, 0xFFE4F7EC, 0xFF0E2C1B),
         AccentChoice.RED to Spec(0xFFFF383C, 0xFFFF4245, 0xFFD91F27, 0xFFE02B2F, 0xFFFFE9E9, 0xFF3B1416),
     )
+    private val customKeyPattern = Regex("^custom:#([0-9A-Fa-f]{6})$")
 
-    fun accent(choice: AccentChoice, dark: Boolean): Color = Color(specs.getValue(choice).let { if (dark) it.dark else it.light })
-    fun strong(choice: AccentChoice, dark: Boolean): Color = Color(specs.getValue(choice).let { if (dark) it.strongDark else it.strongLight })
-    fun soft(choice: AccentChoice, dark: Boolean): Color = Color(specs.getValue(choice).let { if (dark) it.softDark else it.softLight })
+    fun parseCustomHex(key: String?): Int? {
+        val match = customKeyPattern.matchEntire(key.orEmpty().trim()) ?: return null
+        return match.groupValues[1].toInt(16) and 0xFFFFFF
+    }
+
+    fun customKey(color: Color): String = customKey(color.toArgb() and 0xFFFFFF)
+
+    fun customKey(rgb: Int): String = String.format(Locale.ROOT, "custom:#%06X", rgb and 0xFFFFFF)
+
+    private fun customSpec(rgb: Int): Spec {
+        val r = (rgb shr 16) and 0xFF
+        val g = (rgb shr 8) and 0xFF
+        val b = rgb and 0xFF
+        fun mix(channel: Int, target: Int, amount: Float): Int = (channel + (target - channel) * amount).toInt().coerceIn(0, 255)
+        fun mixed(target: Int, amount: Float): Int = (mix(r, target, amount) shl 16) or
+            (mix(g, target, amount) shl 8) or mix(b, target, amount)
+        val luminance = (0.2126f * r + 0.7152f * g + 0.0722f * b) / 255f
+        val darkBase = mixed(0xFFFFFF, if (luminance < 0.32f) 0.26f else 0.04f)
+        return Spec(
+            light = 0xFF000000L or rgb.toLong(),
+            dark = 0xFF000000L or darkBase.toLong(),
+            strongLight = 0xFF000000L or mixed(0x000000, 0.24f).toLong(),
+            strongDark = 0xFF000000L or mixed(0x000000, 0.12f).toLong(),
+            softLight = 0xFF000000L or mixed(0xFFFFFF, 0.86f).toLong(),
+            softDark = 0xFF000000L or mixed(0x0A0A0C, 0.78f).toLong(),
+        )
+    }
+
+    private fun spec(choice: AccentChoice, customHex: Int?): Spec =
+        if (choice.isCustom) customSpec(customHex ?: 0x0088FF) else specs.getValue(choice)
+
+    fun accent(choice: AccentChoice, dark: Boolean, customHex: Int? = null): Color = Color(spec(choice, customHex).let { if (dark) it.dark else it.light })
+    fun strong(choice: AccentChoice, dark: Boolean, customHex: Int? = null): Color = Color(spec(choice, customHex).let { if (dark) it.strongDark else it.strongLight })
+    fun soft(choice: AccentChoice, dark: Boolean, customHex: Int? = null): Color = Color(spec(choice, customHex).let { if (dark) it.softDark else it.softLight })
 }
 
-fun buildArtColors(dark: Boolean, choice: AccentChoice): ArtColors {
-    val accent = AccentPalette.accent(choice, dark)
-    val accentStrong = AccentPalette.strong(choice, dark)
-    val accentSoft = AccentPalette.soft(choice, dark)
+fun buildArtColors(
+    dark: Boolean,
+    choice: AccentChoice,
+    customHex: Int? = null,
+): ArtColors {
+    val accent = AccentPalette.accent(choice, dark, customHex)
+    val accentStrong = AccentPalette.strong(choice, dark, customHex)
+    val accentSoft = AccentPalette.soft(choice, dark, customHex)
     return if (!dark) {
         ArtColors(
             dark = false,

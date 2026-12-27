@@ -81,7 +81,9 @@ class CollapsingHeaderState internal constructor(
         }
 
         override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-            if (source != NestedScrollSource.UserInput || available.y <= 0f) return Offset.Zero
+            // Once the child list reaches its top, the remaining positive delta can arrive
+            // from either direct input or the tail of an inertial fling.
+            if (available.y <= 0f) return Offset.Zero
             val consumedByHeader = onScroll(available.y).coerceIn(0f, available.y)
             return Offset(0f, consumedByHeader)
         }
@@ -100,7 +102,7 @@ fun Modifier.collapsingHeaderScroll(state: CollapsingHeaderState): Modifier = ne
 @Composable
 fun CollapsingHeader(
     title: String,
-    progress: Float,
+    progress: () -> Float,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     leading: (@Composable () -> Unit)? = null,
@@ -108,10 +110,11 @@ fun CollapsingHeader(
     compactContentWidth: Dp = 176.dp,
     alwaysShowCompactContent: Boolean = false,
     hazeState: HazeState? = null,
+    showBottomFade: Boolean = true,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val colors = ArtTheme.colors
-    val collapsed = progress.coerceIn(0f, 1f)
+    val collapsed = progress().coerceIn(0f, 1f)
     val expandedHeight = if (subtitle.isNullOrBlank()) 68.dp else 96.dp
     val headerHeight = lerp(expandedHeight, 52.dp, collapsed)
     val detailsAlpha = (1f - collapsed * 1.35f).coerceIn(0f, 1f)
@@ -119,11 +122,11 @@ fun CollapsingHeader(
     val fadeOutDistance = lerp(20.dp, 28.dp, collapsed)
     val hazeHeight = lerp(32.dp, 40.dp, collapsed)
     val hazeProgress = ((collapsed - 0.12f) / 0.38f).coerceIn(0f, 1f)
-    val hazeBlur = lerp(18.dp, 28.dp, collapsed)
+    val hazeBlur = lerp(14.dp, 20.dp, collapsed)
     val hazeTintAlpha = 0.58f + 0.08f * collapsed
     val totalHeaderHeight = statusBarTopPadding() + headerHeight
     Box(modifier = modifier.fillMaxWidth().height(totalHeaderHeight).background(colors.background)) {
-        if (hazeState != null) {
+        if (hazeState != null && showBottomFade && hazeProgress > 0.01f) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -138,7 +141,7 @@ fun CollapsingHeader(
                             ),
                         )
                         blurRadius = hazeBlur
-                        noiseFactor = 0.03f
+                        noiseFactor = 0.015f
                         progressive = HazeProgressive.verticalGradient(
                             startIntensity = 1f,
                             endIntensity = 0f,
@@ -146,7 +149,7 @@ fun CollapsingHeader(
                     },
             )
         }
-        if (hazeState == null) {
+        if (hazeState == null && showBottomFade) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)

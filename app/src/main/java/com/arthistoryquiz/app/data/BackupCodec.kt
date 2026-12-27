@@ -5,6 +5,7 @@ import com.arthistoryquiz.app.data.model.Attempt
 import com.arthistoryquiz.app.data.model.ItemStatus
 import com.arthistoryquiz.app.data.model.PracticeSession
 import com.arthistoryquiz.app.data.model.QuestionProgress
+import com.arthistoryquiz.app.data.model.QuestionDisplayMode
 import com.arthistoryquiz.app.data.model.SessionItem
 import org.json.JSONArray
 import org.json.JSONException
@@ -58,8 +59,8 @@ object BackupCodec {
             schema.startsWith("arthistory.learning-backup/") -> schema.substringAfterLast('/').toIntOrNull() ?: 0
             else -> 0
         }
-        if (version !in 1..2) {
-            throw BackupFormatException("不支持的备份格式：\"$schema\"（需要 arthistory.learning-backup/1 或 /2）。")
+        if (version !in 1..4) {
+            throw BackupFormatException("不支持的备份格式：\"$schema\"（需要 arthistory.learning-backup/1～/4）。")
         }
 
         val books = mutableListOf<BackupBookRef>()
@@ -96,6 +97,9 @@ object BackupCodec {
                     lastCorrect = if (o.isNull("lastCorrect")) null else o.optBoolean("lastCorrect"),
                     lastAnsweredAt = o.optLong("lastAnsweredAt", 0L),
                     totalTimeMs = o.optLong("totalTimeMs", 0L).coerceAtLeast(0L),
+                    appearanceIndex = o.optInt("appearanceIndex", 100).coerceIn(50, 100),
+                    mistakeIndex = o.optInt("mistakeIndex", 0).coerceAtLeast(0),
+                    unresolvedWrongCount = o.optInt("unresolvedWrongCount", 0).coerceAtLeast(0),
                 )
             }
         }
@@ -159,6 +163,9 @@ object BackupCodec {
                     poolUids = arrayStrings(o.optJSONArray("poolUids")),
                     autoNextOnSelect = o.optBoolean("autoNextOnSelect", false),
                     totalTimeMinutes = o.optInt("totalTimeMinutes", 0).coerceIn(0, 600),
+                    prioritizeUnseen = o.optBoolean("prioritizeUnseen", true),
+                    boostWrongQuestions = o.optBoolean("boostWrongQuestions", true),
+                    displayMode = QuestionDisplayMode.fromKey(o.optString("displayMode")),
                 )
             }
         }
@@ -179,6 +186,11 @@ object BackupCodec {
                     isCorrect = if (o.isNull("isCorrect")) null else o.optBoolean("isCorrect"),
                     elapsedMs = o.optLong("elapsedMs", 0L),
                     updatedAt = o.optLong("updatedAt", 0L),
+                    appeared = if (o.has("appeared")) {
+                        o.optBoolean("appeared", false)
+                    } else {
+                        o.optString("status") != ItemStatus.UNSEEN.key || arrayStrings(o.optJSONArray("selected")).isNotEmpty()
+                    },
                 )
             }
         }

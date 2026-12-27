@@ -257,7 +257,7 @@ class DeviceFlowTest {
 
         clickLabel("题库")
         clickLabel("书目")
-        waitText("中国美术简史")
+        waitText("中国美术简史", substring = true)
         waitText("外国美术简史")
         shot("02-library-books")
         clickLabel("外国美术简史")

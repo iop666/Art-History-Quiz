@@ -40,6 +40,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -58,6 +59,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.arthistoryquiz.app.ui.theme.ArtMotion
 import com.arthistoryquiz.app.ui.theme.ArtShapes
@@ -73,17 +75,16 @@ fun SegmentedControl(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     compact: Boolean = false,
-    selectionPosition: Float? = null,
+    selectionPosition: (() -> Float?)? = null,
 ) {
     val colors = ArtTheme.colors
     val count = items.size.coerceAtLeast(1)
     val safeSelected = selectedIndex.coerceIn(0, count - 1)
     val dragState = rememberIndexDragState(safeSelected, count)
-    val externalPosition = selectionPosition?.coerceIn(0f, (count - 1).toFloat())
-    val useExternalPosition = externalPosition != null && !dragState.dragging
-    val activeIndex by remember(safeSelected, externalPosition, useExternalPosition) {
+    val activeIndex by remember(safeSelected, count, selectionPosition) {
         androidx.compose.runtime.derivedStateOf {
-            if (useExternalPosition) externalPosition!!.roundToInt() else dragState.activeIndex(safeSelected)
+            val external = selectionPosition?.invoke()?.coerceIn(0f, (count - 1).toFloat())
+            if (external != null && !dragState.dragging) external.roundToInt() else dragState.activeIndex(safeSelected)
         }
     }
     val pressScale by animateFloatAsState(
@@ -99,6 +100,7 @@ fun SegmentedControl(
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.45f)
             .height(controlHeight)
             .clip(ArtShapes.pill)
             .background(colors.fillTertiary)
@@ -129,7 +131,9 @@ fun SegmentedControl(
                                 .graphicsLayer {
                                     scaleX = pressScale
                                     scaleY = pressScale
-                                    translationX = (if (useExternalPosition) externalPosition ?: dragState.displayPosition else dragState.displayPosition) * stepPx
+                                    val external = selectionPosition?.invoke()?.coerceIn(0f, (count - 1).toFloat())
+                                    val position = if (external != null && !dragState.dragging) external else dragState.displayPosition
+                                    translationX = position * stepPx
                                 }
                                 .shadow(if (compact) 2.dp else 3.dp, ArtShapes.pill, ambientColor = colors.glassShadow, spotColor = colors.glassShadow)
                                 .clip(ArtShapes.pill)
@@ -216,7 +220,7 @@ fun ArtSwitch(
     ) {
         Box(
             modifier = Modifier
-                .offset(x = thumbOffset, y = 2.dp)
+                .offset { IntOffset(thumbOffset.roundToPx(), 2.dp.roundToPx()) }
                 .size(28.dp)
                 .shadow(3.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.2f))
                 .clip(CircleShape)

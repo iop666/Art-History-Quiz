@@ -75,7 +75,7 @@ import java.io.File
  */
 object ArtworkLoader {
     private val cache: LruCache<String, Bitmap> = object : LruCache<String, Bitmap>(
-        (Runtime.getRuntime().maxMemory() / 6L).coerceIn(8L * 1024 * 1024, 64L * 1024 * 1024).toInt(),
+        (Runtime.getRuntime().maxMemory() / 10L).coerceIn(8L * 1024 * 1024, 24L * 1024 * 1024).toInt(),
     ) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
     }

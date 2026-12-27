@@ -1,6 +1,8 @@
 package com.arthistoryquiz.app
 
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -9,7 +11,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -62,80 +68,68 @@ class PracticeFlowTest {
     @Test
     fun completeQuizFlowWithRealWorldHistoryBook() {
         waitText("艺术史刷题")
+        waitText("刷题形式")
+        waitText("单选练习")
+        assertTrue(rule.onAllNodesWithText("按考试刷题").fetchSemanticsNodes().isEmpty())
         clickText("题库")
         clickText("书目")
-        waitText("中国美术简史")
+        waitText("艺术学概论")
+        waitText("中国美术简史", substring = true)
+        waitText("标准题库", substring = true)
         waitText("外国美术简史")
-        waitText("知识点", substring = true)
+        waitText("个知识主题", substring = true)
         shot("03-library-books")
-        clickText("外国美术简史")
+        clickText("中国美术简史")
         waitText("书目详情")
         shot("09-book-detail")
 
         // Knowledge point overview from BookDetail
-        clickText("一键查看全部知识点", substring = true)
+        clickText("打开层级知识目录", substring = true)
         waitText("知识点总览")
-        waitText("原始美术")
-        waitText("难度", substring = true)
+        waitText("跳转目录")
+        waitText("182 个知识主题", substring = true)
         shot("09b-knowledge-points")
         clickDescription("返回")
         waitText("书目详情")
 
-        // Chapter with 4 questions
-        rule.onNode(hasScrollAction()).performScrollToNode(hasText("第二章 欧洲中世纪美术"))
+        // Chapter with plenty of standard-bank questions
+        rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasContentDescription("展开第二章 先秦美术"))
         rule.waitForIdle()
-        clickText("第二章 欧洲中世纪美术")
+        clickDescription("展开第二章 先秦美术")
+        waitText("开始本章练习")
+        rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("开始本章练习"))
+        rule.waitForIdle()
+        clickText("开始本章练习")
         waitText("出题顺序")
+        waitText("只做考研真题")
+        waitText("只做教师资格考试真题")
+        waitText("只做美术教师招聘真题")
         shot("10-practice-setup")
         clickText("顺序练习")
+        clickText("10 题")
         val scrollables = rule.onAllNodes(hasScrollAction())
         scrollables[scrollables.fetchSemanticsNodes().lastIndex].performScrollToNode(hasText("开始练习 · 10 题"))
         clickText("开始练习 · 10 题")
 
         waitText("第 1 / 10 题", substring = true, timeout = 20_000)
-        waitText("拜占庭", substring = true)
+        waitText("陶塑", substring = true)
         shot("11-practice-question")
         clickDescription("收藏本题")
 
-        // Q1 correct: Byzantine mosaic style
-        clickText("人物平面化、庄严对称，色彩绚丽并大量使用金色背景")
+        // Q1 deliberately wrong: the pottery finish uses 捏塑加锥划, not 线描.
+        clickText("捏塑法加线描法")
         clickText("确定选项")
-        waitText("回答正确")
+        waitText("回答错误")
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("答案与解析"))
         rule.waitForIdle()
         shot("12-practice-explanation")
-        rule.onNode(hasScrollAction()).performScrollToNode(hasText("第二章 欧洲中世纪美术 · 第二节 拜占庭美术"))
-        rule.waitForIdle()
-        clickText("第二章 欧洲中世纪美术 · 第二节 拜占庭美术")
-        waitText("解析依据")
-        waitText("出处位置")
-        shot("12b-citation-sheet")
-        rule.onNodeWithContentDescription("关闭解析依据").performClick()
-        rule.waitUntil(5_000) {
-            rule.onAllNodesWithText("解析依据").fetchSemanticsNodes().isEmpty()
-        }
 
-        // Q2 correct: Romanesque architecture
+        // Q2 correct: Western Zhou bronze inscriptions
         clickText("下一题")
         waitText("第 2 / 10 题", substring = true)
-        clickText("半圆拱、厚墙、小窗与筒形拱顶或十字拱顶")
+        clickText("金文")
         clickText("确定选项")
         waitText("回答正确")
-
-        // Q3 correct: Gothic architecture
-        clickText("下一题")
-        waitText("第 3 / 10 题", substring = true)
-        clickText("骨架券承重使墙体变薄，可开设大面积彩色玻璃窗，内部高耸明亮")
-        clickText("确定选项")
-        waitText("回答正确")
-
-        // Q4 deliberately wrong: Carolingian Renaissance
-        clickText("下一题")
-        waitText("第 4 / 10 题", substring = true)
-        clickText("意大利文艺复兴")
-        clickText("确定选项")
-        waitText("回答错误")
-        shot("14-practice-wrong-explanation")
         clickDescription("题目总览")
         waitText("结束本次练习并查看结果")
         shot("14b-practice-overview-grouped")
@@ -157,7 +151,7 @@ class PracticeFlowTest {
         clickDescription("完成并返回")
         waitText("艺术史刷题")
         clickText("记录")
-        waitText("4 题", substring = true)
+        waitText("2 题", substring = true)
         shot("17-records-stats")
         clickText("错题本")
         waitText("1 道错题待巩固")
@@ -179,11 +173,15 @@ class PracticeFlowTest {
         waitText("外国美术简史")
         shot("22-library-dark")
 
+        rule.onRoot().performTouchInput { swipeUp() }
+        rule.waitForIdle()
         clickText("导入 GitHub 书目包")
-        waitText("从 GitHub 导入")
+        waitText("当前 · 默认书库", substring = true)
         shot("23-import-sheet")
-        clickText("支持哪些链接与格式？")
-        waitText("校验规则")
+        val importScrollables = rule.onAllNodes(hasScrollAction())
+        importScrollables[importScrollables.fetchSemanticsNodes().lastIndex]
+            .performScrollToNode(hasText("其他导入方式"))
+        waitText("其他导入方式")
         shot("24-import-help")
     }
 }

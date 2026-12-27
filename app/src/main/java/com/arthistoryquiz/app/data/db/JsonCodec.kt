@@ -3,6 +3,7 @@ package com.arthistoryquiz.app.data.db
 import com.arthistoryquiz.app.data.model.Citation
 import com.arthistoryquiz.app.data.model.ExamType
 import com.arthistoryquiz.app.data.model.ExplanationPoint
+import com.arthistoryquiz.app.data.model.KnowledgeDirectoryDetail
 import com.arthistoryquiz.app.data.model.QuestionImage
 import com.arthistoryquiz.app.data.model.QuestionOption
 import org.json.JSONArray
@@ -17,7 +18,7 @@ object JsonCodec {
     }
 
     fun stringsFromJson(raw: String?): List<String> {
-        if (raw.isNullOrBlank()) return emptyList()
+        if (raw.isNullOrBlank() || raw.trim() == "[]") return emptyList()
         return runCatching {
             val arr = JSONArray(raw)
             (0 until arr.length()).mapNotNull { i -> arr.optString(i).takeIf { it.isNotBlank() } }
@@ -28,6 +29,27 @@ object JsonCodec {
 
     fun stringSetFromJson(raw: String?): Set<String> = stringsFromJson(raw).toSet()
 
+    fun directoryDetailsToJson(details: List<KnowledgeDirectoryDetail>): String {
+        val arr = JSONArray()
+        details.forEach { detail ->
+            arr.put(JSONObject().put("title", detail.title).put("text", detail.text))
+        }
+        return arr.toString()
+    }
+
+    fun directoryDetailsFromJson(raw: String?): List<KnowledgeDirectoryDetail> {
+        if (raw.isNullOrBlank() || raw.trim() == "[]") return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { index ->
+                val item = arr.optJSONObject(index) ?: return@mapNotNull null
+                val title = item.optString("title").trim()
+                val text = item.optString("text").trim()
+                if (title.isBlank() || text.isBlank()) null else KnowledgeDirectoryDetail(title, text)
+            }
+        }.getOrDefault(emptyList())
+    }
+
     fun optionsToJson(options: List<QuestionOption>): String {
         val arr = JSONArray()
         options.forEach { o ->
@@ -37,7 +59,7 @@ object JsonCodec {
     }
 
     fun optionsFromJson(raw: String?): List<QuestionOption> {
-        if (raw.isNullOrBlank()) return emptyList()
+        if (raw.isNullOrBlank() || raw.trim() == "[]") return emptyList()
         return runCatching {
             val arr = JSONArray(raw)
             (0 until arr.length()).mapNotNull { i ->
@@ -88,7 +110,7 @@ object JsonCodec {
     }
 
     fun imagesFromJson(raw: String?): List<QuestionImage> {
-        if (raw.isNullOrBlank()) return emptyList()
+        if (raw.isNullOrBlank() || raw.trim() == "[]") return emptyList()
         return runCatching {
             val arr = JSONArray(raw)
             (0 until arr.length()).mapNotNull { i -> imageFromJson(arr.optJSONObject(i)?.toString()) }
@@ -116,7 +138,7 @@ object JsonCodec {
     }
 
     fun explanationFromJson(raw: String?): List<ExplanationPoint> {
-        if (raw.isNullOrBlank()) return emptyList()
+        if (raw.isNullOrBlank() || raw.trim() == "[]") return emptyList()
         return runCatching {
             val arr = JSONArray(raw)
             (0 until arr.length()).mapNotNull { i ->

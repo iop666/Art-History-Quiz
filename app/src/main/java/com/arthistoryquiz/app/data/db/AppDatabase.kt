@@ -18,6 +18,7 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
                 id TEXT PRIMARY KEY,
                 title TEXT NOT NULL,
                 subtitle TEXT NOT NULL DEFAULT '',
+                bank_type TEXT NOT NULL DEFAULT '',
                 authors TEXT NOT NULL DEFAULT '[]',
                 publisher TEXT NOT NULL DEFAULT '',
                 year TEXT NOT NULL DEFAULT '',
@@ -33,7 +34,9 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
                 cover_image TEXT,
                 category TEXT NOT NULL DEFAULT '',
                 isbn TEXT NOT NULL DEFAULT '',
-                updated_at TEXT NOT NULL DEFAULT ''
+                updated_at TEXT NOT NULL DEFAULT '',
+                edition TEXT NOT NULL DEFAULT '',
+                series_id TEXT NOT NULL DEFAULT ''
             )
             """.trimIndent(),
         )
@@ -60,6 +63,19 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
                 title TEXT NOT NULL,
                 description TEXT NOT NULL DEFAULT '',
                 ord INTEGER NOT NULL DEFAULT 0
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            CREATE TABLE book_modules (
+                book_id TEXT NOT NULL,
+                module_id TEXT NOT NULL,
+                title TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                ord INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (book_id, module_id),
+                FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
             )
             """.trimIndent(),
         )
@@ -109,6 +125,34 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
                 variant TEXT NOT NULL DEFAULT 'standard',
                 reference_answer TEXT NOT NULL DEFAULT '',
                 scoring_points TEXT NOT NULL DEFAULT '[]',
+                source_ref TEXT NOT NULL DEFAULT '',
+                exam_source TEXT NOT NULL DEFAULT '',
+                FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            CREATE TABLE knowledge_directory (
+                uid TEXT PRIMARY KEY,
+                book_id TEXT NOT NULL,
+                local_id TEXT NOT NULL,
+                source_id TEXT NOT NULL DEFAULT '',
+                title TEXT NOT NULL,
+                part_id TEXT NOT NULL DEFAULT '',
+                part_title TEXT NOT NULL DEFAULT '',
+                chapter_ids TEXT NOT NULL DEFAULT '[]',
+                chapter_titles TEXT NOT NULL DEFAULT '[]',
+                section_titles TEXT NOT NULL DEFAULT '[]',
+                level TEXT NOT NULL DEFAULT '',
+                summary TEXT NOT NULL DEFAULT '',
+                key_points TEXT NOT NULL DEFAULT '[]',
+                common_confusions TEXT NOT NULL DEFAULT '[]',
+                evidence_boundaries TEXT NOT NULL DEFAULT '',
+                details TEXT NOT NULL DEFAULT '[]',
+                atom_count INTEGER NOT NULL DEFAULT 0,
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                modules TEXT NOT NULL DEFAULT '[]',
                 FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
             )
             """.trimIndent(),
@@ -121,7 +165,10 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
                 correct_count INTEGER NOT NULL DEFAULT 0,
                 last_correct INTEGER NOT NULL DEFAULT 0,
                 last_answered_at INTEGER NOT NULL DEFAULT 0,
-                total_time_ms INTEGER NOT NULL DEFAULT 0
+                total_time_ms INTEGER NOT NULL DEFAULT 0,
+                appearance_index INTEGER NOT NULL DEFAULT 100,
+                mistake_index INTEGER NOT NULL DEFAULT 0,
+                unresolved_wrong_count INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent(),
         )
@@ -166,7 +213,10 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
                 endless INTEGER NOT NULL DEFAULT 0,
                 pool_uids TEXT NOT NULL DEFAULT '[]',
                 auto_next_on_select INTEGER NOT NULL DEFAULT 0,
-                total_time_minutes INTEGER NOT NULL DEFAULT 0
+                total_time_minutes INTEGER NOT NULL DEFAULT 0,
+                prioritize_unseen INTEGER NOT NULL DEFAULT 1,
+                boost_wrong_questions INTEGER NOT NULL DEFAULT 1,
+                display_mode TEXT NOT NULL DEFAULT 'ONE_PER_PAGE'
             )
             """.trimIndent(),
         )
@@ -181,6 +231,7 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
                 is_correct INTEGER,
                 elapsed_ms INTEGER NOT NULL DEFAULT 0,
                 updated_at INTEGER NOT NULL DEFAULT 0,
+                appeared INTEGER NOT NULL DEFAULT 0,
                 PRIMARY KEY (session_id, idx),
                 FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
             )
@@ -193,6 +244,8 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
     private fun createIndexes(db: SQLiteDatabase) {
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_questions_book ON questions(book_id)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_questions_unit ON questions(book_id, unit_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_book_modules_book ON book_modules(book_id, ord)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_knowledge_directory_book ON knowledge_directory(book_id, sort_order)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_attempts_question ON attempts(question_uid)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_attempts_session ON attempts(session_id)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_attempts_time ON attempts(answered_at)")
@@ -202,6 +255,19 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS book_modules (
+                book_id TEXT NOT NULL,
+                module_id TEXT NOT NULL,
+                title TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                ord INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (book_id, module_id),
+                FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
+            )
+            """.trimIndent(),
+        )
         if (oldVersion < 2) {
             addColumnIfMissing(db, "books", "cover_image", "TEXT")
             addColumnIfMissing(db, "books", "category", "TEXT NOT NULL DEFAULT ''")
@@ -252,6 +318,70 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
             addColumnIfMissing(db, "questions", "reference_answer", "TEXT NOT NULL DEFAULT ''")
             addColumnIfMissing(db, "questions", "scoring_points", "TEXT NOT NULL DEFAULT '[]'")
         }
+        if (oldVersion < 5) {
+            addColumnIfMissing(db, "books", "bank_type", "TEXT NOT NULL DEFAULT ''")
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS knowledge_directory (
+                    uid TEXT PRIMARY KEY,
+                    book_id TEXT NOT NULL,
+                    local_id TEXT NOT NULL,
+                    source_id TEXT NOT NULL DEFAULT '',
+                    title TEXT NOT NULL,
+                    part_id TEXT NOT NULL DEFAULT '',
+                    part_title TEXT NOT NULL DEFAULT '',
+                    chapter_ids TEXT NOT NULL DEFAULT '[]',
+                    chapter_titles TEXT NOT NULL DEFAULT '[]',
+                    section_titles TEXT NOT NULL DEFAULT '[]',
+                    level TEXT NOT NULL DEFAULT '',
+                    summary TEXT NOT NULL DEFAULT '',
+                    key_points TEXT NOT NULL DEFAULT '[]',
+                    common_confusions TEXT NOT NULL DEFAULT '[]',
+                    evidence_boundaries TEXT NOT NULL DEFAULT '',
+                    details TEXT NOT NULL DEFAULT '[]',
+                    atom_count INTEGER NOT NULL DEFAULT 0,
+                    sort_order INTEGER NOT NULL DEFAULT 0,
+                    FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
+                )
+                """.trimIndent(),
+            )
+            createIndexes(db)
+        }
+        if (oldVersion < 6) {
+            addColumnIfMissing(db, "books", "edition", "TEXT NOT NULL DEFAULT ''")
+            addColumnIfMissing(db, "books", "series_id", "TEXT NOT NULL DEFAULT ''")
+            addColumnIfMissing(db, "knowledge_directory", "modules", "TEXT NOT NULL DEFAULT '[]'")
+            addColumnIfMissing(db, "questions", "source_ref", "TEXT NOT NULL DEFAULT ''")
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS book_modules (
+                    book_id TEXT NOT NULL,
+                    module_id TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    description TEXT NOT NULL DEFAULT '',
+                    ord INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY (book_id, module_id),
+                    FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
+                )
+                """.trimIndent(),
+            )
+            createIndexes(db)
+        }
+        if (oldVersion < 7) {
+            addColumnIfMissing(db, "progress", "appearance_index", "INTEGER NOT NULL DEFAULT 100")
+            addColumnIfMissing(db, "progress", "mistake_index", "INTEGER NOT NULL DEFAULT 0")
+            addColumnIfMissing(db, "progress", "unresolved_wrong_count", "INTEGER NOT NULL DEFAULT 0")
+            // Existing session items were only persisted after the question had been opened.
+            addColumnIfMissing(db, "session_items", "appeared", "INTEGER NOT NULL DEFAULT 1")
+            addColumnIfMissing(db, "sessions", "prioritize_unseen", "INTEGER NOT NULL DEFAULT 1")
+            addColumnIfMissing(db, "sessions", "boost_wrong_questions", "INTEGER NOT NULL DEFAULT 1")
+        }
+        if (oldVersion < 8) {
+            addColumnIfMissing(db, "sessions", "display_mode", "TEXT NOT NULL DEFAULT 'ONE_PER_PAGE'")
+        }
+        if (oldVersion < 9) {
+            addColumnIfMissing(db, "questions", "exam_source", "TEXT NOT NULL DEFAULT ''")
+        }
     }
 
     private fun addColumnIfMissing(db: SQLiteDatabase, table: String, column: String, definition: String) {
@@ -273,6 +403,6 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, D
 
     companion object {
         private const val DB_NAME = "arthistory.db"
-        private const val DB_VERSION = 4
+        private const val DB_VERSION = 9
     }
 }

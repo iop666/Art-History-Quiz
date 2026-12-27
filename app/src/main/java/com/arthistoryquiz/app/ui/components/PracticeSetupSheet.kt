@@ -21,11 +21,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import com.arthistoryquiz.app.data.model.AnswerMode
 import com.arthistoryquiz.app.data.model.BankData
+import com.arthistoryquiz.app.data.model.ExamType
 import com.arthistoryquiz.app.data.model.PracticeOptions
 import com.arthistoryquiz.app.data.model.PracticeScope
+import com.arthistoryquiz.app.data.model.QuestionDisplayMode
 import com.arthistoryquiz.app.data.model.ScopeKind
 import com.arthistoryquiz.app.domain.PracticePlanner
 import com.arthistoryquiz.app.ui.theme.ArtTheme
@@ -63,12 +66,33 @@ fun PracticeSetupSheet(
     defaultShuffle: Boolean = true,
     defaultTotalTimeMinutes: Int = 0,
     defaultAutoNextOnSelect: Boolean = false,
+    defaultPrioritizeUnseen: Boolean = true,
+    defaultBoostWrongQuestions: Boolean = true,
+    defaultDisplayMode: QuestionDisplayMode = QuestionDisplayMode.ONE_PER_PAGE,
+    defaultExamTypeFilter: Set<ExamType> = emptySet(),
     onTimerSecondsChange: (Int) -> Unit = {},
     onOpenCustomBuilder: (() -> Unit)? = null,
     onBlockedMessage: ((String) -> Unit)? = null,
 ) {
     val colors = ArtTheme.colors
-    val total = remember(scope, data) { PracticePlanner.countQuestions(data, scope) }
+    val scopeTotal = remember(scope, data) { PracticePlanner.countQuestions(data, scope) }
+    val postgraduateInScope = remember(scope, data) {
+        PracticePlanner.countQuestions(data, scope, examTypeFilter = setOf(ExamType.POSTGRADUATE))
+    }
+    val postgraduateScope = scope.kind == ScopeKind.EXAM && scope.id == ExamType.POSTGRADUATE.key
+    var selectedExamFilter by remember(scope, defaultExamTypeFilter) {
+        mutableStateOf<ExamType?>(
+            if (postgraduateScope || ExamType.POSTGRADUATE in defaultExamTypeFilter) {
+                ExamType.POSTGRADUATE
+            } else {
+                null
+            },
+        )
+    }
+    val examTypeFilter = selectedExamFilter?.let(::setOf).orEmpty()
+    val total = remember(scope, data, examTypeFilter) {
+        PracticePlanner.countQuestions(data, scope, examTypeFilter = examTypeFilter)
+    }
     val options = remember(total) { countOptions(total) }
     var countIndex by remember(scope, total, defaultCount) {
         mutableIntStateOf(options.indices.firstOrNull { options[it].value == defaultCount } ?: 0)
@@ -86,24 +110,33 @@ fun PracticeSetupSheet(
     var totalMinutesInput by remember(scope, defaultTotalTimeMinutes) { mutableStateOf(defaultTotalTimeMinutes.coerceIn(0, 600).toString()) }
     var endless by remember(scope) { mutableStateOf(false) }
     var autoNextOnSelect by remember(scope, defaultAutoNextOnSelect) { mutableStateOf(defaultAutoNextOnSelect) }
+    var prioritizeUnseen by remember(scope, defaultPrioritizeUnseen) { mutableStateOf(defaultPrioritizeUnseen) }
+    var boostWrongQuestions by remember(scope, defaultBoostWrongQuestions) { mutableStateOf(defaultBoostWrongQuestions) }
+    var displayMode by remember(scope, defaultDisplayMode) { mutableStateOf(defaultDisplayMode) }
     val selectedOption = options.getOrNull(countIndex.coerceIn(0, options.lastIndex)) ?: CountOption("全部 $total 题", null)
-    val bookCount = remember(scope, data) {
-        PracticePlanner.filterQuestions(data, scope).map { it.bookId }.distinct().size
+    val bookCount = remember(scope, data, examTypeFilter) {
+        PracticePlanner.filterQuestions(data, scope, examTypeFilter = examTypeFilter).map { it.bookId }.distinct().size
     }
-    val canEndless = answerMode != AnswerMode.RECITE
+    val displayModeEnabled = answerMode == AnswerMode.DEFERRED
+    val effectiveDisplayMode = if (displayModeEnabled) displayMode else QuestionDisplayMode.ONE_PER_PAGE
+    val canEndless = answerMode != AnswerMode.RECITE && effectiveDisplayMode == QuestionDisplayMode.ONE_PER_PAGE
     val modeIndex = answerMode.ordinal
 
     ArtBottomSheet(onDismissRequest = onDismiss, scrollable = true) {
         SheetHeader(
             title = scope.title,
-            subtitle = scope.subtitle.ifBlank {
-                when (scope.kind) {
-                    ScopeKind.MODULE -> "覆盖 $bookCount 本书 · 共 $total 题"
-                    else -> "共 $total 题"
+            subtitle = if (examTypeFilter.isNotEmpty()) {
+                "只做考研真题 · 共 $total 题"
+            } else {
+                scope.subtitle.ifBlank {
+                    when (scope.kind) {
+                        ScopeKind.MODULE -> "覆盖 $bookCount 本书 · 共 $total 题"
+                        else -> "共 $total 题"
+                    }
                 }
             },
         )
-        if (total == 0) {
+        if (scopeTotal == 0) {
             EmptyState(
                 icon = Icons.Rounded.PlayArrow,
                 title = "这里暂时没有题目",
@@ -113,6 +146,86 @@ fun PracticeSetupSheet(
             )
             return@ArtBottomSheet
         }
+        Text(
+            "真题来源",
+            style = ArtType.Caption1Medium,
+            color = colors.labelSecondary,
+            modifier = Modifier.padding(start = 4.dp, bottom = 7.dp),
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .glassSurface(com.arthistoryquiz.app.ui.theme.ArtShapes.cardSmall, elevation = 4.dp)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "只做考研真题",
+                        style = ArtType.SubheadlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                        color = colors.labelPrimary,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        when {
+                            postgraduateScope -> "当前已是考研专项，题池只包含考研真题"
+                            postgraduateInScope == 0 -> "当前练习范围内暂无带考研标签的题目"
+                            selectedExamFilter == ExamType.POSTGRADUATE ->
+                                "已限制题池：本题范围内共 $postgraduateInScope 道考研真题"
+                            else -> "仅保留带“考研真题”标签的题目；本题范围内有 $postgraduateInScope 道"
+                        },
+                        style = ArtType.Caption1,
+                        color = colors.labelSecondary,
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                ArtSwitch(
+                    checked = postgraduateScope || selectedExamFilter == ExamType.POSTGRADUATE,
+                    onCheckedChange = { enabled ->
+                        selectedExamFilter = if (enabled) ExamType.POSTGRADUATE else null
+                    },
+                    enabled = !postgraduateScope && postgraduateInScope > 0,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().alpha(0.55f),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "只做教师资格考试真题",
+                        style = ArtType.SubheadlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                        color = colors.labelPrimary,
+                    )
+                    Text(
+                        "暂未开放 · 独立考试标签，题库接入后开放",
+                        style = ArtType.Caption1,
+                        color = colors.labelSecondary,
+                    )
+                }
+                ArtSwitch(checked = false, onCheckedChange = {}, enabled = false)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().alpha(0.55f),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "只做美术教师招聘真题",
+                        style = ArtType.SubheadlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                        color = colors.labelPrimary,
+                    )
+                    Text(
+                        "暂未开放 · 与教师资格、考研标签并行记录，互不覆盖",
+                        style = ArtType.Caption1,
+                        color = colors.labelSecondary,
+                    )
+                }
+                ArtSwitch(checked = false, onCheckedChange = {}, enabled = false)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -128,6 +241,9 @@ fun PracticeSetupSheet(
             Text(
                 text = when (scope.kind) {
                     ScopeKind.EXAM -> "按考试类型筛选真题风格练习，每题附逐条出处解析。"
+                    ScopeKind.SINGLE -> "只练习单选题，覆盖三套内置标准题库中的全部单选题。"
+                    ScopeKind.OBJECTIVE -> "集中练习客观题：单选、多选、判断与填空题。"
+                    ScopeKind.SUBJECTIVE -> "集中练习主观题：名词解释、简答题与论述题。"
                     ScopeKind.BOOK -> "覆盖整本书的已收录题目，适合系统回顾。"
                     ScopeKind.UNIT -> "聚焦单个章节或单元，逐题巩固知识点。"
                     ScopeKind.MODULE -> "同一知识模块跨书联刷，对比不同教材的表述与共同考点。"
@@ -161,6 +277,7 @@ fun PracticeSetupSheet(
             onSelect = { index ->
                 answerMode = AnswerMode.entries[index]
                 if (answerMode == AnswerMode.RECITE) endless = false
+                if (answerMode != AnswerMode.DEFERRED) displayMode = QuestionDisplayMode.ONE_PER_PAGE
             },
         )
         Spacer(Modifier.height(6.dp))
@@ -170,6 +287,72 @@ fun PracticeSetupSheet(
             color = colors.labelSecondary,
             modifier = Modifier.padding(horizontal = 4.dp),
         )
+        Spacer(Modifier.height(14.dp))
+        Text("题目展示", style = ArtType.Caption1Medium, color = colors.labelSecondary, modifier = Modifier.padding(start = 4.dp, bottom = 7.dp))
+        SegmentedControl(
+            items = QuestionDisplayMode.entries.map { it.label },
+            selectedIndex = effectiveDisplayMode.ordinal,
+            onSelect = { index ->
+                displayMode = QuestionDisplayMode.entries[index]
+                if (displayMode == QuestionDisplayMode.ALL_PAGED) endless = false
+            },
+            enabled = displayModeEnabled,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = if (displayModeEnabled) {
+                effectiveDisplayMode.description
+            } else {
+                "仅“提交后解析”支持纵向全部展示；其他答题模式固定为一题一页。"
+            },
+            style = ArtType.Footnote,
+            color = colors.labelSecondary,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+        Spacer(Modifier.height(16.dp))
+        Text("抽题策略", style = ArtType.Caption1Medium, color = colors.labelSecondary, modifier = Modifier.padding(start = 4.dp, bottom = 7.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .glassSurface(com.arthistoryquiz.app.ui.theme.ArtShapes.cardSmall, elevation = 4.dp)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "优先未做过的题目",
+                        style = ArtType.SubheadlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                        color = colors.labelPrimary,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "开启做过次数指数：客观题初始为 100，每次出现略降，答对再降；关闭后该指数不参与随机抽题，但仍继续记录。",
+                        style = ArtType.Caption1,
+                        color = colors.labelSecondary,
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                ArtSwitch(checked = prioritizeUnseen, onCheckedChange = { prioritizeUnseen = it })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "提高错题权重",
+                        style = ArtType.SubheadlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                        color = colors.labelPrimary,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "开启对错表现指数：错误越多权重越高，反复错持续加码；答对逐步降低，正确率达到 85% 且最近答对才归零。",
+                        style = ArtType.Caption1,
+                        color = colors.labelSecondary,
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                ArtSwitch(checked = boostWrongQuestions, onCheckedChange = { boostWrongQuestions = it })
+            }
+        }
         if (answerMode != AnswerMode.RECITE) {
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -181,13 +364,20 @@ fun PracticeSetupSheet(
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        if (timerEnabled) "到时只提示可跳过，不锁定作答；修改后自动保存" else "默认关闭，开启后默认 20 秒",
+                        if (effectiveDisplayMode == QuestionDisplayMode.ALL_PAGED) {
+                            "纵向全部展示不使用逐题提示计时；整卷时间仍然生效"
+                        } else if (timerEnabled) {
+                            "到时只提示可跳过，不锁定作答；修改后自动保存"
+                        } else {
+                            "默认关闭，开启后默认 20 秒"
+                        },
                         style = ArtType.Caption1,
                         color = colors.labelSecondary,
                     )
                 }
                 ArtSwitch(
-                    checked = timerEnabled,
+                    checked = timerEnabled && effectiveDisplayMode == QuestionDisplayMode.ONE_PER_PAGE,
+                    enabled = effectiveDisplayMode == QuestionDisplayMode.ONE_PER_PAGE,
                     onCheckedChange = { enabled ->
                         timerEnabled = enabled
                         if (enabled) {
@@ -213,7 +403,7 @@ fun PracticeSetupSheet(
                 suffix = "秒",
                 placeholder = "20",
                 maxDigits = 3,
-                enabled = timerEnabled,
+                enabled = timerEnabled && effectiveDisplayMode == QuestionDisplayMode.ONE_PER_PAGE,
             )
             Spacer(Modifier.height(14.dp))
             Text(
@@ -252,7 +442,11 @@ fun PracticeSetupSheet(
                     )
                 }
                 Spacer(Modifier.width(10.dp))
-                ArtSwitch(checked = autoNextOnSelect, onCheckedChange = { autoNextOnSelect = it })
+                ArtSwitch(
+                    checked = autoNextOnSelect && effectiveDisplayMode == QuestionDisplayMode.ONE_PER_PAGE,
+                    onCheckedChange = { autoNextOnSelect = it },
+                    enabled = effectiveDisplayMode == QuestionDisplayMode.ONE_PER_PAGE,
+                )
             }
         }
         if (canEndless) {
@@ -300,8 +494,12 @@ fun PracticeSetupSheet(
                             answerMode = answerMode,
                             timerSeconds = if (answerMode == AnswerMode.RECITE || !timerEnabled) 0 else timerSeconds.coerceIn(1, 300),
                             endless = endless && canEndless,
-                            autoNextOnSelect = autoNextOnSelect && answerMode != AnswerMode.RECITE,
+                            autoNextOnSelect = autoNextOnSelect && answerMode != AnswerMode.RECITE && effectiveDisplayMode == QuestionDisplayMode.ONE_PER_PAGE,
                             totalTimeMinutes = totalMinutesInput.toIntOrNull()?.coerceIn(0, 600) ?: 0,
+                            prioritizeUnseen = prioritizeUnseen,
+                            boostWrongQuestions = boostWrongQuestions,
+                            displayMode = effectiveDisplayMode,
+                            examTypeFilter = examTypeFilter,
                         ),
                     )
                 }

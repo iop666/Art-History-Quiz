@@ -138,17 +138,16 @@ data class CategoryTone(val main: Color, val soft: Color)
 @Composable
 fun categoryTone(key: String): CategoryTone {
     val c = ArtTheme.colors
-    val tones = listOf(
-        CategoryTone(c.accent, c.accentSoft),
-        CategoryTone(c.orange, c.orangeSoft),
-        CategoryTone(c.purple, c.purpleSoft),
-        CategoryTone(c.teal, c.tealSoft),
-        CategoryTone(c.indigo, c.indigoSoft),
-        CategoryTone(c.pink, c.pinkSoft),
-        CategoryTone(c.green, c.greenSoft),
-        CategoryTone(c.cyan, c.cyanSoft),
-    )
-    return tones[Math.floorMod(key.hashCode(), tones.size)]
+    return when (Math.floorMod(key.hashCode(), 8)) {
+        0 -> CategoryTone(c.accent, c.accentSoft)
+        1 -> CategoryTone(c.orange, c.orangeSoft)
+        2 -> CategoryTone(c.purple, c.purpleSoft)
+        3 -> CategoryTone(c.teal, c.tealSoft)
+        4 -> CategoryTone(c.indigo, c.indigoSoft)
+        5 -> CategoryTone(c.pink, c.pinkSoft)
+        6 -> CategoryTone(c.green, c.greenSoft)
+        else -> CategoryTone(c.cyan, c.cyanSoft)
+    }
 }
 
 /** A compact rounded square used for leading icons across lists and cards. */

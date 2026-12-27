@@ -7,21 +7,25 @@ import android.database.sqlite.SQLiteDatabase
 import com.arthistoryquiz.app.data.db.AppDatabase
 import com.arthistoryquiz.app.data.db.JsonCodec
 import com.arthistoryquiz.app.data.model.ArtModule
+import com.arthistoryquiz.app.data.model.BookModule
 import com.arthistoryquiz.app.data.model.Attempt
 import com.arthistoryquiz.app.data.model.BankData
 import com.arthistoryquiz.app.data.model.Book
 import com.arthistoryquiz.app.data.model.BookUnit
 import com.arthistoryquiz.app.data.model.ItemStatus
 import com.arthistoryquiz.app.data.model.KnowledgePoint
+import com.arthistoryquiz.app.data.model.KnowledgeDirectoryEntry
 import com.arthistoryquiz.app.data.model.PracticeOptions
 import com.arthistoryquiz.app.data.model.PracticeScope
 import com.arthistoryquiz.app.data.model.PracticeSession
 import com.arthistoryquiz.app.data.model.Question
+import com.arthistoryquiz.app.data.model.QuestionDisplayMode
 import com.arthistoryquiz.app.data.model.QuestionProgress
 import com.arthistoryquiz.app.data.model.QuestionType
 import com.arthistoryquiz.app.data.model.ScopeKind
 import com.arthistoryquiz.app.data.model.SessionItem
 import com.arthistoryquiz.app.domain.PracticePlanner
+import com.arthistoryquiz.app.domain.QuestionIndexScorer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -59,7 +63,9 @@ class QuizRepository(
 
     suspend fun initialize() {
         withContext(Dispatchers.IO) {
+            removeObsoletePilotBook()
             seedDefaultBankIfNeeded()
+            migrateQuestionIndicesIfNeeded()
         }
         reloadFromDb()
         _ready.value = true
@@ -72,6 +78,13 @@ class QuizRepository(
 
     // region Default bank seeding
 
+    private fun removeObsoletePilotBook() {
+        val obsoleteId = "cn-art-brief-ch1-pilot"
+        db.delete("books", "id = ?", arrayOf(obsoleteId))
+        cleanupOrphans(db)
+        File(context.filesDir, "packages/$obsoleteId").deleteRecursively()
+    }
+
     private suspend fun seedDefaultBankIfNeeded() {
         val hasDefault = db.rawQuery("SELECT COUNT(*) FROM books WHERE is_default = 1", null).use { c ->
             c.moveToFirst() && c.getInt(0) > 0
@@ -83,29 +96,103 @@ class QuizRepository(
         }
     }
 
+    private fun migrateQuestionIndicesIfNeeded() {
+        if (getMeta("question_index_version") == "1") return
+        val objectiveTypes = QuestionType.entries.filter { it.isObjective }.map { it.key }
+        val placeholders = objectiveTypes.joinToString(",") { "?" }
+        val attemptsByUid = mutableMapOf<String, MutableList<Attempt>>()
+        db.rawQuery("SELECT id, question_uid, is_correct, session_id, mode, answered_at FROM attempts ORDER BY id ASC", null).use { c ->
+            while (c.moveToNext()) {
+                val uid = c.getString(1)
+                attemptsByUid.getOrPut(uid) { mutableListOf() } += Attempt(
+                    id = c.getLong(0),
+                    questionUid = uid,
+                    selected = emptySet(),
+                    isCorrect = c.getInt(2) == 1,
+                    elapsedMs = 0L,
+                    sessionId = c.getString(3),
+                    mode = c.getString(4),
+                    answeredAt = c.getLong(5),
+                )
+            }
+        }
+        val appearanceCounts = mutableMapOf<String, Int>()
+        db.rawQuery(
+            "SELECT question_uid, COUNT(*) FROM (SELECT DISTINCT session_id, idx, question_uid FROM session_items) GROUP BY question_uid",
+            null,
+        ).use { c ->
+            while (c.moveToNext()) appearanceCounts[c.getString(0)] = c.getInt(1)
+        }
+        val updates = mutableListOf<QuestionProgress>()
+        db.rawQuery(
+            """
+            SELECT p.question_uid, p.attempts, p.correct_count, p.last_correct,
+                   p.last_answered_at, p.total_time_ms
+            FROM progress p
+            INNER JOIN questions q ON q.uid = p.question_uid
+            WHERE q.type IN ($placeholders)
+            """.trimIndent(),
+            objectiveTypes.toTypedArray(),
+        ).use { c ->
+            while (c.moveToNext()) {
+                val uid = c.getString(0)
+                val stored = QuestionProgress(
+                    questionUid = uid,
+                    attempts = c.getInt(1),
+                    correctCount = c.getInt(2),
+                    lastCorrect = c.getInt(3) == 1,
+                    lastAnsweredAt = c.getLong(4),
+                    totalTimeMs = c.getLong(5),
+                )
+                updates += QuestionIndexScorer.replayLegacyIndices(
+                    progress = stored,
+                    attempts = attemptsByUid[uid].orEmpty(),
+                    appearanceCount = appearanceCounts[uid] ?: 0,
+                )
+            }
+        }
+        if (updates.isNotEmpty()) {
+            db.beginTransaction()
+            try {
+                updates.forEach { progressToValues(it).let { values -> db.update("progress", values, "question_uid = ?", arrayOf(it.questionUid)) } }
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+        }
+        setMeta("question_index_version", "1")
+    }
+
     /**
      * Replaces bundled default books with the packages in assets/default-bank, removes default
      * books that are no longer shipped, and preserves progress for unchanged question UIDs.
      */
     suspend fun seedDefaultBank() {
-        val packages = withContext(Dispatchers.IO) {
-            val names = context.assets.list("default-bank")
+        val names = withContext(Dispatchers.IO) {
+            context.assets.list("default-bank")
                 ?.filter { it.endsWith(".json") }
                 ?.sorted()
                 .orEmpty()
-            names.map { name ->
-                val raw = context.assets.open("default-bank/$name").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        }
+        // Parse and install one package at a time. Holding all three parsed
+        // packages (including the full question banks and knowledge trees)
+        // simultaneously doubled peak memory on large imports and could make
+        // startup fail on memory-constrained devices.
+        val shippedIds = names.map { name ->
+            val pkg = withContext(Dispatchers.IO) {
+                val raw = context.assets
+                    .open("default-bank/$name")
+                    .bufferedReader(Charsets.UTF_8)
+                    .use { it.readText() }
                 BookPackageParser.parse(raw, isDefault = true, source = "builtin")
             }
-        }
-        packages.forEach { pkg ->
             installParsedPackageLocked(pkg, isDefault = true, source = "builtin", repoUrl = pkg.book.repoUrl)
+            pkg.book.id
         }
         withContext(Dispatchers.IO) {
             val writable = db
             writable.beginTransaction()
             try {
-                val shippedIds = packages.map { it.book.id }
                 val placeholders = shippedIds.joinToString(",") { "?" }
                 val obsolete = mutableListOf<String>()
                 writable.rawQuery(
@@ -115,9 +202,9 @@ class QuizRepository(
                     while (c.moveToNext()) obsolete += c.getString(0)
                 }
                 obsolete.forEach { writable.delete("books", "id = ?", arrayOf(it)) }
-                packages.forEachIndexed { index, pkg ->
+                shippedIds.forEachIndexed { index, bookId ->
                     val cv = ContentValues().apply { put("sort_order", index + 1) }
-                    writable.update("books", cv, "id = ? AND is_default = 1", arrayOf(pkg.book.id))
+                    writable.update("books", cv, "id = ? AND is_default = 1", arrayOf(bookId))
                 }
                 cleanupOrphans(writable)
                 writable.setTransactionSuccessful()
@@ -177,10 +264,27 @@ class QuizRepository(
                 if (updatedRows == 0) writable.insertOrThrow("books", null, bookValues)
 
                 writable.delete("units", "book_id = ?", arrayOf(book.id))
+                writable.delete("book_modules", "book_id = ?", arrayOf(book.id))
                 writable.delete("knowledge_points", "book_id = ?", arrayOf(book.id))
+                writable.delete("knowledge_directory", "book_id = ?", arrayOf(book.id))
                 writable.delete("questions", "book_id = ?", arrayOf(book.id))
 
                 pkg.modules.forEach { upsertModule(writable, it) }
+                pkg.bookModules.forEach { bookModule ->
+                    val cv = ContentValues().apply {
+                        put("book_id", bookModule.bookId)
+                        put("module_id", bookModule.moduleId)
+                        put("title", bookModule.title)
+                        put("description", bookModule.description)
+                        put("ord", bookModule.order)
+                    }
+                    writable.insertWithOnConflict(
+                        "book_modules",
+                        null,
+                        cv,
+                        SQLiteDatabase.CONFLICT_REPLACE,
+                    )
+                }
 
                 pkg.units.forEach { unit ->
                     val cv = ContentValues().apply {
@@ -218,6 +322,31 @@ class QuizRepository(
                     writable.insertWithOnConflict("knowledge_points", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
                 }
 
+                pkg.knowledgeDirectory.forEach { entry ->
+                    val cv = ContentValues().apply {
+                        put("uid", entry.uid)
+                        put("book_id", entry.bookId)
+                        put("local_id", entry.id)
+                        put("source_id", entry.sourceId)
+                        put("title", entry.title)
+                        put("part_id", entry.partId)
+                        put("part_title", entry.partTitle)
+                        put("chapter_ids", JsonCodec.stringsToJson(entry.chapterIds))
+                        put("chapter_titles", JsonCodec.stringsToJson(entry.chapterTitles))
+                        put("section_titles", JsonCodec.stringsToJson(entry.sectionTitles))
+                        put("level", entry.level)
+                        put("summary", entry.summary)
+                        put("key_points", JsonCodec.stringsToJson(entry.keyPoints))
+                        put("common_confusions", JsonCodec.stringsToJson(entry.commonConfusions))
+                        put("evidence_boundaries", entry.evidenceBoundaries)
+                        put("details", JsonCodec.directoryDetailsToJson(entry.details))
+                        put("atom_count", entry.atomCount)
+                        put("sort_order", entry.order)
+                        put("modules", JsonCodec.stringsToJson(entry.modules))
+                    }
+                    writable.insertWithOnConflict("knowledge_directory", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+                }
+
                 pkg.questions.forEach { q ->
                     val cv = ContentValues().apply {
                         put("uid", q.uid)
@@ -240,6 +369,8 @@ class QuizRepository(
                         put("variant", q.variant)
                         put("reference_answer", q.referenceAnswer)
                         put("scoring_points", JsonCodec.stringsToJson(q.scoringPoints))
+                        put("source_ref", q.sourceRef)
+                        put("exam_source", q.examSource)
                     }
                     writable.insertWithOnConflict("questions", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
                 }
@@ -342,17 +473,31 @@ class QuizRepository(
         options: PracticeOptions = PracticeOptions(),
     ): PracticeSession? {
         val data = _data.value
-        val filtered = PracticePlanner.filterQuestions(data, scope, today)
+        val filtered = PracticePlanner.filterQuestions(data, scope, today, options.examTypeFilter)
         if (filtered.isEmpty()) return null
         val endless = options.endless
         val selected: List<Question>
         val poolUids: List<String>
         if (endless) {
-            poolUids = filtered.map { it.uid }
-            selected = if (shuffle) filtered.shuffled(Random(seed)) else filtered
+            selected = PracticePlanner.orderQuestionsByType(
+                questions = filtered,
+                shuffle = shuffle,
+                seed = seed,
+                data = data,
+                options = options,
+            )
+            poolUids = selected.map { it.uid }
         } else {
             poolUids = emptyList()
-            selected = PracticePlanner.selectQuestions(data, scope, requestedCount, shuffle, seed, today)
+            selected = PracticePlanner.selectQuestions(
+                data = data,
+                scope = scope,
+                count = requestedCount,
+                shuffle = shuffle,
+                seed = seed,
+                today = today,
+                options = options,
+            )
         }
         if (selected.isEmpty()) return null
         return insertSession(
@@ -396,13 +541,19 @@ class QuizRepository(
                 list
             }
         }
-        val valid = wrongUids.filter { uid -> _data.value.questions.any { it.uid == uid } }
+        val current = _data.value
+        val valid = wrongUids.filter { uid -> current.questionByUid(uid) != null }
         if (valid.isEmpty()) return null
+        val orderedValid = PracticePlanner.orderQuestionsByType(
+            questions = valid.mapNotNull(current::questionByUid),
+            shuffle = false,
+            seed = 0L,
+        ).map { it.uid }
         return insertSession(
             mode = "REVIEW",
             title = "错题重练",
             subtitle = "来自「${source.title}」",
-            questionUids = valid,
+            questionUids = orderedValid,
             options = PracticeOptions(answerMode = com.arthistoryquiz.app.data.model.AnswerMode.IMMEDIATE, timerSeconds = 0, endless = false),
             poolUids = emptyList(),
         )
@@ -418,6 +569,11 @@ class QuizRepository(
     ): PracticeSession = mutex.withLock {
         val now = System.currentTimeMillis()
         val timerSeconds = options.timerSeconds.coerceIn(0, 300)
+        val displayMode = if (options.answerMode == com.arthistoryquiz.app.data.model.AnswerMode.DEFERRED) {
+            options.displayMode
+        } else {
+            QuestionDisplayMode.ONE_PER_PAGE
+        }
         val session = PracticeSession(
             id = UUID.randomUUID().toString(),
             mode = mode,
@@ -436,6 +592,9 @@ class QuizRepository(
             poolUids = poolUids,
             autoNextOnSelect = options.autoNextOnSelect,
             totalTimeMinutes = options.totalTimeMinutes.coerceIn(0, 600),
+            prioritizeUnseen = options.prioritizeUnseen,
+            boostWrongQuestions = options.boostWrongQuestions,
+            displayMode = displayMode,
         )
         withContext(Dispatchers.IO) {
             val writable = db
@@ -482,6 +641,9 @@ class QuizRepository(
         put("pool_uids", JsonCodec.stringsToJson(session.poolUids))
         put("auto_next_on_select", if (session.autoNextOnSelect) 1 else 0)
         put("total_time_minutes", session.totalTimeMinutes)
+        put("prioritize_unseen", if (session.prioritizeUnseen) 1 else 0)
+        put("boost_wrong_questions", if (session.boostWrongQuestions) 1 else 0)
+        put("display_mode", session.displayMode.name)
     }
 
     suspend fun updateSessionIndex(sessionId: String, index: Int) {
@@ -500,23 +662,79 @@ class QuizRepository(
         }
     }
 
+    suspend fun recordQuestionAppearance(sessionId: String, index: Int, questionUid: String) {
+        mutex.withLock {
+            val current = _data.value
+            val existing = current.itemOf(sessionId, index)
+            if (existing?.appeared == true) return
+            val question = current.questionByUid(questionUid)
+            val isObjective = question?.type?.isObjective == true
+            val previous = current.progress[questionUid] ?: QuestionProgress(questionUid)
+            val updatedProgress = QuestionIndexScorer.applyAppearance(previous, isObjective)
+            val item = existing?.copy(appeared = true) ?: SessionItem(
+                sessionId = sessionId,
+                index = index,
+                questionUid = questionUid,
+                status = ItemStatus.UNSEEN,
+                appeared = true,
+            )
+            withContext(Dispatchers.IO) {
+                val writable = db
+                writable.beginTransaction()
+                try {
+                    if (isObjective) upsertProgress(writable, updatedProgress)
+                    writable.insertWithOnConflict("session_items", null, sessionItemToValues(item), SQLiteDatabase.CONFLICT_REPLACE)
+                    writable.setTransactionSuccessful()
+                } finally {
+                    writable.endTransaction()
+                }
+            }
+            _data.value = current.copy(
+                progress = if (isObjective) current.progress + (questionUid to updatedProgress) else current.progress,
+                sessionItems = current.sessionItems.filterNot { it.sessionId == sessionId && it.index == index } + item,
+            )
+        }
+    }
+
     suspend fun saveSessionDraft(sessionId: String, index: Int, questionUid: String, selected: Set<String>) {
         mutex.withLock {
             val now = System.currentTimeMillis()
             val current = _data.value
             val existing = current.itemOf(sessionId, index)
             if (existing?.status == ItemStatus.ANSWERED) return
-            val newItem = if (selected.isEmpty()) null else SessionItem(
-                sessionId = sessionId,
-                index = index,
-                questionUid = questionUid,
-                selected = selected,
-                status = ItemStatus.DRAFT,
-                isCorrect = null,
-                elapsedMs = existing?.elapsedMs ?: 0L,
-                updatedAt = now,
-            )
+            val isObjective = current.questionByUid(questionUid)?.type?.isObjective == true
+            val needsAppearance = isObjective && existing?.appeared != true
+            val updatedProgress = if (needsAppearance) {
+                QuestionIndexScorer.applyAppearance(
+                    current.progress[questionUid] ?: QuestionProgress(questionUid),
+                    isObjective = true,
+                )
+            } else {
+                current.progress[questionUid]
+            }
+            val newItem = when {
+                selected.isNotEmpty() -> SessionItem(
+                    sessionId = sessionId,
+                    index = index,
+                    questionUid = questionUid,
+                    selected = selected,
+                    status = ItemStatus.DRAFT,
+                    isCorrect = null,
+                    elapsedMs = existing?.elapsedMs ?: 0L,
+                    updatedAt = now,
+                    appeared = true,
+                )
+                existing?.appeared == true -> existing.copy(
+                    selected = emptySet(),
+                    status = ItemStatus.UNSEEN,
+                    isCorrect = null,
+                    updatedAt = now,
+                    appeared = true,
+                )
+                else -> null
+            }
             withContext(Dispatchers.IO) {
+                if (needsAppearance && updatedProgress != null) upsertProgress(db, updatedProgress)
                 if (newItem == null) {
                     db.delete("session_items", "session_id = ? AND idx = ?", arrayOf(sessionId, index.toString()))
                 } else {
@@ -524,7 +742,14 @@ class QuizRepository(
                 }
             }
             val newItems = current.sessionItems.filterNot { it.sessionId == sessionId && it.index == index } + listOfNotNull(newItem)
-            _data.value = current.copy(sessionItems = newItems)
+            _data.value = current.copy(
+                progress = if (needsAppearance && updatedProgress != null) {
+                    current.progress + (questionUid to updatedProgress)
+                } else {
+                    current.progress
+                },
+                sessionItems = newItems,
+            )
         }
     }
 
@@ -534,6 +759,16 @@ class QuizRepository(
             val current = _data.value
             val existing = current.itemOf(sessionId, index)
             if (existing?.status == ItemStatus.ANSWERED) return
+            val isObjective = current.questionByUid(questionUid)?.type?.isObjective == true
+            val needsAppearance = isObjective && existing?.appeared != true
+            val updatedProgress = if (needsAppearance) {
+                QuestionIndexScorer.applyAppearance(
+                    current.progress[questionUid] ?: QuestionProgress(questionUid),
+                    isObjective = true,
+                )
+            } else {
+                current.progress[questionUid]
+            }
             val item = SessionItem(
                 sessionId = sessionId,
                 index = index,
@@ -543,11 +778,18 @@ class QuizRepository(
                 isCorrect = null,
                 elapsedMs = existing?.elapsedMs ?: 0L,
                 updatedAt = now,
+                appeared = existing?.appeared ?: true,
             )
             withContext(Dispatchers.IO) {
+                if (needsAppearance && updatedProgress != null) upsertProgress(db, updatedProgress)
                 db.insertWithOnConflict("session_items", null, sessionItemToValues(item), SQLiteDatabase.CONFLICT_REPLACE)
             }
             _data.value = current.copy(
+                progress = if (needsAppearance && updatedProgress != null) {
+                    current.progress + (questionUid to updatedProgress)
+                } else {
+                    current.progress
+                },
                 sessionItems = current.sessionItems.filterNot { it.sessionId == sessionId && it.index == index } + item,
             )
         }
@@ -562,6 +804,28 @@ class QuizRepository(
         if (item.isCorrect != null) put("is_correct", if (item.isCorrect) 1 else 0) else putNull("is_correct")
         put("elapsed_ms", item.elapsedMs)
         put("updated_at", item.updatedAt)
+        put("appeared", if (item.appeared) 1 else 0)
+    }
+
+    private fun progressToValues(progress: QuestionProgress): ContentValues = ContentValues().apply {
+        put("question_uid", progress.questionUid)
+        put("attempts", progress.attempts)
+        put("correct_count", progress.correctCount)
+        put("last_correct", if (progress.lastCorrect == true) 1 else 0)
+        put("last_answered_at", progress.lastAnsweredAt)
+        put("total_time_ms", progress.totalTimeMs)
+        put("appearance_index", progress.appearanceIndex)
+        put("mistake_index", progress.mistakeIndex)
+        put("unresolved_wrong_count", progress.unresolvedWrongCount)
+    }
+
+    private fun upsertProgress(writable: SQLiteDatabase, progress: QuestionProgress) {
+        writable.insertWithOnConflict(
+            "progress",
+            null,
+            progressToValues(progress),
+            SQLiteDatabase.CONFLICT_REPLACE,
+        )
     }
 
     /**
@@ -581,6 +845,12 @@ class QuizRepository(
         val current = _data.value
         val session = current.sessions.firstOrNull { it.id == sessionId } ?: return@withLock null
         val idx = if (answerIndex >= 0) answerIndex else session.questionUids.indexOf(questionUid)
+        val existingItem = if (idx >= 0) current.itemOf(sessionId, idx) else null
+        val isObjective = current.questionByUid(questionUid)?.type?.isObjective == true
+        val needsAppearance = isObjective && existingItem?.let {
+            !it.appeared && it.status == ItemStatus.UNSEEN && !it.hasSelection
+        } != false
+        val baseProgress = current.progress[questionUid] ?: QuestionProgress(questionUid)
         val item = if (idx >= 0) SessionItem(
             sessionId = sessionId,
             index = idx,
@@ -590,14 +860,26 @@ class QuizRepository(
             isCorrect = isCorrect,
             elapsedMs = safeElapsed,
             updatedAt = answeredAt,
+            appeared = true,
         ) else null
 
-        val attemptId = withContext(Dispatchers.IO) {
+        val persisted = withContext(Dispatchers.IO) {
             val writable = db
-            var id = -1L
+            var result = PersistedAttempt(-1L, baseProgress)
             writable.beginTransaction()
             try {
-                id = applyAttemptAndProgress(writable, session, questionUid, selected, isCorrect, safeElapsed, answeredAt)
+                result = applyAttemptAndProgress(
+                    writable = writable,
+                    session = session,
+                    questionUid = questionUid,
+                    selected = selected,
+                    isCorrect = isCorrect,
+                    elapsedMs = safeElapsed,
+                    answeredAt = answeredAt,
+                    previousProgress = baseProgress,
+                    isObjective = isObjective,
+                    applyAppearance = needsAppearance,
+                )
                 writable.update(
                     "sessions",
                     ContentValues().apply { put("correct_count", session.correctCount + if (isCorrect) 1 else 0) },
@@ -611,11 +893,11 @@ class QuizRepository(
             } finally {
                 writable.endTransaction()
             }
-            id
+            result
         }
 
         val attempt = Attempt(
-            id = attemptId,
+            id = persisted.attemptId,
             questionUid = questionUid,
             selected = selected,
             isCorrect = isCorrect,
@@ -624,16 +906,8 @@ class QuizRepository(
             mode = session.mode,
             answeredAt = answeredAt,
         )
-        val previousProgress = current.progress[questionUid] ?: QuestionProgress(questionUid)
-        val newProgress = previousProgress.copy(
-            attempts = previousProgress.attempts + 1,
-            correctCount = previousProgress.correctCount + if (isCorrect) 1 else 0,
-            lastCorrect = isCorrect,
-            lastAnsweredAt = answeredAt,
-            totalTimeMs = previousProgress.totalTimeMs + safeElapsed,
-        )
         _data.value = current.copy(
-            progress = current.progress + (questionUid to newProgress),
+            progress = current.progress + (questionUid to persisted.progress),
             attempts = current.attempts + attempt,
             sessions = current.sessions.map {
                 if (it.id == sessionId) it.copy(correctCount = it.correctCount + if (isCorrect) 1 else 0) else it
@@ -643,6 +917,57 @@ class QuizRepository(
         attempt
     }
 
+    /**
+     * Marks a subjective question as reviewed after its reference answer is revealed.
+     * Subjective review is not graded, so it updates only the session item and never
+     * creates an accuracy attempt or changes objective question indices.
+     */
+    suspend fun recordSubjectiveReview(
+        sessionId: String,
+        questionUid: String,
+        elapsedMs: Long,
+        reviewedAt: Long = System.currentTimeMillis(),
+        answerIndex: Int = -1,
+    ): SessionItem? = mutex.withLock {
+        val current = _data.value
+        val session = current.sessions.firstOrNull { it.id == sessionId } ?: return@withLock null
+        val question = current.questionByUid(questionUid) ?: return@withLock null
+        if (question.type.isObjective) return@withLock null
+        val idx = if (answerIndex >= 0) answerIndex else session.questionUids.indexOf(questionUid)
+        if (idx < 0) return@withLock null
+        val existing = current.itemOf(sessionId, idx)
+        if (existing?.status == ItemStatus.ANSWERED) return@withLock existing
+        val safeElapsed = elapsedMs.coerceIn(0L, 3_600_000L)
+        val item = SessionItem(
+            sessionId = sessionId,
+            index = idx,
+            questionUid = questionUid,
+            selected = emptySet(),
+            status = ItemStatus.ANSWERED,
+            isCorrect = null,
+            elapsedMs = safeElapsed,
+            updatedAt = reviewedAt,
+            appeared = true,
+        )
+        withContext(Dispatchers.IO) {
+            db.insertWithOnConflict(
+                "session_items",
+                null,
+                sessionItemToValues(item),
+                SQLiteDatabase.CONFLICT_REPLACE,
+            )
+        }
+        _data.value = current.copy(
+            sessionItems = current.sessionItems.filterNot { it.sessionId == sessionId && it.index == idx } + item,
+        )
+        item
+    }
+
+    private data class PersistedAttempt(
+        val attemptId: Long,
+        val progress: QuestionProgress,
+    )
+
     private fun applyAttemptAndProgress(
         writable: SQLiteDatabase,
         session: PracticeSession,
@@ -651,7 +976,10 @@ class QuizRepository(
         isCorrect: Boolean,
         elapsedMs: Long,
         answeredAt: Long,
-    ): Long {
+        previousProgress: QuestionProgress,
+        isObjective: Boolean,
+        applyAppearance: Boolean,
+    ): PersistedAttempt {
         val attemptValues = ContentValues().apply {
             put("question_uid", questionUid)
             put("selected", JsonCodec.stringSetToJson(selected))
@@ -662,41 +990,18 @@ class QuizRepository(
             put("answered_at", answeredAt)
         }
         val id = writable.insertOrThrow("attempts", null, attemptValues)
-        val progressExists = writable.rawQuery(
-            "SELECT 1 FROM progress WHERE question_uid = ?",
-            arrayOf(questionUid),
-        ).use { it.moveToFirst() }
-        if (progressExists) {
-            writable.execSQL(
-                """
-                UPDATE progress SET
-                    attempts = attempts + 1,
-                    correct_count = correct_count + ?,
-                    last_correct = ?,
-                    last_answered_at = ?,
-                    total_time_ms = total_time_ms + ?
-                WHERE question_uid = ?
-                """.trimIndent(),
-                arrayOf<Any>(
-                    if (isCorrect) 1 else 0,
-                    if (isCorrect) 1 else 0,
-                    answeredAt,
-                    elapsedMs,
-                    questionUid,
-                ),
-            )
+        val afterAppearance = if (applyAppearance) {
+            QuestionIndexScorer.applyAppearance(previousProgress, isObjective)
         } else {
-            val cv = ContentValues().apply {
-                put("question_uid", questionUid)
-                put("attempts", 1)
-                put("correct_count", if (isCorrect) 1 else 0)
-                put("last_correct", if (isCorrect) 1 else 0)
-                put("last_answered_at", answeredAt)
-                put("total_time_ms", elapsedMs)
-            }
-            writable.insertOrThrow("progress", null, cv)
+            previousProgress
         }
-        return id
+        val indexed = QuestionIndexScorer.applyAnswer(afterAppearance, isCorrect, isObjective)
+        val updated = indexed.copy(
+            lastAnsweredAt = answeredAt,
+            totalTimeMs = previousProgress.totalTimeMs + elapsedMs,
+        )
+        upsertProgress(writable, updated)
+        return PersistedAttempt(id, updated)
     }
 
     /**
@@ -708,8 +1013,8 @@ class QuizRepository(
             val current = _data.value
             val session = current.sessions.firstOrNull { it.id == sessionId } ?: return@withLock null
             if (session.answerMode != com.arthistoryquiz.app.data.model.AnswerMode.DEFERRED) return@withLock null
-            val questions = current.questions.associateBy { it.uid }
             val items = current.itemsOfSession(sessionId).associateBy { it.index }
+            val progressByUid = current.progress.toMutableMap()
             val now = System.currentTimeMillis()
             withContext(Dispatchers.IO) {
                 val writable = db
@@ -719,18 +1024,37 @@ class QuizRepository(
                     val newItems = mutableListOf<SessionItem>()
                     session.questionUids.forEachIndexed { index, uid ->
                         val item = items[index]
-                        val question = questions[uid]
+                        val question = current.questionByUid(uid)
                         when {
                             item != null && item.status == ItemStatus.ANSWERED -> {
                                 if (item.isCorrect == true) correctCount++
                                 newItems += item
                             }
                             item != null && item.selected.isNotEmpty() && question != null -> {
-                                val isCorrect = item.selected == question.answer
+                                val isCorrect = question.isSelectionCorrect(item.selected)
                                 val elapsed = if (item.elapsedMs > 0) item.elapsedMs else 1200L
-                                applyAttemptAndProgress(writable, session, uid, item.selected, isCorrect, elapsed, now)
+                                val previous = progressByUid[uid] ?: QuestionProgress(uid)
+                                val persisted = applyAttemptAndProgress(
+                                    writable = writable,
+                                    session = session,
+                                    questionUid = uid,
+                                    selected = item.selected,
+                                    isCorrect = isCorrect,
+                                    elapsedMs = elapsed,
+                                    answeredAt = now,
+                                    previousProgress = previous,
+                                    isObjective = question.type.isObjective,
+                                    applyAppearance = !item.appeared,
+                                )
+                                progressByUid[uid] = persisted.progress
                                 if (isCorrect) correctCount++
-                                newItems += item.copy(status = ItemStatus.ANSWERED, isCorrect = isCorrect, elapsedMs = elapsed, updatedAt = now)
+                                newItems += item.copy(
+                                    status = ItemStatus.ANSWERED,
+                                    isCorrect = isCorrect,
+                                    elapsedMs = elapsed,
+                                    updatedAt = now,
+                                    appeared = true,
+                                )
                             }
                             else -> {
                                 newItems += SessionItem(
@@ -742,6 +1066,7 @@ class QuizRepository(
                                     isCorrect = null,
                                     elapsedMs = 0L,
                                     updatedAt = now,
+                                    appeared = item?.appeared ?: false,
                                 )
                             }
                         }
@@ -773,7 +1098,18 @@ class QuizRepository(
         val session = current.sessions.firstOrNull { it.id == sessionId } ?: return@withLock false
         if (!session.endless || session.poolUids.isEmpty()) return@withLock false
         val lastUid = session.questionUids.lastOrNull()
-        var batch = session.poolUids.shuffled(Random(System.nanoTime()))
+        val poolQuestions = session.poolUids.mapNotNull(current::questionByUid)
+        var batch = PracticePlanner.orderQuestionsByType(
+            questions = poolQuestions,
+            shuffle = true,
+            seed = System.nanoTime(),
+            data = current,
+            options = PracticeOptions(
+                prioritizeUnseen = session.prioritizeUnseen,
+                boostWrongQuestions = session.boostWrongQuestions,
+            ),
+        ).map { it.uid }
+        if (batch.isEmpty()) batch = session.poolUids
         if (batch.size > 1 && batch.first() == lastUid) {
             batch = batch.drop(1) + batch.first()
         }
@@ -908,10 +1244,57 @@ class QuizRepository(
         }
     }
 
+    suspend fun resetQuestionIndices(bookIds: Set<String>): Int = mutex.withLock {
+        if (bookIds.isEmpty()) return@withLock 0
+        val current = _data.value
+        val targets = current.questions.filter { it.bookId in bookIds && it.type.isObjective }
+        if (targets.isEmpty()) return@withLock 0
+        val uids = targets.map { it.uid }.toSet()
+        withContext(Dispatchers.IO) {
+            val writable = db
+            writable.beginTransaction()
+            try {
+                targets.forEach { question ->
+                    writable.execSQL(
+                        """
+                        UPDATE progress SET
+                            appearance_index = ?,
+                            mistake_index = ?,
+                            unresolved_wrong_count = ?
+                        WHERE question_uid = ?
+                        """.trimIndent(),
+                        arrayOf<Any>(
+                            QuestionIndexScorer.INITIAL_APPEARANCE_INDEX,
+                            QuestionIndexScorer.INITIAL_MISTAKE_INDEX,
+                            0,
+                            question.uid,
+                        ),
+                    )
+                }
+                writable.setTransactionSuccessful()
+            } finally {
+                writable.endTransaction()
+            }
+        }
+        val updatedProgress = current.progress.mapValues { (uid, progress) ->
+            if (uid in uids) {
+                progress.copy(
+                    appearanceIndex = QuestionIndexScorer.INITIAL_APPEARANCE_INDEX,
+                    mistakeIndex = QuestionIndexScorer.INITIAL_MISTAKE_INDEX,
+                    unresolvedWrongCount = 0,
+                )
+            } else {
+                progress
+            }
+        }
+        _data.value = current.copy(progress = updatedProgress)
+        targets.size
+    }
+
     suspend fun buildBackupJson(): String = withContext(Dispatchers.IO) {
         val current = _data.value
         val root = JSONObject()
-        root.put("schema", "arthistory.learning-backup/2")
+        root.put("schema", "arthistory.learning-backup/4")
         root.put("exportedAt", System.currentTimeMillis())
         root.put("appVersion", "0.2.0")
         root.put("books", JSONArray().apply {
@@ -935,7 +1318,10 @@ class QuizRepository(
                         .put("correctCount", p.correctCount)
                         .put("lastCorrect", p.lastCorrect)
                         .put("lastAnsweredAt", p.lastAnsweredAt)
-                        .put("totalTimeMs", p.totalTimeMs),
+                        .put("totalTimeMs", p.totalTimeMs)
+                        .put("appearanceIndex", p.appearanceIndex)
+                        .put("mistakeIndex", p.mistakeIndex)
+                        .put("unresolvedWrongCount", p.unresolvedWrongCount),
                 )
             }
         })
@@ -978,7 +1364,10 @@ class QuizRepository(
                         .put("endless", s.endless)
                         .put("poolUids", JSONArray(s.poolUids))
                         .put("autoNextOnSelect", s.autoNextOnSelect)
-                        .put("totalTimeMinutes", s.totalTimeMinutes),
+                        .put("totalTimeMinutes", s.totalTimeMinutes)
+                        .put("prioritizeUnseen", s.prioritizeUnseen)
+                        .put("boostWrongQuestions", s.boostWrongQuestions)
+                        .put("displayMode", s.displayMode.key),
                 )
             }
         })
@@ -993,7 +1382,8 @@ class QuizRepository(
                         .put("status", item.status.key)
                         .put("isCorrect", item.isCorrect ?: JSONObject.NULL)
                         .put("elapsedMs", item.elapsedMs)
-                        .put("updatedAt", item.updatedAt),
+                        .put("updatedAt", item.updatedAt)
+                        .put("appeared", item.appeared),
                 )
             }
         })
@@ -1011,9 +1401,36 @@ class QuizRepository(
                 var skipped = 0
                 writable.beginTransaction()
                 try {
-                    val validUids = mutableSetOf<String>()
-                    writable.rawQuery("SELECT uid FROM questions", null).use { c ->
-                        while (c.moveToNext()) validUids += c.getString(0)
+                    val questionTypes = mutableMapOf<String, QuestionType>()
+                    writable.rawQuery("SELECT uid, type FROM questions", null).use { c ->
+                        while (c.moveToNext()) {
+                            val type = QuestionType.fromKey(c.getString(1)) ?: continue
+                            questionTypes[c.getString(0)] = type
+                        }
+                    }
+                    val validUids = questionTypes.keys
+                    val attemptsByUid = payload.attempts.groupBy { it.questionUid }
+                    val appearanceCounts = payload.sessionItems
+                        .groupBy { it.questionUid }
+                        .mapValues { (_, items) -> items.distinctBy { it.sessionId to it.index }.size }
+                    val progressToImport = if (payload.version < 3) {
+                        payload.progress.map { progress ->
+                            if (questionTypes[progress.questionUid]?.isObjective == true) {
+                                QuestionIndexScorer.replayLegacyIndices(
+                                    progress = progress,
+                                    attempts = attemptsByUid[progress.questionUid].orEmpty(),
+                                    appearanceCount = appearanceCounts[progress.questionUid] ?: 0,
+                                )
+                            } else {
+                                progress.copy(
+                                    appearanceIndex = QuestionIndexScorer.INITIAL_APPEARANCE_INDEX,
+                                    mistakeIndex = QuestionIndexScorer.INITIAL_MISTAKE_INDEX,
+                                    unresolvedWrongCount = 0,
+                                )
+                            }
+                        }
+                    } else {
+                        payload.progress
                     }
                     writable.delete("attempts", null, null)
                     writable.delete("progress", null, null)
@@ -1021,7 +1438,7 @@ class QuizRepository(
                     writable.delete("session_items", null, null)
                     writable.delete("sessions", null, null)
 
-                    payload.progress.forEach { p ->
+                    progressToImport.forEach { p ->
                         if (p.questionUid in validUids) {
                             val cv = ContentValues().apply {
                                 put("question_uid", p.questionUid)
@@ -1030,6 +1447,9 @@ class QuizRepository(
                                 put("last_correct", if (p.lastCorrect == true) 1 else 0)
                                 put("last_answered_at", p.lastAnsweredAt)
                                 put("total_time_ms", p.totalTimeMs)
+                                put("appearance_index", p.appearanceIndex.coerceIn(QuestionIndexScorer.MIN_APPEARANCE_INDEX, QuestionIndexScorer.INITIAL_APPEARANCE_INDEX))
+                                put("mistake_index", p.mistakeIndex.coerceAtLeast(0))
+                                put("unresolved_wrong_count", p.unresolvedWrongCount.coerceAtLeast(0))
                             }
                             writable.insertWithOnConflict("progress", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
                             importedProgress++
@@ -1129,6 +1549,27 @@ class QuizRepository(
             }
         }
 
+        val bookModules = mutableListOf<BookModule>()
+        readable.query(
+            "book_modules",
+            null,
+            null,
+            null,
+            null,
+            null,
+            "book_id ASC, ord ASC, module_id ASC",
+        ).use { c ->
+            while (c.moveToNext()) {
+                bookModules += BookModule(
+                    bookId = c.getString(c.getColumnIndexOrThrow("book_id")),
+                    moduleId = c.getString(c.getColumnIndexOrThrow("module_id")),
+                    title = c.getString(c.getColumnIndexOrThrow("title")),
+                    description = c.getString(c.getColumnIndexOrThrow("description")),
+                    order = c.getInt(c.getColumnIndexOrThrow("ord")),
+                )
+            }
+        }
+
         val units = mutableListOf<BookUnit>()
         readable.query("units", null, null, null, null, null, "ord ASC, id ASC").use { c ->
             while (c.moveToNext()) {
@@ -1173,33 +1614,90 @@ class QuizRepository(
             }
         }
 
-        val questions = mutableListOf<Question>()
-        readable.query("questions", null, null, null, null, null, "rowid ASC").use { c ->
+        val knowledgeDirectory = mutableListOf<KnowledgeDirectoryEntry>()
+        readable.query(
+            "knowledge_directory",
+            null,
+            null,
+            null,
+            null,
+            null,
+            "book_id ASC, sort_order ASC, local_id ASC",
+        ).use { c ->
             while (c.moveToNext()) {
-                val type = QuestionType.fromKey(c.getString(c.getColumnIndexOrThrow("type"))) ?: continue
-                val tipIdx = c.getColumnIndexOrThrow("tip")
-                val imageIdx = c.getColumnIndexOrThrow("image")
-                questions += Question(
+                knowledgeDirectory += KnowledgeDirectoryEntry(
                     uid = c.getString(c.getColumnIndexOrThrow("uid")),
                     bookId = c.getString(c.getColumnIndexOrThrow("book_id")),
-                    localId = c.getString(c.getColumnIndexOrThrow("local_id")),
-                    type = type,
-                    stem = c.getString(c.getColumnIndexOrThrow("stem")),
-                    image = if (c.isNull(imageIdx)) null else JsonCodec.imageFromJson(c.getString(imageIdx)),
-                    additionalImages = JsonCodec.imagesFromJson(c.getString(c.getColumnIndexOrThrow("additional_images"))),
-                    options = JsonCodec.optionsFromJson(c.getString(c.getColumnIndexOrThrow("options"))),
-                    answer = JsonCodec.stringSetFromJson(c.getString(c.getColumnIndexOrThrow("answer"))),
-                    difficulty = c.getInt(c.getColumnIndexOrThrow("difficulty")),
-                    examTypes = JsonCodec.examTypesFromJson(c.getString(c.getColumnIndexOrThrow("exam_types"))),
-                    unitId = c.getString(c.getColumnIndexOrThrow("unit_id")),
+                    id = c.getString(c.getColumnIndexOrThrow("local_id")),
+                    sourceId = c.getString(c.getColumnIndexOrThrow("source_id")),
+                    title = c.getString(c.getColumnIndexOrThrow("title")),
+                    partId = c.getString(c.getColumnIndexOrThrow("part_id")),
+                    partTitle = c.getString(c.getColumnIndexOrThrow("part_title")),
+                    chapterIds = JsonCodec.stringsFromJson(c.getString(c.getColumnIndexOrThrow("chapter_ids"))),
+                    chapterTitles = JsonCodec.stringsFromJson(c.getString(c.getColumnIndexOrThrow("chapter_titles"))),
+                    sectionTitles = JsonCodec.stringsFromJson(c.getString(c.getColumnIndexOrThrow("section_titles"))),
+                    level = c.getString(c.getColumnIndexOrThrow("level")),
+                    summary = c.getString(c.getColumnIndexOrThrow("summary")),
+                    keyPoints = JsonCodec.stringsFromJson(c.getString(c.getColumnIndexOrThrow("key_points"))),
+                    commonConfusions = JsonCodec.stringsFromJson(c.getString(c.getColumnIndexOrThrow("common_confusions"))),
+                    evidenceBoundaries = c.getString(c.getColumnIndexOrThrow("evidence_boundaries")),
+                    details = JsonCodec.directoryDetailsFromJson(c.getString(c.getColumnIndexOrThrow("details"))),
+                    atomCount = c.getInt(c.getColumnIndexOrThrow("atom_count")),
+                    order = c.getInt(c.getColumnIndexOrThrow("sort_order")),
                     modules = JsonCodec.stringsFromJson(c.getString(c.getColumnIndexOrThrow("modules"))),
-                    knowledgePoints = JsonCodec.stringsFromJson(c.getString(c.getColumnIndexOrThrow("knowledge_points"))),
-                    explanation = JsonCodec.explanationFromJson(c.getString(c.getColumnIndexOrThrow("explanation"))),
+                )
+            }
+        }
+
+        val questions = mutableListOf<Question>()
+        readable.query("questions", null, null, null, null, null, "rowid ASC").use { c ->
+            val uidIdx = c.getColumnIndexOrThrow("uid")
+            val bookIdIdx = c.getColumnIndexOrThrow("book_id")
+            val localIdIdx = c.getColumnIndexOrThrow("local_id")
+            val typeIdx = c.getColumnIndexOrThrow("type")
+            val stemIdx = c.getColumnIndexOrThrow("stem")
+            val imageIdx = c.getColumnIndexOrThrow("image")
+            val additionalImagesIdx = c.getColumnIndexOrThrow("additional_images")
+            val optionsIdx = c.getColumnIndexOrThrow("options")
+            val answerIdx = c.getColumnIndexOrThrow("answer")
+            val difficultyIdx = c.getColumnIndexOrThrow("difficulty")
+            val examTypesIdx = c.getColumnIndexOrThrow("exam_types")
+            val unitIdIdx = c.getColumnIndexOrThrow("unit_id")
+            val modulesIdx = c.getColumnIndexOrThrow("modules")
+            val knowledgePointsIdx = c.getColumnIndexOrThrow("knowledge_points")
+            val explanationIdx = c.getColumnIndexOrThrow("explanation")
+            val tipIdx = c.getColumnIndexOrThrow("tip")
+            val difficultyIndexIdx = c.getColumnIndexOrThrow("difficulty_index")
+            val variantIdx = c.getColumnIndexOrThrow("variant")
+            val referenceAnswerIdx = c.getColumnIndexOrThrow("reference_answer")
+            val scoringPointsIdx = c.getColumnIndexOrThrow("scoring_points")
+            val sourceRefIdx = c.getColumnIndexOrThrow("source_ref")
+            val examSourceIdx = c.getColumnIndexOrThrow("exam_source")
+            while (c.moveToNext()) {
+                val type = QuestionType.fromKey(c.getString(typeIdx)) ?: continue
+                questions += Question(
+                    uid = c.getString(uidIdx),
+                    bookId = c.getString(bookIdIdx),
+                    localId = c.getString(localIdIdx),
+                    type = type,
+                    stem = c.getString(stemIdx),
+                    image = if (c.isNull(imageIdx)) null else JsonCodec.imageFromJson(c.getString(imageIdx)),
+                    additionalImages = JsonCodec.imagesFromJson(c.getString(additionalImagesIdx)),
+                    options = JsonCodec.optionsFromJson(c.getString(optionsIdx)),
+                    answer = JsonCodec.stringSetFromJson(c.getString(answerIdx)),
+                    difficulty = c.getInt(difficultyIdx),
+                    examTypes = JsonCodec.examTypesFromJson(c.getString(examTypesIdx)),
+                    unitId = c.getString(unitIdIdx),
+                    modules = JsonCodec.stringsFromJson(c.getString(modulesIdx)),
+                    knowledgePoints = JsonCodec.stringsFromJson(c.getString(knowledgePointsIdx)),
+                    explanation = JsonCodec.explanationFromJson(c.getString(explanationIdx)),
                     tip = if (c.isNull(tipIdx)) null else c.getString(tipIdx),
-                    difficultyIndex = c.getInt(c.getColumnIndexOrThrow("difficulty_index")),
-                    variant = c.getString(c.getColumnIndexOrThrow("variant")),
-                    referenceAnswer = c.getString(c.getColumnIndexOrThrow("reference_answer")),
-                    scoringPoints = JsonCodec.stringsFromJson(c.getString(c.getColumnIndexOrThrow("scoring_points"))),
+                    difficultyIndex = c.getInt(difficultyIndexIdx),
+                    variant = c.getString(variantIdx),
+                    referenceAnswer = c.getString(referenceAnswerIdx),
+                    scoringPoints = JsonCodec.stringsFromJson(c.getString(scoringPointsIdx)),
+                    sourceRef = c.getString(sourceRefIdx),
+                    examSource = c.getString(examSourceIdx),
                 )
             }
         }
@@ -1208,13 +1706,17 @@ class QuizRepository(
         val progress = mutableMapOf<String, QuestionProgress>()
         readable.query("progress", null, null, null, null, null, null).use { c ->
             while (c.moveToNext()) {
+                val attempts = c.getInt(c.getColumnIndexOrThrow("attempts"))
                 val p = QuestionProgress(
                     questionUid = c.getString(c.getColumnIndexOrThrow("question_uid")),
-                    attempts = c.getInt(c.getColumnIndexOrThrow("attempts")),
+                    attempts = attempts,
                     correctCount = c.getInt(c.getColumnIndexOrThrow("correct_count")),
-                    lastCorrect = c.getInt(c.getColumnIndexOrThrow("last_correct")) == 1,
+                    lastCorrect = if (attempts == 0) null else c.getInt(c.getColumnIndexOrThrow("last_correct")) == 1,
                     lastAnsweredAt = c.getLong(c.getColumnIndexOrThrow("last_answered_at")),
                     totalTimeMs = c.getLong(c.getColumnIndexOrThrow("total_time_ms")),
+                    appearanceIndex = c.getInt(c.getColumnIndexOrThrow("appearance_index")),
+                    mistakeIndex = c.getInt(c.getColumnIndexOrThrow("mistake_index")),
+                    unresolvedWrongCount = c.getInt(c.getColumnIndexOrThrow("unresolved_wrong_count")),
                 )
                 progress[p.questionUid] = p
             }
@@ -1271,6 +1773,9 @@ class QuizRepository(
                     poolUids = JsonCodec.stringsFromJson(c.getString(c.getColumnIndexOrThrow("pool_uids"))),
                     autoNextOnSelect = c.getInt(c.getColumnIndexOrThrow("auto_next_on_select")) == 1,
                     totalTimeMinutes = c.getInt(c.getColumnIndexOrThrow("total_time_minutes")),
+                    prioritizeUnseen = c.getInt(c.getColumnIndexOrThrow("prioritize_unseen")) == 1,
+                    boostWrongQuestions = c.getInt(c.getColumnIndexOrThrow("boost_wrong_questions")) == 1,
+                    displayMode = QuestionDisplayMode.fromKey(c.getString(c.getColumnIndexOrThrow("display_mode"))),
                 )
             }
         }
@@ -1288,6 +1793,7 @@ class QuizRepository(
                     isCorrect = if (c.isNull(correctIdx)) null else c.getInt(correctIdx) == 1,
                     elapsedMs = c.getLong(c.getColumnIndexOrThrow("elapsed_ms")),
                     updatedAt = c.getLong(c.getColumnIndexOrThrow("updated_at")),
+                    appeared = c.getInt(c.getColumnIndexOrThrow("appeared")) == 1,
                 )
             }
         }
@@ -1296,7 +1802,9 @@ class QuizRepository(
             books = books,
             units = sortedUnits,
             modules = modules,
+            bookModules = bookModules,
             knowledgePoints = knowledgePoints,
+            knowledgeDirectory = knowledgeDirectory,
             questions = sortedQuestions,
             progress = progress,
             favorites = favorites,
@@ -1313,6 +1821,7 @@ class QuizRepository(
             id = getString(getColumnIndexOrThrow("id")),
             title = getString(getColumnIndexOrThrow("title")),
             subtitle = getString(getColumnIndexOrThrow("subtitle")),
+            bankType = getString(getColumnIndexOrThrow("bank_type")),
             authors = JsonCodec.stringsFromJson(getString(getColumnIndexOrThrow("authors"))),
             publisher = getString(getColumnIndexOrThrow("publisher")),
             year = getString(getColumnIndexOrThrow("year")),
@@ -1329,6 +1838,8 @@ class QuizRepository(
             category = getString(getColumnIndexOrThrow("category")),
             isbn = getString(getColumnIndexOrThrow("isbn")),
             updatedAt = getString(getColumnIndexOrThrow("updated_at")),
+            edition = getString(getColumnIndexOrThrow("edition")),
+            seriesId = getString(getColumnIndexOrThrow("series_id")),
         )
     }
 
@@ -1336,6 +1847,7 @@ class QuizRepository(
         put("id", book.id)
         put("title", book.title)
         put("subtitle", book.subtitle)
+        put("bank_type", book.bankType)
         put("authors", JsonCodec.stringsToJson(book.authors))
         put("publisher", book.publisher)
         put("year", book.year)
@@ -1352,6 +1864,8 @@ class QuizRepository(
         put("category", book.category)
         put("isbn", book.isbn)
         put("updated_at", book.updatedAt)
+        put("edition", book.edition)
+        put("series_id", book.seriesId)
     }
 
     private fun getMeta(key: String): String? =
@@ -1370,6 +1884,6 @@ class QuizRepository(
     // endregion
 
     companion object {
-        const val BUILTIN_BANK_VERSION = "4"
+        const val BUILTIN_BANK_VERSION = "24"
     }
 }

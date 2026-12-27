@@ -11,14 +11,10 @@
                 android:type="linear"
                 android:startX="0"
                 android:startY="0"
-                android:endX="108"
+                android:endX="0"
                 android:endY="108"
-                android:startColor="#1687FF"
-                android:endColor="#0050D8" />
+                android:startColor="#F7D9A7"
+                android:endColor="#5BA7D7" />
         </aapt:attr>
     </path>
-    <path
-        android:pathData="M0,78 C28,58 56,94 108,58 L108,108 L0,108 Z"
-        android:fillColor="#FFFFFF"
-        android:fillAlpha="0.08" />
 </vector>

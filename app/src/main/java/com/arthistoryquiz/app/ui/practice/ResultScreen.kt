@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.arthistoryquiz.app.data.model.BankData
 import com.arthistoryquiz.app.data.model.PracticeSession
+import com.arthistoryquiz.app.data.model.cleanLegacyBankMentions
 import com.arthistoryquiz.app.domain.StatsCalculator
 import com.arthistoryquiz.app.ui.components.ArtButton
 import com.arthistoryquiz.app.ui.components.ArtButtonStyle
@@ -130,7 +131,7 @@ fun ResultScreen(
     val wrongUids = attempts.filter { !it.isCorrect }.map { it.questionUid }.distinct()
     val wrongIndexed = wrongUids.mapNotNull { uid ->
         val questionIndex = session.questionUids.indexOf(uid)
-        data.questions.firstOrNull { it.uid == uid }?.let { questionIndex to it }
+        data.questionByUid(uid)?.let { questionIndex to it }
     }
     val wrongQuestions = wrongIndexed.map { it.second }
     val title = when {
@@ -180,7 +181,7 @@ fun ResultScreen(
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("练习报告", style = ArtType.Eyebrow, color = colors.accent)
-                            Text(session.title, style = ArtType.Headline, color = colors.labelPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(cleanLegacyBankMentions(session.title), style = ArtType.Headline, color = colors.labelPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         PillTag(text = modeLabel(session.mode), color = colors.accent)
                     }
@@ -219,22 +220,25 @@ fun ResultScreen(
                             Spacer(Modifier.height(20.dp))
                             Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(colors.separator))
                             Spacer(Modifier.height(16.dp))
-                            Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("用时", style = ArtType.Caption1Medium, color = colors.labelSecondary)
-                                Spacer(Modifier.height(2.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = formatResultDuration(totalTime),
-                                        style = ArtType.Headline,
-                                        color = colors.labelPrimary,
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = "平均每题 ${formatAverageQuestionDuration(averageQuestionTime)}",
-                                        style = ArtType.Footnote,
-                                        color = colors.labelSecondary,
-                                    )
-                                }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                MetricBlock(
+                                    label = "用时",
+                                    value = formatResultDuration(totalTime),
+                                    valueColor = colors.labelPrimary,
+                                    align = Alignment.CenterHorizontally,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Box(modifier = Modifier.width(0.6.dp).height(44.dp).background(colors.separator))
+                                MetricBlock(
+                                    label = "平均每题",
+                                    value = formatAverageQuestionDuration(averageQuestionTime),
+                                    valueColor = colors.labelPrimary,
+                                    align = Alignment.CenterHorizontally,
+                                    modifier = Modifier.weight(1f),
+                                )
                             }
                             Spacer(Modifier.height(14.dp))
                             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -390,7 +394,7 @@ fun ResultScreen(
     }
 
     detailUid?.let { uid ->
-        val question = data.questions.firstOrNull { it.uid == uid }
+        val question = data.questionByUid(uid)
         if (question != null) {
             QuestionDetailSheet(
                 question = question,

@@ -5,6 +5,8 @@ import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.arthistoryquiz.app.data.model.BankData
+import com.arthistoryquiz.app.data.model.Book
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -17,9 +19,12 @@ data class ArtBooksBook(
     val id: String,
     val title: String,
     val subtitle: String = "",
+    val bankType: String = "",
     val authors: List<String> = emptyList(),
     val publisher: String = "",
     val year: String = "",
+    val edition: String = "",
+    val seriesId: String = "",
     val description: String = "",
     val categoryId: String = "",
     val categoryTitle: String = "",
@@ -51,6 +56,12 @@ data class ArtBooksIndex(
     val categories: List<ArtBooksCategory> = emptyList(),
 ) {
     val allBooks: List<ArtBooksBook> get() = categories.flatMap { it.books }
+}
+
+fun findInstalledArtBooksBook(data: BankData, remoteBook: ArtBooksBook): Book? {
+    data.bookById(remoteBook.id)?.let { return it }
+    val series = remoteBook.seriesId.ifBlank { remoteBook.id }
+    return data.books.firstOrNull { it.seriesKey == series && it.isDefault }
 }
 
 class ArtBooksCatalogException(message: String, cause: Throwable? = null) : Exception(message, cause)
@@ -131,8 +142,8 @@ class ArtBooksCatalogClient(
         client.newCall(builder.build()).execute().use { resp ->
             if (!resp.isSuccessful) {
                 val hint = when (resp.code) {
-                    401, 403 -> "访问令牌无效或没有读取权限"
-                    404 -> "未找到书库索引或书目文件，请确认仓库、分支与路径，或配置有读取权限的 Token"
+                    401, 403 -> "当前仓库没有读取权限"
+                    404 -> "未找到书库索引或书目文件，请确认仓库公开可访问、分支正确且根目录包含 index.json"
                     else -> "服务返回异常"
                 }
                 throw ArtBooksCatalogException("读取 Art-Books 失败（HTTP ${resp.code}：$hint）。")
@@ -181,9 +192,12 @@ class ArtBooksCatalogClient(
                     id = id,
                     title = b.optString("title").trim().ifBlank { id },
                     subtitle = b.optString("subtitle").trim(),
+                    bankType = b.optString("bankType").trim(),
                     authors = authors,
                     publisher = b.optString("publisher").trim(),
                     year = b.optString("year").trim(),
+                    edition = b.optString("edition").trim(),
+                    seriesId = b.optString("seriesId").trim(),
                     description = b.optString("description").trim(),
                     categoryId = catId,
                     categoryTitle = catTitle,
@@ -212,6 +226,27 @@ fun githubContentsApiUrl(repo: String, path: String = "", ref: String = "main"):
     val suffix = if (encodedPath.isNotEmpty()) "/$encodedPath" else ""
     return "https://api.github.com/repos/$encodedRepo/contents$suffix?ref=${encodeUrlSegment(ref)}"
 }
+
+fun normalizeGithubRepo(input: String): String? {
+    var value = input.trim()
+    if (value.isBlank()) return null
+    value = value
+        .substringBefore('#')
+        .substringBefore('?')
+        .removePrefix("https://github.com/")
+        .removePrefix("http://github.com/")
+        .removePrefix("github.com/")
+        .trim('/')
+    if (value.endsWith(".git")) value = value.removeSuffix(".git")
+    val segments = value.split('/').filter { it.isNotBlank() }
+    if (segments.size < 2) return null
+    val owner = segments[0]
+    val repo = segments[1]
+    if (!githubRepoSegmentPattern.matches(owner) || !githubRepoSegmentPattern.matches(repo) || owner == "." || repo == "." || owner == ".." || repo == "..") return null
+    return "$owner/$repo"
+}
+
+private val githubRepoSegmentPattern = Regex("^[A-Za-z0-9_.-]+$")
 
 private fun encodeUrlSegment(segment: String): String =
     java.net.URLEncoder.encode(segment, "UTF-8").replace("+", "%20")

@@ -62,3 +62,13 @@ docs/screenshots/
 
 # Local iteration plans
 docs/DEV_PLAN_*.md
+
+# Local research and production working artifacts
+docs/pilot/
+docs/research/
+docs/app-icon/
+docs/BOOK_PACKAGE_*_DRAFT.md
+docs/BOOK_SOFTWARE_INTERFACE_AUDIT.md
+docs/SUBJECTIVE_QUESTION_METHODOLOGY_AND_WORKFLOW.md
+docs/templates/book-bundle-v2/
+tools/pilots/

@@ -2,6 +2,8 @@ package com.arthistoryquiz.app
 
 import androidx.test.core.app.ApplicationProvider
 import com.arthistoryquiz.app.data.BackupCodec
+import com.arthistoryquiz.app.data.ArtBooksBook
+import com.arthistoryquiz.app.data.findInstalledArtBooksBook
 import com.arthistoryquiz.app.data.githubContentsApiUrl
 import com.arthistoryquiz.app.data.model.AnswerMode
 import com.arthistoryquiz.app.data.model.BankData
@@ -14,18 +16,22 @@ import com.arthistoryquiz.app.data.model.QuestionOption
 import com.arthistoryquiz.app.data.model.QuestionType
 import com.arthistoryquiz.app.data.model.ExamType
 import com.arthistoryquiz.app.data.model.KnowledgePoint
+import com.arthistoryquiz.app.data.model.KnowledgeDirectoryEntry
+import com.arthistoryquiz.app.data.model.ItemStatus
 import com.arthistoryquiz.app.domain.CustomPracticePlanner
 import com.arthistoryquiz.app.domain.CustomPracticeSpec
 import com.arthistoryquiz.app.domain.CustomScopeType
 import com.arthistoryquiz.app.domain.DailyKnowledgePlanner
 import com.arthistoryquiz.app.domain.HistoryPlanner
 import com.arthistoryquiz.app.ui.practice.PracticeUiState
+import com.arthistoryquiz.app.ui.practice.revealSubjectiveAnswerState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,6 +43,24 @@ import java.time.ZonedDateTime
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class NewFeaturesTest {
+
+    @Test
+    fun `art books catalog matches split built-in banks by series`() {
+        val standard = Book(
+            id = "cn-art-brief-standard",
+            title = "中国美术简史",
+            bankType = "standard",
+            seriesId = "cn-art-brief",
+            isDefault = true,
+        )
+        val data = BankData(books = listOf(standard))
+        val remote = ArtBooksBook(
+            id = "cn-art-brief",
+            title = "中国美术简史",
+            packagePath = "books/chinese-art-history/cn-art-brief/book-package.json",
+        )
+        assertEquals(standard, findInstalledArtBooksBook(data, remote))
+    }
 
     @Test
     fun `history planner honors off limited and unlimited settings`() {
@@ -71,6 +95,22 @@ class NewFeaturesTest {
         assertEquals(first.uid, repeated.uid)
         val bookTwo = DailyKnowledgePlanner.select(data, setOf("b2"), after)!!
         assertEquals("b2", bookTwo.bookId)
+
+        val withDirectory = data.copy(
+            knowledgeDirectory = listOf(
+                KnowledgeDirectoryEntry(
+                    uid = "b2::topic",
+                    bookId = "b2",
+                    id = "topic",
+                    title = "知识主题示例",
+                    summary = "来自知识基座的主题摘要",
+                    atomCount = 3,
+                ),
+            ),
+        )
+        val directoryItem = DailyKnowledgePlanner.select(withDirectory, setOf("b2"), after)!!
+        assertEquals("topic", directoryItem.entryId)
+        assertEquals("知识主题示例", directoryItem.title)
     }
 
     @Test
@@ -202,6 +242,65 @@ class NewFeaturesTest {
     }
 
     @Test
+    fun `immediate subjective questions reveal the answer before advancing`() {
+        val essay = Question(
+            uid = "b1::essay-1",
+            bookId = "b1",
+            localId = "essay-1",
+            type = QuestionType.ESSAY,
+            stem = "论述题示例",
+            options = emptyList(),
+            answer = emptySet(),
+            unitId = "u1",
+            referenceAnswer = "参考答案",
+            explanation = emptyList(),
+        )
+        val pending = PracticeUiState(
+            loading = false,
+            answerMode = AnswerMode.IMMEDIATE,
+            questions = listOf(essay),
+        )
+        assertTrue(pending.currentIsSubjective)
+        assertTrue(pending.canRevealSubjectiveAnswer)
+        assertFalse(pending.canSubmit)
+        assertFalse(pending.revealAnswer)
+
+        val revealed = pending.revealSubjectiveAnswerState(elapsedMs = 1200, now = 42L)
+        assertTrue(revealed.revealAnswer)
+        assertFalse(revealed.canRevealSubjectiveAnswer)
+        assertEquals(1, revealed.doneCount)
+        assertNull(revealed.isCorrect)
+        assertEquals(ItemStatus.ANSWERED, revealed.currentItem?.status)
+    }
+
+    @Test
+    fun `subjective review is persisted without creating a graded attempt`() = runBlocking {
+        val app: ArtHistoryQuizApp = ApplicationProvider.getApplicationContext()
+        val container = app.container
+        withTimeout(20_000) { container.repository.ready.first { it } }
+        val repo = container.repository
+        val subjective = repo.data.value.questions.filter { !it.type.isObjective }.take(2)
+        assertEquals(2, subjective.size)
+        val session = repo.createSessionFromQuestions(
+            mode = "SUBJECTIVE",
+            title = "主观题即时解析",
+            subtitle = "",
+            questions = subjective,
+            options = PracticeOptions(answerMode = AnswerMode.IMMEDIATE),
+        )!!
+        val item = repo.recordSubjectiveReview(
+            sessionId = session.id,
+            questionUid = subjective.first().uid,
+            elapsedMs = 1200,
+            answerIndex = 0,
+        )!!
+        assertEquals(ItemStatus.ANSWERED, item.status)
+        assertNull(item.isCorrect)
+        assertTrue(repo.data.value.attempts.none { it.sessionId == session.id })
+        assertNull(repo.data.value.progress[subjective.first().uid])
+    }
+
+    @Test
     fun `backup detects missing books and v1 payloads still parse`() {
         val v1 = """
             {
@@ -227,7 +326,14 @@ class NewFeaturesTest {
         val repo = container.repository
         val data = repo.data.value
         assertNotNull(data.bookById("world-art-brief"))
-        val chapter = data.questionsOfBook("world-art-brief").filter { it.unitId == "w-c2" }.take(4)
+        assertNotNull(data.bookById("art-theory"))
+        assertEquals(1181, data.questionsOfBook("art-theory").size)
+        assertEquals(2085, data.questionsOfBook("world-art-brief").size)
+        assertEquals(null, data.bookById("world-art-brief-ai"))
+        assertEquals(null, data.bookById("cn-art-brief-ai"))
+        val chapter = data.questionsOfBook("cn-art-brief-standard")
+            .filter { it.unitId == "cn-p4-c1" }
+            .take(4)
         assertEquals(4, chapter.size)
         val first = chapter[0]
         val third = chapter[2]
@@ -287,21 +393,33 @@ class NewFeaturesTest {
         repo.toggleFavorite(first.uid)
 
         val backup = repo.buildBackupJson()
-        val missing = BackupCodec.parse(backup, installedBookIds = setOf("cn-art-brief"))
-        assertEquals(listOf("world-art-brief"), missing.missingBooks.map { it.id })
-        assertEquals("外国美术简史", missing.missingBooks.single().title)
+        val missing = BackupCodec.parse(
+            backup,
+            installedBookIds = setOf("world-art-brief", "art-theory"),
+        )
+        assertEquals(listOf("cn-art-brief-standard"), missing.missingBooks.map { it.id })
+        assertEquals("中国美术简史", missing.missingBooks.single().title)
         assertTrue(missing.missingRecords >= 2)
 
         repo.clearLearningData()
         assertTrue(repo.data.value.progress.isEmpty())
         assertTrue(repo.data.value.favorites.isEmpty())
-        val saved = BackupCodec.parse(backup, installedBookIds = setOf("cn-art-brief", "world-art-brief")).payload
+        val saved = BackupCodec.parse(
+            backup,
+            installedBookIds = setOf(
+                "cn-art-brief-standard",
+                "art-theory",
+                "world-art-brief",
+            ),
+        ).payload
+        assertEquals(4, saved.version)
         val result = repo.importLearningBackup(saved)
         assertTrue(result.importedProgress >= 1)
         assertTrue(result.importedFavorites >= 1)
         assertTrue(result.importedAttempts >= 1)
         // First question was graded once by deferred completion and once by the immediate session.
         assertEquals(2, repo.data.value.progress[first.uid]?.correctCount)
+        assertTrue((repo.data.value.progress[first.uid]?.appearanceIndex ?: 100) < 100)
         assertTrue(first.uid in repo.data.value.favorites)
         assertTrue(repo.data.value.sessions.any { it.autoNextOnSelect })
         assertTrue(repo.data.value.sessions.any { it.totalTimeMinutes == 90 })

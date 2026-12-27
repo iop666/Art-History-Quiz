@@ -1,6 +1,8 @@
 package com.arthistoryquiz.app.data.model
 
+import java.text.Normalizer
 import java.time.LocalDate
+import java.util.Locale
 
 enum class QuestionType(val key: String, val label: String) {
     SINGLE("single", "单选题"),
@@ -30,7 +32,7 @@ enum class ExamType(
         "daily",
         "日常刷题",
         "日常",
-        "碎片时间巩固基础，按章节与随机模式稳步积累。",
+        "全部书目随机抽取单选题，题量由设置页的日常刷题数量决定。",
         true,
     ),
     POSTGRADUATE(
@@ -75,6 +77,21 @@ enum class AnswerMode(
     }
 }
 
+enum class QuestionDisplayMode(
+    val key: String,
+    val label: String,
+    val description: String,
+) {
+    ONE_PER_PAGE("one_per_page", "一题一页", "每次展示一道题，适合集中作答与快速切换。"),
+    ALL_PAGED("all_paged", "纵向全部展示", "每页纵向展示最多 50 题，超过后分页，适合整卷检查后再交卷。");
+
+    companion object {
+        fun fromKey(key: String?): QuestionDisplayMode =
+            entries.firstOrNull { it.key.equals(key, ignoreCase = true) || it.name.equals(key, ignoreCase = true) }
+                ?: ONE_PER_PAGE
+    }
+}
+
 enum class ItemStatus(val key: String) {
     UNSEEN("unseen"),
     DRAFT("draft"),
@@ -95,6 +112,7 @@ data class SessionItem(
     val isCorrect: Boolean? = null,
     val elapsedMs: Long = 0L,
     val updatedAt: Long = 0L,
+    val appeared: Boolean = false,
 ) {
     val isProcessed: Boolean
         get() = status == ItemStatus.ANSWERED || status == ItemStatus.SKIPPED
@@ -103,7 +121,11 @@ data class SessionItem(
 }
 
 enum class ScopeKind(val label: String) {
+    DAILY("日常刷题"),
     EXAM("考试专项"),
+    SINGLE("单选练习"),
+    OBJECTIVE("客观题专项"),
+    SUBJECTIVE("主观题专项"),
     BOOK("整书练习"),
     UNIT("章节单元"),
     MODULE("同模块联刷"),
@@ -132,6 +154,15 @@ data class PracticeOptions(
     val endless: Boolean = false,
     val autoNextOnSelect: Boolean = false,
     val totalTimeMinutes: Int = 0,
+    val prioritizeUnseen: Boolean = true,
+    val boostWrongQuestions: Boolean = true,
+    val displayMode: QuestionDisplayMode = QuestionDisplayMode.ONE_PER_PAGE,
+    /**
+     * Empty means no exam-type restriction. A non-empty set keeps only questions whose
+     * multi-valued exam tags intersect this set. This is intentionally separate from
+     * [Question.examSource], which records the concrete school/year provenance.
+     */
+    val examTypeFilter: Set<ExamType> = emptySet(),
 )
 
 data class PracticePreset(
@@ -144,6 +175,7 @@ data class Book(
     val id: String,
     val title: String,
     val subtitle: String = "",
+    val bankType: String = "",
     val authors: List<String> = emptyList(),
     val publisher: String = "",
     val year: String = "",
@@ -160,11 +192,64 @@ data class Book(
     val category: String = "",
     val isbn: String = "",
     val updatedAt: String = "",
+    val edition: String = "",
+    val seriesId: String = "",
 ) {
     val authorsText: String get() = authors.joinToString(" / ")
     val editionLine: String
-        get() = listOf(publisher, year).filter { it.isNotBlank() }.joinToString(" · ")
+        get() = listOf(publisher, year, edition)
+            .filter { it.isNotBlank() }
+            .distinct()
+            .joinToString(" · ")
+    val seriesKey: String get() = seriesId.ifBlank { id }
 }
+
+fun cleanBookTitle(raw: String): String {
+    val suffixes = listOf(
+        "·标准题库",
+        "·测试题库",
+        "·AI题库",
+        "·AI 题库",
+        "·真题题库",
+        "·官方题库",
+    )
+    return suffixes.firstOrNull { raw.endsWith(it) }
+        ?.let { raw.removeSuffix(it).trim() }
+        ?: raw.trim()
+}
+
+fun cleanLegacyBankMentions(raw: String): String =
+    raw.replace("·标准题库", "")
+        .replace("·测试题库", "")
+        .replace("·AI题库", "")
+        .replace("·AI 题库", "")
+        .trim()
+
+fun normalizeBankType(rawType: String, bookId: String, title: String): String {
+    val normalized = rawType.trim().lowercase()
+    return when {
+        normalized in setOf("standard", "test", "ai", "mixed") -> normalized
+        bookId.endsWith("-standard") || title.contains("标准题库") -> "standard"
+        bookId.endsWith("-test") || title.contains("测试题库") -> "test"
+        bookId.endsWith("-ai") || title.contains("AI题库") || title.contains("AI 题库") -> "ai"
+        else -> ""
+    }
+}
+
+val Book.displayTitle: String
+    get() = cleanBookTitle(title)
+
+fun bankLabelFor(rawType: String, bookId: String, title: String): String =
+    when(normalizeBankType(rawType, bookId, title)) {
+        "standard" -> "标准题库"
+        "test" -> "测试题库"
+        "ai" -> "AI题库"
+        "mixed" -> "综合题库"
+        else -> ""
+    }
+
+val Book.bankLabel: String
+    get() = bankLabelFor(bankType, id, title)
 
 data class BookUnit(
     val bookId: String,
@@ -179,6 +264,14 @@ data class BookUnit(
 
 data class ArtModule(
     val id: String,
+    val title: String,
+    val description: String = "",
+    val order: Int = 0,
+)
+
+data class BookModule(
+    val bookId: String,
+    val moduleId: String,
     val title: String,
     val description: String = "",
     val order: Int = 0,
@@ -221,6 +314,33 @@ data class ExplanationPoint(
     val citations: List<Citation>,
 )
 
+data class KnowledgeDirectoryDetail(
+    val title: String,
+    val text: String,
+)
+
+data class KnowledgeDirectoryEntry(
+    val uid: String,
+    val bookId: String,
+    val id: String,
+    val sourceId: String = "",
+    val title: String,
+    val partId: String = "",
+    val partTitle: String = "",
+    val chapterIds: List<String> = emptyList(),
+    val chapterTitles: List<String> = emptyList(),
+    val sectionTitles: List<String> = emptyList(),
+    val level: String = "",
+    val summary: String = "",
+    val keyPoints: List<String> = emptyList(),
+    val commonConfusions: List<String> = emptyList(),
+    val evidenceBoundaries: String = "",
+    val details: List<KnowledgeDirectoryDetail> = emptyList(),
+    val atomCount: Int = 0,
+    val order: Int = 0,
+    val modules: List<String> = emptyList(),
+)
+
 data class QuestionImage(
     val src: String,
     val alt: String = "",
@@ -256,6 +376,8 @@ data class Question(
     val variant: String = "standard",
     val referenceAnswer: String = "",
     val scoringPoints: List<String> = emptyList(),
+    val sourceRef: String = "",
+    val examSource: String = "",
 ) {
     val allImages: List<QuestionImage>
         get() = listOfNotNull(image) + additionalImages
@@ -266,6 +388,17 @@ data class Question(
         return texts.joinToString("；").ifBlank { answer.joinToString("、") }
     }
 
+    fun isSelectionCorrect(selected: Set<String>): Boolean {
+        if (type != QuestionType.FILL_BLANK) return selected == answer
+        val input = normalizeFillText(selected.firstOrNull().orEmpty())
+        if (input.isBlank()) return false
+        val accepted = (listOf(referenceAnswer) + scoringPoints)
+            .map(::normalizeFillText)
+            .filter { it.isNotBlank() }
+            .toSet()
+        return input in accepted
+    }
+
     val effectiveDifficulty: Int
         get() = if (difficultyIndex > 0) difficultyIndex else when (difficulty) {
             1 -> 30
@@ -274,6 +407,14 @@ data class Question(
         }
 }
 
+private fun normalizeFillText(value: String): String {
+    val normalized = Normalizer.normalize(value, Normalizer.Form.NFKC)
+        .lowercase(Locale.ROOT)
+    return normalized.replace(fillNormalizationPattern, "")
+}
+
+private val fillNormalizationPattern = Regex("[\\s\\p{P}\\p{S}]+")
+
 data class QuestionProgress(
     val questionUid: String,
     val attempts: Int = 0,
@@ -281,10 +422,13 @@ data class QuestionProgress(
     val lastCorrect: Boolean? = null,
     val lastAnsweredAt: Long = 0L,
     val totalTimeMs: Long = 0L,
+    val appearanceIndex: Int = 100,
+    val mistakeIndex: Int = 0,
+    val unresolvedWrongCount: Int = 0,
 ) {
     val accuracy: Float get() = if (attempts == 0) 0f else correctCount.toFloat() / attempts
     val isWrong: Boolean get() = lastCorrect == false
-    val isMastered: Boolean get() = lastCorrect == true && correctCount >= 2
+    val isMastered: Boolean get() = attempts > 0 && accuracy >= 0.85f && lastCorrect == true
 }
 
 data class Attempt(
@@ -316,6 +460,9 @@ data class PracticeSession(
     val poolUids: List<String> = emptyList(),
     val autoNextOnSelect: Boolean = false,
     val totalTimeMinutes: Int = 0,
+    val prioritizeUnseen: Boolean = true,
+    val boostWrongQuestions: Boolean = true,
+    val displayMode: QuestionDisplayMode = QuestionDisplayMode.ONE_PER_PAGE,
 ) {
     val answeredCount: Int get() = currentIndex.coerceAtMost(questionUids.size)
     val accuracy: Float get() = if (total == 0) 0f else correctCount.toFloat() / total
@@ -332,6 +479,7 @@ data class BankData(
     val units: List<BookUnit> = emptyList(),
     val modules: List<ArtModule> = emptyList(),
     val knowledgePoints: List<KnowledgePoint> = emptyList(),
+    val knowledgeDirectory: List<KnowledgeDirectoryEntry> = emptyList(),
     val questions: List<Question> = emptyList(),
     val progress: Map<String, QuestionProgress> = emptyMap(),
     val favorites: Set<String> = emptySet(),
@@ -339,51 +487,201 @@ data class BankData(
     val attempts: List<Attempt> = emptyList(),
     val sessions: List<PracticeSession> = emptyList(),
     val sessionItems: List<SessionItem> = emptyList(),
+    val bookModules: List<BookModule> = emptyList(),
 ) {
+    private val booksById by lazy { books.associateBy(Book::id) }
+    private val modulesById by lazy { modules.associateBy(ArtModule::id) }
+    private val unitsByBook by lazy {
+        units.groupBy(BookUnit::bookId).mapValues { (_, values) ->
+            values.sortedBy(BookUnit::order)
+        }
+    }
+    private val unitByBookAndId by lazy {
+        units.associateBy { it.bookId to it.id }
+    }
+    private val bookModulesByBook by lazy {
+        bookModules.groupBy(BookModule::bookId).mapValues { (_, values) ->
+            values.sortedWith(compareBy(BookModule::order, BookModule::moduleId))
+        }
+    }
+    private val bookModuleByKey by lazy {
+        bookModules.associateBy { it.bookId to it.moduleId }
+    }
+    private val knowledgePointsByBook by lazy { knowledgePoints.groupBy(KnowledgePoint::bookId) }
+    private val knowledgePointByKey by lazy {
+        knowledgePoints.associateBy { it.bookId to it.id }
+    }
+    private val knowledgeDirectoryByBook by lazy {
+        knowledgeDirectory.groupBy(KnowledgeDirectoryEntry::bookId).mapValues { (_, values) ->
+            values.sortedBy(KnowledgeDirectoryEntry::order)
+        }
+    }
+    private val questionsByBook by lazy { questions.groupBy(Question::bookId) }
+    private val questionsByUnit by lazy {
+        questions.groupBy { it.bookId to it.unitId }
+    }
+    private val questionsByType by lazy { questions.groupBy(Question::type) }
+    private val questionsByExam by lazy {
+        val grouped = ExamType.entries.associateWith { mutableListOf<Question>() }
+        questions.forEach { question ->
+            question.examTypes.forEach { exam -> grouped[exam]?.add(question) }
+        }
+        grouped.mapValues { (_, values) -> values.toList() }
+    }
+    private val questionsByModule by lazy {
+        val grouped = mutableMapOf<String, MutableList<Question>>()
+        questions.forEach { question ->
+            question.modules.forEach { moduleId -> grouped.getOrPut(moduleId) { mutableListOf() } += question }
+        }
+        grouped.mapValues { (_, values) -> values.toList() }
+    }
+    private val questionsByBookModule by lazy {
+        val grouped = mutableMapOf<Pair<String, String>, MutableList<Question>>()
+        questions.forEach { question ->
+            question.modules.forEach { moduleId ->
+                grouped.getOrPut(question.bookId to moduleId) { mutableListOf() } += question
+            }
+        }
+        grouped.mapValues { (_, values) -> values.toList() }
+    }
+    private val moduleIdsByBook by lazy {
+        books.associate { book ->
+            val ordered = linkedSetOf<String>()
+            bookModulesByBook[book.id].orEmpty().forEach { ordered += it.moduleId }
+            unitsByBook[book.id].orEmpty().forEach { ordered += it.modules }
+            knowledgePointsByBook[book.id].orEmpty().forEach { ordered += it.modules }
+            knowledgeDirectoryByBook[book.id].orEmpty().forEach { ordered += it.modules }
+            questionsByBook[book.id].orEmpty().forEach { ordered += it.modules }
+            book.id to ordered.toList()
+        }
+    }
+    private val booksByModule by lazy {
+        val grouped = mutableMapOf<String, MutableList<Book>>()
+        moduleIdsByBook.forEach { (bookId, moduleIds) ->
+            val book = booksById[bookId] ?: return@forEach
+            moduleIds.forEach { moduleId -> grouped.getOrPut(moduleId) { mutableListOf() } += book }
+        }
+        grouped
+    }
+    private val knowledgeDirectoryByModule by lazy {
+        val grouped = mutableMapOf<String, MutableList<KnowledgeDirectoryEntry>>()
+        knowledgeDirectory.forEach { entry ->
+            entry.modules.forEach { moduleId ->
+                grouped.getOrPut(moduleId) { mutableListOf() } += entry
+            }
+        }
+        grouped
+    }
+    private val knowledgePointsByModule by lazy {
+        val grouped = mutableMapOf<String, MutableList<KnowledgePoint>>()
+        knowledgePoints.forEach { point ->
+            point.modules.forEach { moduleId ->
+                grouped.getOrPut(moduleId) { mutableListOf() } += point
+            }
+        }
+        grouped
+    }
+    private val sessionItemsBySession by lazy {
+        sessionItems.groupBy(SessionItem::sessionId).mapValues { (_, values) ->
+            values.sortedBy(SessionItem::index)
+        }
+    }
+    private val sessionItemByKey by lazy {
+        sessionItems.associateBy { it.sessionId to it.index }
+    }
+    private val questionsByUid by lazy { questions.associateBy(Question::uid) }
+
     val activeSession: PracticeSession?
         get() = sessions.firstOrNull { it.status == PracticeSession.STATUS_ACTIVE }
 
-    fun bookById(id: String): Book? = books.firstOrNull { it.id == id }
+    fun bookById(id: String): Book? = booksById[id]
     fun unitById(bookId: String, unitId: String): BookUnit? =
-        units.firstOrNull { it.bookId == bookId && it.id == unitId }
+        unitByBookAndId[bookId to unitId]
 
     fun unitsOfBook(bookId: String): List<BookUnit> =
-        units.filter { it.bookId == bookId }.sortedBy { it.order }
+        unitsByBook[bookId].orEmpty()
 
     fun questionsOfBook(bookId: String): List<Question> =
-        questions.filter { it.bookId == bookId }
+        questionsByBook[bookId].orEmpty()
 
     fun questionsOfUnit(bookId: String, unitId: String): List<Question> =
-        questions.filter { it.bookId == bookId && it.unitId == unitId }
+        questionsByUnit[bookId to unitId].orEmpty()
+
+    fun questionsOfType(type: QuestionType): List<Question> =
+        questionsByType[type].orEmpty()
+
+    fun questionCountOfType(type: QuestionType): Int =
+        questionsByType[type]?.size ?: 0
+
+    fun questionsOfExam(exam: ExamType): List<Question> =
+        questionsByExam[exam].orEmpty()
 
     fun questionsOfModule(moduleId: String): List<Question> =
-        questions.filter { moduleId in it.modules }
+        questionsByModule[moduleId].orEmpty()
 
-    fun moduleById(id: String): ArtModule? = modules.firstOrNull { it.id == id }
+    fun moduleById(id: String): ArtModule? = modulesById[id]
 
     fun moduleTitle(id: String): String = moduleById(id)?.title ?: id
 
+    fun bookModulesOfBook(bookId: String): List<BookModule> =
+        bookModulesByBook[bookId].orEmpty()
+
+    fun bookModule(bookId: String, moduleId: String): BookModule? =
+        bookModuleByKey[bookId to moduleId]
+
+    fun moduleIdsOfBook(bookId: String): List<String> = moduleIdsByBook[bookId].orEmpty()
+
+    fun questionsOfBookModule(bookId: String, moduleId: String): List<Question> =
+        questionsByBookModule[bookId to moduleId].orEmpty()
+
+    fun booksForModule(moduleId: String): List<Book> =
+        booksByModule[moduleId].orEmpty()
+
+    fun moduleSeriesKeys(moduleId: String): Set<String> =
+        booksForModule(moduleId).map { it.seriesKey }.toSet()
+
+    fun knowledgeTopicsOfModule(moduleId: String): List<KnowledgeDirectoryEntry> {
+        val explicit = knowledgeDirectoryByModule[moduleId].orEmpty()
+        if (explicit.isNotEmpty()) return explicit
+        return knowledgeDirectory.filter { entry ->
+            entry.chapterIds.any { chapterId ->
+                unitByBookAndId[entry.bookId to chapterId]?.modules?.contains(moduleId) == true
+            }
+        }
+    }
+
+    fun knowledgeOverviewCountOfModule(moduleId: String): Int =
+        knowledgeTopicsOfModule(moduleId).size.takeIf { it > 0 }
+            ?: (knowledgePointsByModule[moduleId]?.size ?: 0)
+
     fun knowledgePointByLocalId(bookId: String, localId: String): KnowledgePoint? =
-        knowledgePoints.firstOrNull { it.bookId == bookId && it.id == localId }
+        knowledgePointByKey[bookId to localId]
 
     fun knowledgePointsOfBook(bookId: String): List<KnowledgePoint> =
-        knowledgePoints.filter { it.bookId == bookId }
+        knowledgePointsByBook[bookId].orEmpty()
+
+    fun knowledgeDirectoryOfBook(bookId: String): List<KnowledgeDirectoryEntry> =
+        knowledgeDirectoryByBook[bookId].orEmpty()
+
+    fun knowledgeOverviewCount(bookId: String): Int =
+        knowledgeDirectoryOfBook(bookId).size.takeIf { it > 0 }
+            ?: knowledgePointsOfBook(bookId).size
 
     fun itemsOfSession(sessionId: String): List<SessionItem> =
-        sessionItems.filter { it.sessionId == sessionId }.sortedBy { it.index }
+        sessionItemsBySession[sessionId].orEmpty()
 
     fun itemOf(sessionId: String, index: Int): SessionItem? =
-        sessionItems.firstOrNull { it.sessionId == sessionId && it.index == index }
+        sessionItemByKey[sessionId to index]
 
     fun sessionProcessedCount(sessionId: String): Int =
-        sessionItems.count { it.sessionId == sessionId && it.isProcessed }
+        itemsOfSession(sessionId).count { it.isProcessed }
 
     fun sessionDraftOrAnsweredCount(sessionId: String): Int =
-        sessionItems.count {
-            it.sessionId == sessionId && (it.status == ItemStatus.ANSWERED || (it.status == ItemStatus.DRAFT && it.selected.isNotEmpty()))
+        itemsOfSession(sessionId).count {
+            it.status == ItemStatus.ANSWERED || (it.status == ItemStatus.DRAFT && it.selected.isNotEmpty())
         }
 
-    fun questionByUid(uid: String): Question? = questions.firstOrNull { it.uid == uid }
+    fun questionByUid(uid: String): Question? = questionsByUid[uid]
 }
 
 data class ImportedBookSummary(
@@ -396,6 +694,7 @@ data class ImportedBookSummary(
 data class UserSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val accentKey: String = "blue",
+    val customAccentHex: Int = 0x0088FF,
     val dailyGoal: Int = 20,
     val autoNext: Boolean = false,
     val shuffleOptions: Boolean = true,
@@ -403,7 +702,7 @@ data class UserSettings(
     val practiceFontScale: Float = 1f,
     val timerSeconds: Int = 0,
     val defaultAnswerMode: AnswerMode = AnswerMode.DEFERRED,
-    val githubToken: String = "",
+    val githubBookRepos: List<String> = emptyList(),
     val dailyKnowledgeBookIds: Set<String> = emptySet(),
     val practicePresets: Map<String, PracticePreset> = emptyMap(),
     val historyLimit: Int = 20,
@@ -424,10 +723,18 @@ enum class AccentChoice(val key: String, val label: String) {
     ORANGE("orange", "暖阳橙"),
     PURPLE("purple", "鸢尾紫"),
     GREEN("green", "松石绿"),
-    RED("red", "朱砂红");
+    RED("red", "朱砂红"),
+    CUSTOM("custom", "自定义");
+
+    val isCustom: Boolean get() = this == CUSTOM
 
     companion object {
-        fun fromKey(key: String?): AccentChoice = entries.firstOrNull { it.key == key } ?: BLUE
+        val presets: List<AccentChoice> get() = entries.filterNot { it.isCustom }
+
+        fun fromKey(key: String?): AccentChoice = when {
+            key?.startsWith("custom:") == true || key == CUSTOM.key -> CUSTOM
+            else -> presets.firstOrNull { it.key == key } ?: BLUE
+        }
     }
 }
 

@@ -31,14 +31,17 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FactCheck
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.RadioButtonChecked
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Search
@@ -64,7 +67,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -74,8 +76,12 @@ import com.arthistoryquiz.app.data.model.ExamType
 import com.arthistoryquiz.app.data.model.PracticeOptions
 import com.arthistoryquiz.app.data.model.PracticeScope
 import com.arthistoryquiz.app.data.model.Question
+import com.arthistoryquiz.app.data.model.QuestionType
 import com.arthistoryquiz.app.data.model.ScopeKind
 import com.arthistoryquiz.app.data.model.UserSettings
+import com.arthistoryquiz.app.data.model.bankLabel
+import com.arthistoryquiz.app.data.model.displayTitle
+import com.arthistoryquiz.app.domain.DailyPracticePolicy
 import com.arthistoryquiz.app.ui.components.ArtButton
 import com.arthistoryquiz.app.ui.components.ArtButtonStyle
 import com.arthistoryquiz.app.ui.components.ArtBottomSheet
@@ -94,6 +100,7 @@ import com.arthistoryquiz.app.ui.components.PillTag
 import com.arthistoryquiz.app.ui.components.PracticeSetupSheet
 import com.arthistoryquiz.app.ui.components.QuestionDetailSheet
 import com.arthistoryquiz.app.ui.components.SegmentedControl
+import com.arthistoryquiz.app.ui.components.SectionHeader
 import com.arthistoryquiz.app.ui.components.SheetHeader
 import com.arthistoryquiz.app.ui.components.categoryTone
 import com.arthistoryquiz.app.ui.components.navigationBarBottomPadding
@@ -106,6 +113,7 @@ import com.arthistoryquiz.app.ui.theme.ArtType
 import com.arthistoryquiz.app.ui.theme.ButtonSize
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.roundToInt
+import java.time.LocalDate
 
 @Composable
 fun LibraryScreen(
@@ -122,6 +130,10 @@ fun LibraryScreen(
     onMessage: (String) -> Unit,
 ) {
     val colors = ArtTheme.colors
+    val today = LocalDate.now()
+    val dailyCompletedToday = remember(data.sessions, today) {
+        DailyPracticePolicy.isCompletedToday(data.sessions, today)
+    }
     var query by rememberSaveable { mutableStateOf("") }
     var showSearchSheet by rememberSaveable { mutableStateOf(false) }
     var setupScope by remember { mutableStateOf<PracticeScope?>(null) }
@@ -143,11 +155,7 @@ fun LibraryScreen(
             headerTarget = null
         }
     }
-    val pagerSelectionPosition = if (headerTarget == null) {
-        (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 2f)
-    } else null
-    val headerBottom = statusBarTopPadding() + lerp(68.dp, 52.dp, headerState.progress)
-    val contentTopInset = headerBottom + 2.dp
+    val contentTopInset = statusBarTopPadding() + 70.dp
     val bottomPad = navigationBarBottomPadding() + 104.dp
     val searchResults = remember(data.questions, data.knowledgePoints, trimmedQuery) {
         if (trimmedQuery.isEmpty()) emptyList() else {
@@ -177,6 +185,16 @@ fun LibraryScreen(
                             contentPadding = pagePadding,
                             onOpenSetup = { setupScope = it },
                             onOpenCustomPractice = onOpenCustomPractice,
+                            dailyCount = settings.dailyGoal,
+                            dailyCompletedToday = dailyCompletedToday,
+                            onStartDaily = {
+                                onStartPractice(
+                                    DailyPracticePolicy.scope(),
+                                    settings.dailyGoal,
+                                    true,
+                                    DailyPracticePolicy.options(),
+                                )
+                            },
                         )
                         1 -> BooksTab(
                             data = data,
@@ -188,24 +206,27 @@ fun LibraryScreen(
                             data = data,
                             contentPadding = pagePadding,
                             onOpenSetup = { setupScope = it },
+                            onBlockedMessage = onMessage,
                         )
                     }
                 }
             }
             CollapsingHeader(
                 title = "题库",
-                progress = headerState.progress,
+                progress = { headerState.progress },
                 hazeState = hazeState,
                 compactContent = {
                     SegmentedControl(
-                        items = listOf("考试", "书目", "模块"),
+                        items = listOf("形式", "书目", "模块"),
                         selectedIndex = safeSelectedTab,
                         onSelect = {
                             headerTarget = it
                             onSelectTab(it)
                         },
                         compact = true,
-                        selectionPosition = pagerSelectionPosition,
+                        selectionPosition = if (headerTarget == null) {
+                            { (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 2f) }
+                        } else null,
                     )
                 },
                 compactContentWidth = 148.dp,
@@ -264,7 +285,7 @@ fun LibraryScreen(
     }
 
     detailUid?.let { uid ->
-        val question = data.questions.firstOrNull { it.uid == uid }
+        val question = data.questionByUid(uid)
         if (question != null) {
             QuestionDetailSheet(
                 question = question,
@@ -348,6 +369,9 @@ private fun ExamTab(
     contentPadding: PaddingValues,
     onOpenSetup: (PracticeScope) -> Unit,
     onOpenCustomPractice: () -> Unit,
+    dailyCount: Int,
+    dailyCompletedToday: Boolean,
+    onStartDaily: () -> Unit,
 ) {
     val colors = ArtTheme.colors
     LazyColumn(
@@ -416,12 +440,113 @@ private fun ExamTab(
                 }
             }
         }
+        item {
+            val singleCount = data.questionCountOfType(QuestionType.SINGLE)
+            GlassCard(
+                onClick = {
+                    onOpenSetup(
+                        PracticeScope(
+                            kind = ScopeKind.SINGLE,
+                            title = "单选练习",
+                            subtitle = "只做单选题 · 共 $singleCount 题",
+                        ),
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+                elevation = 10.dp,
+                padding = PaddingValues(15.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconTile(color = colors.accent, size = 44.dp, shape = RoundedCornerShape(14.dp)) {
+                        Icon(Icons.Rounded.RadioButtonChecked, contentDescription = null, tint = colors.accent, modifier = Modifier.size(22.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("单选练习", style = ArtType.Headline, color = colors.labelPrimary)
+                        Spacer(Modifier.height(3.dp))
+                        Text("只做全部书目中的单选题，不含其他题型", style = ArtType.Footnote, color = colors.labelSecondary)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    PillTag(text = "$singleCount 题", color = colors.accent)
+                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colors.labelTertiary, modifier = Modifier.size(19.dp))
+                }
+            }
+        }
+        item {
+            val objectiveCount = QuestionType.entries
+                .filter(QuestionType::isObjective)
+                .sumOf(data::questionCountOfType)
+            GlassCard(
+                onClick = {
+                    onOpenSetup(
+                        PracticeScope(
+                            kind = ScopeKind.OBJECTIVE,
+                            title = "客观题专项",
+                            subtitle = "单选、多选、判断、填空 · 共 $objectiveCount 题",
+                        ),
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+                elevation = 10.dp,
+                padding = PaddingValues(15.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconTile(color = colors.green, size = 44.dp, shape = RoundedCornerShape(14.dp)) {
+                        Icon(Icons.AutoMirrored.Rounded.FactCheck, contentDescription = null, tint = colors.green, modifier = Modifier.size(22.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("客观题专项", style = ArtType.Headline, color = colors.labelPrimary)
+                        Spacer(Modifier.height(3.dp))
+                        Text("单选、多选、判断与填空，集中巩固细节考点", style = ArtType.Footnote, color = colors.labelSecondary)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    PillTag(text = "$objectiveCount 题", color = colors.green)
+                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colors.labelTertiary, modifier = Modifier.size(19.dp))
+                }
+            }
+        }
+        item {
+            val subjectiveCount = QuestionType.entries
+                .filterNot(QuestionType::isObjective)
+                .sumOf(data::questionCountOfType)
+            GlassCard(
+                onClick = {
+                    onOpenSetup(
+                        PracticeScope(
+                            kind = ScopeKind.SUBJECTIVE,
+                            title = "主观题专项",
+                            subtitle = "名词解释、简答、论述 · 共 $subjectiveCount 题",
+                        ),
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+                elevation = 10.dp,
+                padding = PaddingValues(15.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconTile(color = colors.purple, size = 44.dp, shape = RoundedCornerShape(14.dp)) {
+                        Icon(Icons.Rounded.School, contentDescription = null, tint = colors.purple, modifier = Modifier.size(22.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("主观题专项", style = ArtType.Headline, color = colors.labelPrimary)
+                        Spacer(Modifier.height(3.dp))
+                        Text("名词解释、简答与论述，系统训练组织与表达", style = ArtType.Footnote, color = colors.labelSecondary)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    PillTag(text = "$subjectiveCount 题", color = colors.purple)
+                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colors.labelTertiary, modifier = Modifier.size(19.dp))
+                }
+            }
+        }
         items(ExamType.entries) { exam ->
-            val count = data.questions.count { exam in it.examTypes }
-            val uids = data.questions.filter { exam in it.examTypes }.map { it.uid }
-            val answered = uids.count { data.progress[it]?.attempts ?: 0 > 0 }
-            val attempts = uids.sumOf { data.progress[it]?.attempts ?: 0 }
-            val correct = uids.sumOf { data.progress[it]?.correctCount ?: 0 }
+            val isDaily = exam == ExamType.DAILY
+            val examQuestions = if (isDaily) data.questionsOfType(QuestionType.SINGLE) else data.questionsOfExam(exam)
+            val count = examQuestions.size
+            val answered = examQuestions.count { data.progress[it.uid]?.attempts ?: 0 > 0 }
+            val attempts = examQuestions.sumOf { data.progress[it.uid]?.attempts ?: 0 }
+            val correct = examQuestions.sumOf { data.progress[it.uid]?.correctCount ?: 0 }
             val accuracy = if (attempts == 0) null else (correct * 100f / attempts).roundToInt()
             val tone = when (exam) {
                 ExamType.DAILY -> colors.accent
@@ -436,18 +561,20 @@ private fun ExamTab(
                 ExamType.TEACHER_RECRUITMENT -> Icons.Rounded.Work
             }
             GlassCard(
-                onClick = if (exam.isOpen) {
-                    {
+                onClick = when {
+                    isDaily -> ({ onStartDaily() })
+                    exam.isOpen -> ({
                         onOpenSetup(
                             PracticeScope(
-                            kind = ScopeKind.EXAM,
-                            id = exam.key,
-                            title = exam.label,
-                            subtitle = "${exam.shortLabel}专项 · 共 $count 题",
+                                kind = ScopeKind.EXAM,
+                                id = exam.key,
+                                title = exam.label,
+                                subtitle = "${exam.shortLabel}专项 · 共 $count 题",
                             ),
                         )
-                    }
-                } else null,
+                    })
+                    else -> null
+                },
                 modifier = Modifier.fillMaxWidth(),
                 shape = ArtShapes.card,
                 elevation = 10.dp,
@@ -462,17 +589,53 @@ private fun ExamTab(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(exam.label, style = ArtType.Headline, color = colors.labelPrimary)
                             Spacer(Modifier.width(8.dp))
-                            PillTag(text = if (exam.isOpen) "$count 题" else "暂未开放", color = if (exam.isOpen) tone else colors.labelSecondary)
+                            PillTag(
+                                text = when {
+                                    isDaily && dailyCompletedToday -> "今日已完成"
+                                    isDaily -> "$dailyCount 题"
+                                    exam.isOpen -> "$count 题"
+                                    else -> "暂未开放"
+                                },
+                                color = when {
+                                    isDaily && dailyCompletedToday -> colors.green
+                                    exam.isOpen -> tone
+                                    else -> colors.labelSecondary
+                                },
+                            )
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            if (exam.isOpen) exam.description else "该考试专项暂未开放，当前仅开放日常刷题和考研。",
+                            when {
+                                isDaily -> "全部书目随机抽取单选题，固定题量，不提供其他设置。"
+                                exam.isOpen -> exam.description
+                                else -> "该考试专项暂未开放，当前仅开放日常刷题和考研。"
+                            },
                             style = ArtType.Footnote,
                             color = colors.labelSecondary,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (exam.isOpen) {
+                        if (isDaily) {
+                            Spacer(Modifier.height(8.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = if (dailyCompletedToday) Icons.Rounded.CheckCircle else Icons.Rounded.LocalFireDepartment,
+                                    contentDescription = null,
+                                    tint = if (dailyCompletedToday) colors.green else tone,
+                                    modifier = Modifier.size(17.dp),
+                                )
+                                Spacer(Modifier.width(7.dp))
+                                Text(
+                                    text = if (dailyCompletedToday) {
+                                        "今日已完成，点击可继续开启新的一轮"
+                                    } else {
+                                        "本次 $dailyCount 题 · 全部书目随机单选"
+                                    },
+                                    style = ArtType.Caption1Medium,
+                                    color = if (dailyCompletedToday) colors.green else colors.labelSecondary,
+                                )
+                            }
+                        } else if (exam.isOpen) {
                             Spacer(Modifier.height(8.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 LinearProgressBar(
@@ -556,6 +719,7 @@ private fun BooksTab(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BookCard(
     book: Book,
@@ -565,7 +729,8 @@ private fun BookCard(
     val colors = ArtTheme.colors
     val qs = data.questionsOfBook(book.id)
     val units = data.unitsOfBook(book.id)
-    val kpCount = data.knowledgePoints.count { it.bookId == book.id }
+    val kpCount = data.knowledgeOverviewCount(book.id)
+    val kpLabel = if (data.knowledgeDirectoryOfBook(book.id).isNotEmpty()) "知识主题" else "知识点"
     val answered = qs.count { data.progress[it.uid]?.attempts ?: 0 > 0 }
     val attempts = qs.sumOf { data.progress[it.uid]?.attempts ?: 0 }
     val correct = qs.sumOf { data.progress[it.uid]?.correctCount ?: 0 }
@@ -585,20 +750,27 @@ private fun BookCard(
             )
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = book.title,
-                        style = ArtType.Title3,
-                        color = colors.labelPrimary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    PillTag(
-                        text = if (book.isDefault) "默认" else if (book.source == "github") "GitHub" else "导入",
-                        color = if (book.isDefault) colors.accent else colors.purple,
-                    )
+                Text(
+                    text = book.displayTitle,
+                    style = ArtType.Title3,
+                    color = colors.labelPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (book.bankLabel.isNotBlank() || book.isDefault || book.source != "builtin") {
+                    Spacer(Modifier.height(5.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (book.bankLabel.isNotBlank()) {
+                            PillTag(text = book.bankLabel, color = colors.indigo)
+                        }
+                        PillTag(
+                            text = if (book.isDefault) "默认" else if (book.source == "github") "GitHub" else "导入",
+                            color = if (book.isDefault) colors.accent else colors.purple,
+                        )
+                    }
                 }
                 if (book.subtitle.isNotBlank()) {
                     Spacer(Modifier.height(1.dp))
@@ -608,7 +780,7 @@ private fun BookCard(
                 Text(book.authorsText, style = ArtType.Footnote, color = colors.labelSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    listOf("${units.size} 个章节", "${qs.size} 道题", "${kpCount} 个知识点").joinToString(" · "),
+                    listOf("${units.size} 个章节", "${qs.size} 道题", "$kpCount 个$kpLabel").joinToString(" · "),
                     style = ArtType.Caption1,
                     color = colors.labelTertiary,
                 )
@@ -633,6 +805,8 @@ private data class ModuleSummary(
     val module: com.arthistoryquiz.app.data.model.ArtModule,
     val questionCount: Int,
     val bookCount: Int,
+    val seriesCount: Int,
+    val topicCount: Int,
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -641,29 +815,34 @@ private fun ModulesTab(
     data: BankData,
     contentPadding: PaddingValues,
     onOpenSetup: (PracticeScope) -> Unit,
+    onBlockedMessage: (String) -> Unit,
 ) {
     val colors = ArtTheme.colors
-    var moduleScope by rememberSaveable { mutableStateOf(0) }
-    val modules = remember(data.modules, data.questions) {
+    val modules = remember(data.modules, data.bookModules, data.books, data.questions, data.knowledgeDirectory, data.knowledgePoints, data.units) {
         val declared = data.modules.associateBy { it.id }
-        val usedIds = data.questions.flatMap { it.modules }.distinct()
-        usedIds.map { id ->
+        val moduleIds = linkedSetOf<String>()
+        data.bookModules.forEach { moduleIds += it.moduleId }
+        data.modules.forEach { moduleIds += it.id }
+        data.questions.forEach { moduleIds += it.modules }
+        moduleIds.mapNotNull { id ->
+            val books = data.booksForModule(id)
+            if (books.isEmpty()) return@mapNotNull null
             val module = declared[id] ?: com.arthistoryquiz.app.data.model.ArtModule(id = id, title = id)
-            val qs = data.questions.filter { id in it.modules }
-            ModuleSummary(module = module, questionCount = qs.size, bookCount = qs.map { it.bookId }.distinct().size)
+            ModuleSummary(
+                module = module,
+                questionCount = data.questionsOfModule(id).size,
+                bookCount = books.size,
+                seriesCount = books.map { it.seriesKey }.distinct().size,
+                topicCount = data.knowledgeOverviewCountOfModule(id),
+            )
         }.sortedWith(
-            compareByDescending<ModuleSummary> { it.bookCount }
+            compareByDescending<ModuleSummary> { it.seriesCount }
                 .thenByDescending { it.questionCount }
                 .thenBy { it.module.title },
         )
     }
-    val visibleModules = modules.filter {
-        when (moduleScope) {
-            1 -> it.bookCount >= 2
-            2 -> it.bookCount == 1
-            else -> true
-        }
-    }
+    val multiBookModules = modules.filter { it.seriesCount >= 2 }
+    val singleBookModules = modules.filter { it.seriesCount == 1 }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding,
@@ -671,26 +850,17 @@ private fun ModulesTab(
     ) {
         item {
             GlassCard(modifier = Modifier.fillMaxWidth(), elevation = 8.dp, padding = PaddingValues(14.dp)) {
-                Text("模块筛选条件", style = ArtType.Caption1Medium, color = colors.labelSecondary)
-                Spacer(Modifier.height(7.dp))
-                SegmentedControl(
-                    items = listOf("全部模块", "多书联刷", "单书模块"),
-                    selectedIndex = moduleScope,
-                    onSelect = { moduleScope = it },
-                )
-                Spacer(Modifier.height(6.dp))
-                Text("当前筛选：${listOf("全部模块", "仅多书模块", "仅单书模块")[moduleScope]} · ${visibleModules.size} 个", style = ArtType.Caption1, color = colors.labelSecondary)
+                Text("按教材组织模块", style = ArtType.Headline, color = colors.labelPrimary)
+                Spacer(Modifier.height(4.dp))
+                Text("多书模块用于横向对比联刷；单书模块保留所属教材与题库层级，便于按书查看。", style = ArtType.Footnote, color = colors.labelSecondary)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillTag(text = "多书联刷 ${multiBookModules.size}", color = colors.purple)
+                    PillTag(text = "单书模块 ${singleBookModules.size}", color = colors.accent)
+                }
             }
         }
-        item {
-            Text(
-                "同一知识模块跨书联刷：把不同教材对同一主题的题目放在一起，检验知识迁移与多书互证。",
-                style = ArtType.Footnote,
-                color = colors.labelSecondary,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-            )
-        }
-        if (visibleModules.isEmpty()) {
+        if (modules.isEmpty()) {
             item {
                 EmptyState(
                     icon = Icons.Rounded.Layers,
@@ -699,73 +869,141 @@ private fun ModulesTab(
                 )
             }
         } else {
-            items(visibleModules, key = { it.module.id }) { summary ->
-                val module = summary.module
-                val qs = data.questionsOfModule(module.id)
-                val bookIds = qs.map { it.bookId }.distinct()
-                val bookTitles = bookIds.mapNotNull { data.bookById(it)?.title }
-                val tone = categoryTone(module.id)
-                GlassCard(
-                    onClick = {
-                        onOpenSetup(
-                            PracticeScope(
-                                kind = ScopeKind.MODULE,
-                                id = module.id,
-                                title = module.title,
-                                subtitle = "同模块联刷 · 覆盖 ${bookIds.size} 本书 · ${qs.size} 题",
-                            ),
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = ArtShapes.card,
-                    elevation = 10.dp,
-                    padding = PaddingValues(15.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.Top) {
-                        IconTile(color = tone.main, size = 44.dp, shape = RoundedCornerShape(14.dp)) {
-                            Icon(Icons.Rounded.Layers, contentDescription = null, tint = tone.main, modifier = Modifier.size(22.dp))
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = module.title,
-                                    style = ArtType.Headline,
-                                    color = colors.labelPrimary,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                if (bookIds.size >= 2) {
-                                    Spacer(Modifier.width(6.dp))
-                                    PillTag(text = "多书联刷", color = colors.purple)
-                                }
-                            }
-                            if (module.description.isNotBlank()) {
-                                Spacer(Modifier.height(4.dp))
-                                Text(module.description, style = ArtType.Footnote, color = colors.labelSecondary, maxLines = 2)
-                            }
-                            Spacer(Modifier.height(9.dp))
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                bookTitles.take(3).forEach { title ->
-                                    PillTag(text = "《$title》", color = tone.main)
-                                }
-                                if (bookTitles.size > 3) PillTag(text = "+${bookTitles.size - 3}", color = colors.labelSecondary)
-                            }
-                            Spacer(Modifier.height(9.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    "覆盖 ${bookIds.size} 本书 · ${qs.size} 道题",
-                                    style = ArtType.Caption1,
-                                    color = colors.labelSecondary,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Text(if (bookIds.size >= 2) "开始联刷" else "开始练习", style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.SemiBold), color = tone.main)
-                                Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = tone.main, modifier = Modifier.size(16.dp))
-                            }
-                        }
+            if (multiBookModules.isNotEmpty()) {
+                item {
+                    SectionHeader(title = "多书联刷", subtitle = "同一模块跨教材对比，${multiBookModules.size} 个")
+                }
+                items(multiBookModules, key = { "multi-${it.module.id}" }) { summary ->
+                    ModuleHierarchyCard(
+                        summary = summary,
+                        data = data,
+                        onOpenSetup = onOpenSetup,
+                        onBlockedMessage = onBlockedMessage,
+                    )
+                }
+            }
+            if (singleBookModules.isNotEmpty()) {
+                item {
+                    SectionHeader(title = "单书模块", subtitle = "按教材归属查看，${singleBookModules.size} 个")
+                }
+                items(singleBookModules, key = { "single-${it.module.id}" }) { summary ->
+                    ModuleHierarchyCard(
+                        summary = summary,
+                        data = data,
+                        onOpenSetup = onOpenSetup,
+                        onBlockedMessage = onBlockedMessage,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ModuleHierarchyCard(
+    summary: ModuleSummary,
+    data: BankData,
+    onOpenSetup: (PracticeScope) -> Unit,
+    onBlockedMessage: (String) -> Unit,
+) {
+    val colors = ArtTheme.colors
+    val module = summary.module
+    val books = data.booksForModule(module.id)
+    val tone = categoryTone(module.id)
+    val seriesGroups = books.groupBy { it.seriesKey }.values.toList()
+    val singleBookLine = if (summary.seriesCount == 1 && seriesGroups.isNotEmpty()) {
+        val group = seriesGroups.first()
+        val bankNames = group.mapNotNull { it.bankLabel.takeIf(String::isNotBlank) }.distinct()
+        listOf("《${group.first().displayTitle}》", bankNames.joinToString(" / ").takeIf { it.isNotBlank() }.orEmpty())
+            .filter { it.isNotBlank() }
+            .joinToString(" · ")
+    } else ""
+    val coverage = buildList {
+        add("${summary.seriesCount} 套教材")
+        if (summary.bookCount > summary.seriesCount) add("${summary.bookCount} 个题库")
+        add("${summary.questionCount} 道题")
+        if (summary.topicCount > 0) add("${summary.topicCount} 个知识主题")
+    }.joinToString(" · ")
+    GlassCard(
+        onClick = {
+            if (summary.questionCount > 0) {
+                onOpenSetup(
+                    PracticeScope(
+                        kind = ScopeKind.MODULE,
+                        id = module.id,
+                        title = module.title,
+                        subtitle = if (singleBookLine.isNotBlank()) "$singleBookLine · $coverage" else "同模块联刷 · $coverage",
+                    ),
+                )
+            } else {
+                onBlockedMessage("该模块暂无题目")
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+        shape = ArtShapes.card,
+        elevation = 10.dp,
+        padding = PaddingValues(15.dp),
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            IconTile(color = tone.main, size = 44.dp, shape = RoundedCornerShape(14.dp)) {
+                Icon(Icons.Rounded.Layers, contentDescription = null, tint = tone.main, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = module.title,
+                        style = ArtType.Headline,
+                        color = colors.labelPrimary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (summary.seriesCount >= 2) {
+                        Spacer(Modifier.width(6.dp))
+                        PillTag(text = "多书联刷", color = colors.purple)
                     }
+                }
+                if (singleBookLine.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "所属书目：$singleBookLine",
+                        style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.SemiBold),
+                        color = tone.main,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (module.description.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(module.description, style = ArtType.Footnote, color = colors.labelSecondary, maxLines = 2)
+                }
+                if (summary.seriesCount >= 2) {
+                    Spacer(Modifier.height(8.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        seriesGroups.map { group -> group.first().displayTitle }.distinct().take(3).forEach { title ->
+                            PillTag(text = "《$title》", color = tone.main)
+                        }
+                        val totalSeries = seriesGroups.size
+                        if (totalSeries > 3) PillTag(text = "+${totalSeries - 3}", color = colors.labelSecondary)
+                    }
+                }
+                Spacer(Modifier.height(9.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        coverage,
+                        style = ArtType.Caption1,
+                        color = colors.labelSecondary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        if (summary.seriesCount >= 2) "开始联刷" else "开始练习",
+                        style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.SemiBold),
+                        color = tone.main,
+                    )
+                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = tone.main, modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -812,7 +1050,7 @@ private fun QuestionSearchRow(
                 )
                 Spacer(Modifier.height(7.dp))
                 Text(
-                    text = listOfNotNull(book?.title?.let { "《$it》" }, unit?.let { shortUnitTitle(it.title) }).joinToString(" · "),
+                    text = listOfNotNull(book?.displayTitle?.let { "《$it》" }, unit?.let { shortUnitTitle(it.title) }).joinToString(" · "),
                     style = ArtType.Caption1,
                     color = colors.labelSecondary,
                     maxLines = 1,

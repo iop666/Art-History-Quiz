@@ -53,26 +53,33 @@ import com.arthistoryquiz.app.data.model.Citation
 import com.arthistoryquiz.app.data.model.KnowledgePoint
 import com.arthistoryquiz.app.data.model.Question
 import com.arthistoryquiz.app.data.model.QuestionImage
+import com.arthistoryquiz.app.data.model.QuestionProgress
 import com.arthistoryquiz.app.data.model.QuestionType
+import com.arthistoryquiz.app.data.model.cleanBookTitle
+import com.arthistoryquiz.app.data.model.displayTitle
 import com.arthistoryquiz.app.ui.theme.ArtShapes
 import com.arthistoryquiz.app.ui.theme.ArtTheme
 import com.arthistoryquiz.app.ui.theme.ArtType
 import com.arthistoryquiz.app.domain.StatsCalculator
+import com.arthistoryquiz.app.domain.QuestionIndexScorer
+import com.arthistoryquiz.app.domain.SubjectiveExplanationPlanner
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 
 data class CitationDisplay(val bookTitle: String, val detail: String)
 
 fun resolveCitation(citation: Citation, data: BankData): CitationDisplay {
-    val bookTitle = data.bookById(citation.bookId)?.title
+    val rawBookTitle = data.bookById(citation.bookId)?.displayTitle
         ?: citation.bookTitle.takeIf { it.isNotBlank() && it != citation.bookId }
         ?: citation.bookId
+    val bookTitle = cleanBookTitle(rawBookTitle)
     val rawLocator = citation.locator.ifBlank { citation.note }
-    val prefix = "$bookTitle · "
+    val quotedPrefix = "《$bookTitle》"
     val detail = when {
-        rawLocator.startsWith(prefix) -> rawLocator.removePrefix(prefix)
+        rawLocator.startsWith(quotedPrefix) ->
+            rawLocator.removePrefix(quotedPrefix).trimStart(' ', '·', ':', '：', '-', '—')
+        rawLocator.startsWith("$bookTitle · ") -> rawLocator.removePrefix("$bookTitle · ")
         rawLocator.startsWith("$bookTitle·") -> rawLocator.removePrefix("$bookTitle·").trimStart()
-        rawLocator.contains(bookTitle) -> rawLocator
         else -> rawLocator
     }
     return CitationDisplay(bookTitle, detail.ifBlank { "见该书相关章节" })
@@ -135,7 +142,7 @@ fun QuestionMetaTags(
             PillTag(text = exam.shortLabel, color = colors.labelSecondary)
         }
         if (book != null && !showUnit) {
-            PillTag(text = book.title, color = colors.accent)
+            PillTag(text = book.displayTitle, color = colors.accent)
         }
     }
 }
@@ -209,6 +216,8 @@ fun ExplanationSection(
     textScale: Float = 1f,
 ) {
     val colors = ArtTheme.colors
+    val isSubjective = !question.type.isObjective
+    val subjectiveLines = if (isSubjective) SubjectiveExplanationPlanner.build(question, data) else emptyList()
     Column(modifier = modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -218,14 +227,19 @@ fun ExplanationSection(
                     .background(colors.green.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = colors.green, modifier = Modifier.size(16.dp))
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = null,
+                    tint = colors.green,
+                    modifier = Modifier.size(16.dp),
+                )
             }
             Spacer(Modifier.width(8.dp))
             Text("答案与解析", style = ArtType.Headline, color = colors.labelPrimary)
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "正确答案：${question.correctAnswerText()}",
+            text = if (isSubjective) "正确答案：暂无参考答案" else "正确答案：${question.correctAnswerText()}",
             style = ArtType.SubheadlineMedium.copy(
                 fontWeight = FontWeight.SemiBold,
                 fontSize = (15f * textScale).coerceIn(13f, 21f).sp,
@@ -234,7 +248,42 @@ fun ExplanationSection(
             color = colors.green,
         )
         Spacer(Modifier.height(12.dp))
-        question.explanation.forEachIndexed { index, point ->
+        if (isSubjective) {
+            subjectiveLines.forEach { line ->
+                Text(
+                    text = line.text,
+                    style = ArtType.Subheadline.copy(
+                        fontSize = (15f * textScale).coerceIn(13f, 21f).sp,
+                        lineHeight = (22f * textScale).coerceIn(19f, 31f).sp,
+                    ),
+                    color = colors.labelPrimary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = (line.indent * 14).dp, bottom = 8.dp),
+                )
+            }
+            val primaryKnowledgePointId = question.knowledgePoints.firstOrNull()
+            val primaryCitations = question.explanation
+                .flatMap { it.citations }
+                .filter { it.knowledgePointId == primaryKnowledgePointId }
+                .distinctBy { listOf(it.bookId, it.unitId, it.locator, it.knowledgePointId) }
+            if (primaryCitations.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(bottom = 10.dp),
+                ) {
+                    primaryCitations.forEach { citation ->
+                        CitationPill(
+                            citation = citation,
+                            data = data,
+                            onClick = onCitationClick?.let { { it(citation) } },
+                        )
+                    }
+                }
+            }
+        } else {
+            question.explanation.forEachIndexed { index, point ->
             Row(modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.Top) {
                 Box(
                     modifier = Modifier
@@ -277,11 +326,26 @@ fun ExplanationSection(
                     }
                 }
             }
-        }
-        val kpTitles = question.knowledgePoints.mapNotNull { localId ->
-            data.knowledgePointByLocalId(question.bookId, localId)
-        }
-        if (kpTitles.isNotEmpty()) {
+            }
+            }
+            if (question.examSource.isNotBlank()) {
+            Spacer(Modifier.height(2.dp))
+            Text("真题出处", style = ArtType.Caption1Medium, color = colors.labelSecondary)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = question.examSource,
+                style = ArtType.Footnote.copy(
+                    fontSize = (13f * textScale).coerceIn(12f, 19f).sp,
+                    lineHeight = (18f * textScale).coerceIn(17f, 27f).sp,
+                ),
+                color = colors.labelSecondary,
+            )
+            Spacer(Modifier.height(10.dp))
+            }
+            val kpTitles = question.knowledgePoints.mapNotNull { localId ->
+                data.knowledgePointByLocalId(question.bookId, localId)
+            }
+            if (kpTitles.isNotEmpty()) {
             Spacer(Modifier.height(2.dp))
             Text("关联知识点", style = ArtType.Caption1Medium, color = colors.labelSecondary)
             Spacer(Modifier.height(6.dp))
@@ -299,8 +363,8 @@ fun ExplanationSection(
                     )
                 }
             }
-        }
-        if (!question.tip.isNullOrBlank()) {
+            }
+            if (!question.tip.isNullOrBlank()) {
             Spacer(Modifier.height(14.dp))
             Row(
                 modifier = Modifier
@@ -545,7 +609,7 @@ fun KnowledgePointDetailSheet(
     ArtBottomSheet(onDismissRequest = onDismiss) {
         SheetHeader(
             title = knowledgePoint.title,
-            subtitle = listOfNotNull(book?.title, knowledgePoint.path.dropLast(1).lastOrNull()).joinToString(" · "),
+            subtitle = listOfNotNull(book?.displayTitle, knowledgePoint.path.dropLast(1).lastOrNull()).joinToString(" · "),
         )
         Column(
             modifier = Modifier
@@ -582,7 +646,7 @@ fun QuestionDetailSheet(
     ArtBottomSheet(onDismissRequest = onDismiss) {
         SheetHeader(
             title = "题目详情",
-            subtitle = listOfNotNull(book?.title?.let { "《$it》" }, unit?.let { shortUnitTitle(it.title) }).joinToString(" · "),
+            subtitle = listOfNotNull(book?.displayTitle?.let { "《$it》" }, unit?.let { shortUnitTitle(it.title) }).joinToString(" · "),
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ArtIconButton(
@@ -621,10 +685,34 @@ fun QuestionDetailSheet(
                 }
                 Spacer(Modifier.height(14.dp))
             }
-            Text(question.stem, style = ArtType.Title3, color = colors.labelPrimary)
-            question.allImages.forEachIndexed { index, image ->
+            if (question.type.isObjective) {
+                val progress = data.progress[question.uid] ?: QuestionProgress(question.uid)
+                val weight = QuestionIndexScorer.combinedWeight(
+                    progress = progress,
+                    prioritizeUnseen = true,
+                    boostWrongQuestions = true,
+                )
+                Text("题目出现指数", style = ArtType.Caption1Medium, color = colors.labelSecondary)
+                Spacer(Modifier.height(6.dp))
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    MetricBlock("做过次数", "${progress.appearanceIndex}", Modifier.weight(1f), valueColor = colors.accent)
+                    MetricBlock("对错表现", "${progress.mistakeIndex}", Modifier.weight(1f), valueColor = if (progress.mistakeIndex > 0) colors.orange else colors.labelSecondary)
+                    MetricBlock("本轮错误", "${progress.unresolvedWrongCount}", Modifier.weight(1f), valueColor = if (progress.unresolvedWrongCount > 0) colors.red else colors.labelSecondary)
+                    MetricBlock("综合权重", String.format(java.util.Locale.ROOT, "%.2fx", weight), Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    "两个指数默认同时参与同题型随机抽题；关闭对应开关只停止其抽题影响，不会清除记录。",
+                    style = ArtType.Caption1,
+                    color = colors.labelTertiary,
+                )
                 Spacer(Modifier.height(14.dp))
-                if (question.allImages.size > 1) {
+            }
+            Text(question.stem, style = ArtType.Title3, color = colors.labelPrimary)
+            val allImages = question.allImages
+            allImages.forEachIndexed { index, image ->
+                Spacer(Modifier.height(14.dp))
+                if (allImages.size > 1) {
                     Text(
                         text = listOf("图一", "图二", "图三", "图四", "图五", "图六").getOrElse(index) { "图${index + 1}" },
                         style = ArtType.Caption1Medium,
@@ -635,33 +723,42 @@ fun QuestionDetailSheet(
                 ArtworkWithCaption(question.bookId, image, onOpen = { lightboxImage = image })
             }
             Spacer(Modifier.height(16.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                question.options.forEachIndexed { index, option ->
-                    val isCorrect = option.id in question.answer
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(if (isCorrect) colors.green.copy(alpha = if (colors.dark) 0.16f else 0.11f) else colors.fillQuaternary)
-                            .border(1.dp, if (isCorrect) colors.green.copy(alpha = 0.5f) else colors.separator, RoundedCornerShape(18.dp))
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
+            if (question.type == QuestionType.FILL_BLANK) {
+                ArtTextField(
+                    value = question.referenceAnswer,
+                    onValueChange = {},
+                    enabled = false,
+                    placeholder = "参考答案",
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    question.options.forEachIndexed { index, option ->
+                        val isCorrect = option.id in question.answer
+                        Row(
                             modifier = Modifier
-                                .size(26.dp)
-                                .clip(CircleShape)
-                                .background(if (isCorrect) colors.green else colors.fillSecondary),
-                            contentAlignment = Alignment.Center,
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(if (isCorrect) colors.green.copy(alpha = if (colors.dark) 0.16f else 0.11f) else colors.fillQuaternary)
+                                .border(1.dp, if (isCorrect) colors.green.copy(alpha = 0.5f) else colors.separator, RoundedCornerShape(18.dp))
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (isCorrect) {
-                                Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                            } else {
-                                Text(('A' + index).toString(), style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.Bold), color = colors.labelSecondary)
+                            Box(
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isCorrect) colors.green else colors.fillSecondary),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (isCorrect) {
+                                    Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                } else {
+                                    Text(('A' + index).toString(), style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.Bold), color = colors.labelSecondary)
+                                }
                             }
+                            Spacer(Modifier.width(10.dp))
+                            Text(option.text, style = ArtType.Subheadline, color = colors.labelPrimary, modifier = Modifier.weight(1f))
                         }
-                        Spacer(Modifier.width(10.dp))
-                        Text(option.text, style = ArtType.Subheadline, color = colors.labelPrimary, modifier = Modifier.weight(1f))
                     }
                 }
             }

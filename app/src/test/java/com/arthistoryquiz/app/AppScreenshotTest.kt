@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.geometry.Offset
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Before
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,6 +47,11 @@ class AppScreenshotTest {
         rule.onRoot().captureRoboImage(File(outDir, "$name.png").absolutePath)
     }
 
+    private fun swipeMainContentUp() {
+        val scrollables = rule.onAllNodes(hasScrollAction())
+        scrollables[scrollables.fetchSemanticsNodes().lastIndex].performTouchInput { swipeUp() }
+    }
+
     @Test
     fun captureCoreScreens() {
         rule.waitUntil(timeoutMillis = 20_000) {
@@ -64,7 +71,7 @@ class AppScreenshotTest {
         }
         rule.mainClock.advanceTimeBy(900)
         rule.waitUntil(timeoutMillis = 10_000) {
-            rule.onAllNodesWithText("中国美术简史").fetchSemanticsNodes().isNotEmpty()
+            rule.onAllNodesWithText("中国美术简史", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         shot("02b-library-swipe-books")
 
@@ -75,7 +82,7 @@ class AppScreenshotTest {
         rule.onNodeWithText("模块").performClick()
         rule.waitForIdle()
         shot("04-library-modules")
-        rule.onRoot().performTouchInput { swipeUp() }
+        swipeMainContentUp()
         rule.mainClock.advanceTimeBy(1_500)
         rule.waitForIdle()
         shot("04b-library-collapsed-header")
@@ -83,27 +90,21 @@ class AppScreenshotTest {
         rule.onNodeWithText("记录").performClick()
         rule.waitForIdle()
         shot("05-records-stats")
-        rule.onNodeWithText("中国美术简史").performClick()
+        rule.onAllNodesWithText("中国美术简史", substring = true)[0].performClick()
         rule.waitForIdle()
         shot("05-records-book-chapters")
-        rule.onNodeWithText("中国美术简史").performClick()
+        rule.onNodeWithContentDescription("返回").performClick()
         rule.waitForIdle()
-        rule.onRoot().performTouchInput {
-            swipe(start = Offset(right - 24f, centerY), end = Offset(left + 24f, centerY), durationMillis = 360)
-        }
-        rule.mainClock.advanceTimeBy(900)
+        rule.onNodeWithText("历史").performClick()
         rule.waitUntil(timeoutMillis = 10_000) {
             rule.onAllNodesWithText("暂无历史测试").fetchSemanticsNodes().isNotEmpty()
         }
         shot("05-records-swipe-history")
-        rule.onRoot().performTouchInput {
-            swipe(start = Offset(left + 24f, centerY), end = Offset(right - 24f, centerY), durationMillis = 360)
-        }
-        rule.mainClock.advanceTimeBy(900)
+        rule.onNodeWithText("统计").performClick()
         rule.waitUntil(timeoutMillis = 10_000) {
             rule.onAllNodesWithText("累计作答").fetchSemanticsNodes().isNotEmpty()
         }
-        rule.onRoot().performTouchInput { swipeUp() }
+        swipeMainContentUp()
         rule.mainClock.advanceTimeBy(1_200)
         rule.waitForIdle()
         shot("05a-records-collapsed-header")
@@ -126,7 +127,7 @@ class AppScreenshotTest {
         rule.onNodeWithText("设置").performClick()
         rule.waitForIdle()
         shot("08-settings")
-        rule.onRoot().performTouchInput { swipeUp() }
+        swipeMainContentUp()
         rule.mainClock.advanceTimeBy(1_200)
         rule.waitForIdle()
         shot("08b-settings-collapsed-header")
@@ -140,11 +141,15 @@ class AppScreenshotTest {
         }
         rule.onNode(hasSetTextAction()).performTextInput("郭熙")
         rule.waitUntil(timeoutMillis = 10_000) {
-            rule.onAllNodesWithText("找到 ", substring = true).fetchSemanticsNodes().isNotEmpty() && rule.onAllNodesWithText("如图为北宋画家郭熙", substring = true).fetchSemanticsNodes().isNotEmpty()
+            rule.onAllNodesWithText("找到 ", substring = true).fetchSemanticsNodes().isNotEmpty() && rule.onAllNodesWithText("北宋画家郭熙的主要著作", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         shot("25-search-results")
 
-        rule.onAllNodesWithText("如图为北宋画家郭熙", substring = true)[0].performClick()
+        val searchScrollables = rule.onAllNodes(hasScrollAction())
+        searchScrollables[searchScrollables.fetchSemanticsNodes().lastIndex]
+            .performScrollToNode(hasText("北宋画家郭熙的主要著作", substring = true))
+        rule.waitForIdle()
+        rule.onAllNodesWithText("北宋画家郭熙的主要著作", substring = true)[0].performClick()
         rule.waitUntil(timeoutMillis = 10_000) {
             rule.onAllNodesWithText("题目详情").fetchSemanticsNodes().isNotEmpty()
         }
@@ -153,14 +158,19 @@ class AppScreenshotTest {
         rule.waitForIdle()
         rule.onNodeWithText("书目").performClick()
         rule.waitForIdle()
+        swipeMainContentUp()
+        rule.waitForIdle()
         rule.onNode(hasText("导入 GitHub", substring = true) and hasClickAction()).performClick()
         rule.waitUntil(timeoutMillis = 10_000) {
-            rule.onAllNodesWithText("从 GitHub 导入").fetchSemanticsNodes().isNotEmpty()
+            rule.onAllNodesWithText("当前 · 默认书库", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
+        assertTrue(rule.onAllNodesWithText("默认书库 · 固定仓库", substring = true).fetchSemanticsNodes().isEmpty())
         shot("27-import-sheet-light")
-        rule.onNodeWithText("支持哪些链接与格式？").performClick()
+        val importScrollables = rule.onAllNodes(hasScrollAction())
+        importScrollables[importScrollables.fetchSemanticsNodes().lastIndex]
+            .performScrollToNode(hasText("其他导入方式"))
         rule.waitUntil(timeoutMillis = 10_000) {
-            rule.onAllNodesWithText("校验规则").fetchSemanticsNodes().isNotEmpty()
+            rule.onAllNodesWithText("其他导入方式").fetchSemanticsNodes().isNotEmpty()
         }
         shot("28-import-help-light")
     }

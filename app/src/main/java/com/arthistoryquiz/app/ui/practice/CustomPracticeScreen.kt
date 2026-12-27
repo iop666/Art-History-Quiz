@@ -27,6 +27,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -41,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -48,14 +51,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import com.arthistoryquiz.app.data.model.AnswerMode
 import com.arthistoryquiz.app.data.model.BankData
+import com.arthistoryquiz.app.data.model.Book
+import com.arthistoryquiz.app.data.model.BookUnit
+import com.arthistoryquiz.app.data.model.ExamType
+import com.arthistoryquiz.app.data.model.KnowledgePoint
 import com.arthistoryquiz.app.data.model.PracticeOptions
 import com.arthistoryquiz.app.data.model.Question
+import com.arthistoryquiz.app.data.model.QuestionDisplayMode
 import com.arthistoryquiz.app.data.model.QuestionType
 import com.arthistoryquiz.app.data.model.UserSettings
+import com.arthistoryquiz.app.data.model.bankLabel
+import com.arthistoryquiz.app.data.model.displayTitle
 import com.arthistoryquiz.app.domain.CustomPracticePlanner
 import com.arthistoryquiz.app.domain.CustomPracticeSpec
 import com.arthistoryquiz.app.domain.CustomScopeType
@@ -110,13 +118,17 @@ fun CustomPracticeScreen(
         mutableStateOf(QuestionType.entries.associateWith { true })
     }
     val initialAvailable = remember(data.questions) {
-        QuestionType.entries.associateWith { type -> data.questions.count { it.type == type } }
+        QuestionType.entries.associateWith(data::questionCountOfType)
     }
     var rawCounts by remember {
         mutableStateOf(QuestionType.entries.associateWith { type -> initialAvailable.getValue(type).coerceIn(0, 10).coerceAtLeast(if (initialAvailable.getValue(type) > 0) 1 else 0) })
     }
     var shuffleWithinType by remember { mutableStateOf(true) }
+    var prioritizeUnseen by remember { mutableStateOf(true) }
+    var boostWrongQuestions by remember { mutableStateOf(true) }
+    var onlyPostgraduate by remember { mutableStateOf(false) }
     var answerMode by remember(settings.defaultAnswerMode) { mutableStateOf(settings.defaultAnswerMode) }
+    var displayMode by remember { mutableStateOf(QuestionDisplayMode.ONE_PER_PAGE) }
     val initialTimer = settings.timerSeconds.coerceIn(0, 300)
     var timerEnabled by remember { mutableStateOf(initialTimer > 0) }
     var timerSeconds by remember { mutableIntStateOf(if (initialTimer > 0) initialTimer else 20) }
@@ -125,8 +137,10 @@ fun CustomPracticeScreen(
     var endless by remember { mutableStateOf(false) }
     var autoNextOnSelect by remember(settings.autoNext) { mutableStateOf(settings.autoNext) }
     val headerState = rememberCollapsingHeaderState()
-    val hazeState = rememberHazeState()
-    val canEndless = answerMode != AnswerMode.RECITE
+    val displayModeEnabled = answerMode == AnswerMode.DEFERRED
+    val effectiveDisplayMode = if (displayModeEnabled) displayMode else QuestionDisplayMode.ONE_PER_PAGE
+    val canEndless = answerMode != AnswerMode.RECITE && effectiveDisplayMode == QuestionDisplayMode.ONE_PER_PAGE
+    val examTypeFilter = if (onlyPostgraduate) setOf(ExamType.POSTGRADUATE) else emptySet()
 
     val baseSpec = CustomPracticeSpec(
         scopeType = scopeType,
@@ -136,11 +150,18 @@ fun CustomPracticeScreen(
         typeCounts = emptyMap(),
         endless = endless && canEndless,
         shuffleWithinType = shuffleWithinType,
+        examTypeFilter = examTypeFilter,
     )
-    val available = remember(data, scopeType, selectedUnits, selectedKps) {
+    val unfilteredPool = remember(data, scopeType, selectedUnits, selectedKps) {
+        CustomPracticePlanner.filterScope(data, baseSpec.copy(examTypeFilter = emptySet()))
+    }
+    val postgraduateInScope = remember(unfilteredPool) {
+        unfilteredPool.count { ExamType.POSTGRADUATE in it.examTypes }
+    }
+    val available = remember(data, scopeType, selectedUnits, selectedKps, onlyPostgraduate) {
         CustomPracticePlanner.availableCounts(data, baseSpec)
     }
-    val scopePool = remember(data, scopeType, selectedUnits, selectedKps) {
+    val scopePool = remember(data, scopeType, selectedUnits, selectedKps, onlyPostgraduate) {
         CustomPracticePlanner.filterScope(data, baseSpec)
     }
     val effectiveCounts = order.associateWith { type ->
@@ -163,14 +184,15 @@ fun CustomPracticeScreen(
         typeCounts = effectiveCounts,
         endless = endless && canEndless,
         shuffleWithinType = shuffleWithinType,
+        examTypeFilter = examTypeFilter,
     )
 
     SystemBackground(modifier = Modifier.collapsingHeaderScroll(headerState)) {
         Column(modifier = Modifier.fillMaxSize()) {
             CollapsingHeader(
                 title = "自定义组卷",
-                progress = headerState.progress,
-                hazeState = hazeState,
+                progress = { headerState.progress },
+                showBottomFade = false,
                 leading = {
                     ArtIconButton(
                         icon = Icons.Rounded.ArrowBack,
@@ -184,11 +206,56 @@ fun CustomPracticeScreen(
             )
 
             LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth().hazeSource(hazeState),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item { SectionHeader(title = "1 · 范围筛选", subtitle = "全部题库 / 按书目单元 / 按知识点（跨书）") }
+                item { SectionHeader(title = "1 · 真题来源", subtitle = "考试标签与题目来源分开记录，同一题可保留多个标签") }
+                item {
+                    GlassCard(modifier = Modifier.fillMaxWidth(), elevation = 10.dp, padding = PaddingValues(14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("只做考研真题", style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.labelPrimary)
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    when {
+                                        onlyPostgraduate && postgraduateInScope == 0 -> "当前范围没有考研真题，关闭后可按当前范围继续组卷"
+                                        postgraduateInScope == 0 -> "当前范围内暂无带考研标签的题目"
+                                        onlyPostgraduate -> "已限制题池：当前范围共 $postgraduateInScope 道考研真题"
+                                        else -> "仅保留带“考研真题”标签的题目；当前范围有 $postgraduateInScope 道"
+                                    },
+                                    style = ArtType.Caption1,
+                                    color = colors.labelSecondary,
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            ArtSwitch(
+                                checked = onlyPostgraduate,
+                                onCheckedChange = { onlyPostgraduate = it },
+                                enabled = onlyPostgraduate || postgraduateInScope > 0,
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        GlassDivider(inset = 0.dp)
+                        Spacer(Modifier.height(10.dp))
+                        Row(modifier = Modifier.fillMaxWidth().alpha(0.55f), verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("只做教师资格考试真题", style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.labelPrimary)
+                                Text("暂未开放 · 独立考试标签，题库接入后开放", style = ArtType.Caption1, color = colors.labelSecondary)
+                            }
+                            ArtSwitch(checked = false, onCheckedChange = {}, enabled = false)
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Row(modifier = Modifier.fillMaxWidth().alpha(0.55f), verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("只做美术教师招聘真题", style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.labelPrimary)
+                                Text("暂未开放 · 与教师资格、考研标签并行记录，互不覆盖", style = ArtType.Caption1, color = colors.labelSecondary)
+                            }
+                            ArtSwitch(checked = false, onCheckedChange = {}, enabled = false)
+                        }
+                    }
+                }
+                item { SectionHeader(title = "2 · 范围筛选", subtitle = "全部题库 / 按书目单元 / 按知识点（跨书）") }
                 item {
                     GlassCard(modifier = Modifier.fillMaxWidth(), elevation = 10.dp, padding = PaddingValues(14.dp)) {
                         SegmentedControl(
@@ -223,8 +290,15 @@ fun CustomPracticeScreen(
                                     val allInBook = keys.isNotEmpty() && selectedInBook == keys.size
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text(book.title, style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.labelPrimary)
-                                            Text("$selectedInBook / ${keys.size} 个单元", style = ArtType.Caption1, color = colors.labelSecondary)
+                                            Text(book.displayTitle, style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.labelPrimary)
+                                            Text(
+                                                listOfNotNull(
+                                                    book.bankLabel.takeIf { it.isNotBlank() },
+                                                    "$selectedInBook / ${keys.size} 个单元",
+                                                ).joinToString(" · "),
+                                                style = ArtType.Caption1,
+                                                color = colors.labelSecondary,
+                                            )
                                         }
                                         ArtSwitch(
                                             checked = allInBook,
@@ -266,23 +340,15 @@ fun CustomPracticeScreen(
                                 data.books.forEach { book ->
                                     val kps = data.knowledgePoints.filter { it.bookId == book.id }
                                     if (kps.isNotEmpty()) {
-                                        Text("《${book.title}》 · ${kps.size} 个知识点", style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.SemiBold), color = colors.labelSecondary)
-                                        Spacer(Modifier.height(6.dp))
-                                        FlowRow(
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                                        ) {
-                                            kps.forEach { kp ->
-                                                val key = "${kp.bookId}::${kp.id}"
-                                                FilterChip(
-                                                    text = kp.title,
-                                                    selected = key in selectedKps,
-                                                    onClick = {
-                                                        selectedKps = if (key in selectedKps) selectedKps - key else selectedKps + key
-                                                    },
-                                                )
-                                            }
-                                        }
+                                        HierarchicalKnowledgeFilter(
+                                            book = book,
+                                            units = data.unitsOfBook(book.id),
+                                            kps = kps,
+                                            selectedKps = selectedKps,
+                                            onToggleKp = { key ->
+                                                selectedKps = if (key in selectedKps) selectedKps - key else selectedKps + key
+                                            },
+                                        )
                                         Spacer(Modifier.height(10.dp))
                                     }
                                 }
@@ -297,7 +363,7 @@ fun CustomPracticeScreen(
                     }
                 }
 
-                item { SectionHeader(title = "2 · 题型、题量与顺序", subtitle = "题量不超过可用数量；上下箭头调整出题先后顺序") }
+                item { SectionHeader(title = "3 · 题型、题量与顺序", subtitle = "题量不超过可用数量；上下箭头调整出题先后顺序") }
                 item {
                     GlassCard(modifier = Modifier.fillMaxWidth(), elevation = 10.dp, padding = PaddingValues(14.dp)) {
                         order.forEachIndexed { index, type ->
@@ -427,35 +493,91 @@ fun CustomPracticeScreen(
                             Spacer(Modifier.width(10.dp))
                             ArtSwitch(checked = shuffleWithinType, onCheckedChange = { shuffleWithinType = it })
                         }
+                        if (shuffleWithinType) {
+                            Spacer(Modifier.height(12.dp))
+                            GlassDivider(inset = 0.dp)
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                "抽题策略",
+                                style = ArtType.Caption1Medium,
+                                color = colors.labelSecondary,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("优先未做过的题目", style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.labelPrimary)
+                                    Text("开启做过次数指数；关闭只停止影响抽题，仍继续记录", style = ArtType.Caption1, color = colors.labelSecondary)
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                ArtSwitch(checked = prioritizeUnseen, onCheckedChange = { prioritizeUnseen = it })
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            GlassDivider(inset = 0.dp)
+                            Spacer(Modifier.height(12.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("提高错题权重", style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.labelPrimary)
+                                    Text("开启对错表现指数；反复错持续加码，正确率达到 85% 且最近答对才归零", style = ArtType.Caption1, color = colors.labelSecondary)
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                ArtSwitch(checked = boostWrongQuestions, onCheckedChange = { boostWrongQuestions = it })
+                            }
+                        }
                     }
                 }
 
-                item { SectionHeader(title = "3 · 答题设置", subtitle = "答题模式、倒计时与无尽模式") }
+                item { SectionHeader(title = "4 · 答题设置", subtitle = "答题模式、整卷时间、自动跳题、展示与无尽模式") }
                 item {
                     GlassCard(modifier = Modifier.fillMaxWidth(), elevation = 10.dp, padding = PaddingValues(14.dp)) {
+                        Text("答题模式", style = ArtType.Caption1Medium, color = colors.labelSecondary)
+                        Spacer(Modifier.height(7.dp))
                         SegmentedControl(
                             items = AnswerMode.entries.map { it.shortLabel },
                             selectedIndex = answerMode.ordinal,
                             onSelect = {
                                 answerMode = AnswerMode.entries[it]
                                 if (answerMode == AnswerMode.RECITE) endless = false
+                                if (answerMode != AnswerMode.DEFERRED) displayMode = QuestionDisplayMode.ONE_PER_PAGE
                             },
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(answerMode.description, style = ArtType.Footnote, color = colors.labelSecondary)
+                        Spacer(Modifier.height(14.dp))
+                        Text("题目展示", style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.labelPrimary)
+                        Spacer(Modifier.height(6.dp))
+                        SegmentedControl(
+                            items = QuestionDisplayMode.entries.map { it.label },
+                            selectedIndex = effectiveDisplayMode.ordinal,
+                            onSelect = { index ->
+                                displayMode = QuestionDisplayMode.entries[index]
+                                if (displayMode == QuestionDisplayMode.ALL_PAGED) endless = false
+                            },
+                            enabled = displayModeEnabled,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            if (displayModeEnabled) effectiveDisplayMode.description else "仅“提交后解析”支持纵向全部展示；其他答题模式固定为一题一页。",
+                            style = ArtType.Caption1,
+                            color = colors.labelSecondary,
+                        )
                         if (answerMode != AnswerMode.RECITE) {
                             Spacer(Modifier.height(14.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text("每题计时提示", style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.labelPrimary)
                                     Text(
-                                        if (timerEnabled) "到时只提示可跳过，修改后自动保存" else "默认关闭，开启后默认 20 秒",
+                                        when {
+                                            effectiveDisplayMode == QuestionDisplayMode.ALL_PAGED -> "纵向全部展示不使用逐题提示计时；整卷时间仍然生效"
+                                            timerEnabled -> "到时只提示可跳过，修改后自动保存"
+                                            else -> "默认关闭，开启后默认 20 秒"
+                                        },
                                         style = ArtType.Caption1,
                                         color = colors.labelSecondary,
                                     )
                                 }
                                 ArtSwitch(
-                                    checked = timerEnabled,
+                                    checked = timerEnabled && effectiveDisplayMode == QuestionDisplayMode.ONE_PER_PAGE,
+                                    enabled = effectiveDisplayMode == QuestionDisplayMode.ONE_PER_PAGE,
                                     onCheckedChange = { enabled ->
                                         timerEnabled = enabled
                                         if (enabled) {
@@ -480,7 +602,7 @@ fun CustomPracticeScreen(
                                 },
                                 suffix = "秒",
                                 maxDigits = 3,
-                                enabled = timerEnabled,
+                                enabled = timerEnabled && effectiveDisplayMode == QuestionDisplayMode.ONE_PER_PAGE,
                             )
                             Spacer(Modifier.height(14.dp))
                             Text(
@@ -508,7 +630,11 @@ fun CustomPracticeScreen(
                                     )
                                 }
                                 Spacer(Modifier.width(10.dp))
-                                ArtSwitch(checked = autoNextOnSelect, onCheckedChange = { autoNextOnSelect = it })
+                                ArtSwitch(
+                                    checked = autoNextOnSelect && effectiveDisplayMode == QuestionDisplayMode.ONE_PER_PAGE,
+                                    onCheckedChange = { autoNextOnSelect = it },
+                                    enabled = effectiveDisplayMode == QuestionDisplayMode.ONE_PER_PAGE,
+                                )
                             }
                         }
                         if (canEndless) {
@@ -563,7 +689,27 @@ fun CustomPracticeScreen(
                     text = if (endless && canEndless) "开始无尽刷题" else "开始练习",
                     onClick = {
                         val spec = currentSpec()
-                        val questions = CustomPracticePlanner.buildQuestions(data, spec, seed = System.nanoTime())
+                        val options = PracticeOptions(
+                            answerMode = answerMode,
+                            timerSeconds = if (
+                                answerMode == AnswerMode.RECITE ||
+                                !timerEnabled ||
+                                effectiveDisplayMode != QuestionDisplayMode.ONE_PER_PAGE
+                            ) 0 else timerSeconds.coerceIn(1, 300),
+                            endless = spec.endless,
+                            autoNextOnSelect = autoNextOnSelect && answerMode != AnswerMode.RECITE && effectiveDisplayMode == QuestionDisplayMode.ONE_PER_PAGE,
+                            totalTimeMinutes = totalMinutesInput.toIntOrNull()?.coerceIn(0, 600) ?: 0,
+                            prioritizeUnseen = prioritizeUnseen,
+                            boostWrongQuestions = boostWrongQuestions,
+                            displayMode = effectiveDisplayMode,
+                            examTypeFilter = examTypeFilter,
+                        )
+                        val questions = CustomPracticePlanner.buildQuestions(
+                            data = data,
+                            spec = spec,
+                            seed = System.nanoTime(),
+                            options = options,
+                        )
                         if (questions.isNotEmpty()) {
                             val pool = if (spec.endless) questions else emptyList()
                             val summary = if (spec.endless) "无尽模式 · 题池 ${questions.size} 题 · $summaryOrder"
@@ -571,13 +717,7 @@ fun CustomPracticeScreen(
                             onStart(
                                 questions,
                                 pool,
-                                PracticeOptions(
-                                    answerMode = answerMode,
-                                    timerSeconds = if (answerMode == AnswerMode.RECITE || !timerEnabled) 0 else timerSeconds.coerceIn(1, 300),
-                                    endless = spec.endless,
-                                    autoNextOnSelect = autoNextOnSelect && answerMode != AnswerMode.RECITE,
-                                    totalTimeMinutes = totalMinutesInput.toIntOrNull()?.coerceIn(0, 600) ?: 0,
-                                ),
+                                options,
                                 summary,
                             )
                         }
@@ -587,6 +727,114 @@ fun CustomPracticeScreen(
                     size = ButtonSize.MEDIUM,
                     enabled = previewTotal > 0 && enabledOrdered.isNotEmpty(),
                 )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HierarchicalKnowledgeFilter(
+    book: Book,
+    units: List<BookUnit>,
+    kps: List<KnowledgePoint>,
+    selectedKps: Set<String>,
+    onToggleKp: (String) -> Unit,
+) {
+    val colors = ArtTheme.colors
+    val partGroups = remember(units) { units.groupBy { it.part.ifBlank { "未分编" } } }
+    var expandedPart by remember(book.id) { mutableStateOf(partGroups.keys.firstOrNull().orEmpty()) }
+    var expandedChapters by remember(book.id) { mutableStateOf(emptySet<String>()) }
+    val selectedCount = kps.count { "${it.bookId}::${it.id}" in selectedKps }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(ArtShapes.cardSmall)
+            .background(colors.fillQuaternary)
+            .padding(12.dp),
+    ) {
+        Text(
+            text = "《${book.displayTitle}》",
+            style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.labelPrimary,
+        )
+        if (book.bankLabel.isNotBlank()) {
+            Spacer(Modifier.height(3.dp))
+            Text(book.bankLabel, style = ArtType.Caption2, color = colors.labelSecondary)
+        }
+        Spacer(Modifier.height(3.dp))
+        Text(
+            "已选 $selectedCount / ${kps.size} 个节级知识点",
+            style = ArtType.Caption1,
+            color = colors.labelSecondary,
+        )
+        Spacer(Modifier.height(9.dp))
+        partGroups.forEach { (part, partUnits) ->
+            val partExpanded = part == expandedPart
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(ArtShapes.pill)
+                    .clickable(role = Role.Button) {
+                        expandedPart = if (partExpanded) "" else part
+                    }
+                    .padding(horizontal = 8.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(part, style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.SemiBold), color = colors.accent, modifier = Modifier.weight(1f))
+                Icon(
+                    if (partExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = if (partExpanded) "收起$part" else "展开$part",
+                    tint = colors.labelSecondary,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            if (partExpanded) {
+                partUnits.forEach { unit ->
+                    val chapterKps = kps.filter { it.unitId == unit.id }
+                    if (chapterKps.isNotEmpty()) {
+                        val chapterExpanded = unit.id in expandedChapters
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 8.dp)
+                                .clip(ArtShapes.cardSmall)
+                                .clickable(role = Role.Button) {
+                                    expandedChapters = if (chapterExpanded) expandedChapters - unit.id else expandedChapters + unit.id
+                                }
+                                .padding(horizontal = 8.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(shortUnitTitle(unit.title), style = ArtType.Caption1Medium, color = colors.labelPrimary)
+                                Text("${chapterKps.size} 个知识点", style = ArtType.Caption2, color = colors.labelSecondary)
+                            }
+                            Icon(
+                                if (chapterExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                contentDescription = if (chapterExpanded) "收起${unit.title}" else "展开${unit.title}",
+                                tint = colors.labelSecondary,
+                                modifier = Modifier.size(17.dp),
+                            )
+                        }
+                        if (chapterExpanded) {
+                            FlowRow(
+                                modifier = Modifier.padding(start = 14.dp, top = 4.dp, bottom = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                chapterKps.forEach { kp ->
+                                    val key = "${kp.bookId}::${kp.id}"
+                                    FilterChip(
+                                        text = kp.title,
+                                        selected = key in selectedKps,
+                                        onClick = { onToggleKp(key) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

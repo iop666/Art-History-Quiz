@@ -10,6 +10,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,8 +34,10 @@ import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
@@ -56,10 +59,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -72,8 +76,11 @@ import com.arthistoryquiz.app.data.model.PracticeScope
 import com.arthistoryquiz.app.data.model.Question
 import com.arthistoryquiz.app.data.model.ScopeKind
 import com.arthistoryquiz.app.data.model.UserSettings
+import com.arthistoryquiz.app.data.model.bankLabel
+import com.arthistoryquiz.app.data.model.displayTitle
 import com.arthistoryquiz.app.domain.StatsCalculator
 import com.arthistoryquiz.app.domain.HistoryPlanner
+import com.arthistoryquiz.app.domain.QuestionIndexScorer
 import com.arthistoryquiz.app.ui.components.ArtButton
 import com.arthistoryquiz.app.ui.components.ArtButtonStyle
 import com.arthistoryquiz.app.ui.components.ArtBottomSheet
@@ -99,6 +106,7 @@ import com.arthistoryquiz.app.ui.components.QuestionFilterSelection
 import com.arthistoryquiz.app.ui.components.filterQuestions
 import com.arthistoryquiz.app.ui.components.rememberCollapsingHeaderState
 import com.arthistoryquiz.app.ui.components.SectionHeader
+import com.arthistoryquiz.app.ui.components.SegmentedControl
 import com.arthistoryquiz.app.ui.components.SheetHeader
 import com.arthistoryquiz.app.ui.components.WeeklyBarChart
 import com.arthistoryquiz.app.ui.components.categoryTone
@@ -130,6 +138,10 @@ fun RecordsScreen(
     onToggleFavorite: (String) -> Unit,
     onSaveTimerSeconds: (Int) -> Unit,
     onMessage: (String) -> Unit,
+    onOpenMasteryBook: (String) -> Unit,
+    onOpenIndexBook: (String) -> Unit,
+    onOpenWrongBook: (String) -> Unit,
+    onOpenFavoritesBook: (String) -> Unit,
 ) {
     val colors = ArtTheme.colors
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -153,11 +165,7 @@ fun RecordsScreen(
             headerTarget = null
         }
     }
-    val pagerSelectionPosition = if (headerTarget == null) {
-        (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 3f)
-    } else null
-    val headerBottom = statusBarTopPadding() + lerp(68.dp, 52.dp, headerState.progress)
-    val contentTopInset = headerBottom + 2.dp
+    val contentTopInset = statusBarTopPadding() + 70.dp
     val bottomPad = navigationBarBottomPadding() + 104.dp
     val today = LocalDate.now()
     val stats = remember(data.progress, data.attempts, data.favorites, data.questions, today) {
@@ -192,6 +200,8 @@ fun RecordsScreen(
                             contentPadding = pagePadding,
                             onOpenLibrary = onOpenLibrary,
                             onOpenWrong = { tab = 2 },
+                            onOpenMasteryBook = onOpenMasteryBook,
+                            onOpenIndexBook = onOpenIndexBook,
                         )
                         1 -> HistoryTab(
                             data = data,
@@ -203,7 +213,7 @@ fun RecordsScreen(
                         2 -> WrongTab(
                             data = data,
                             contentPadding = pagePadding,
-                            onOpenDetail = { detailUid = it },
+                            onOpenBook = onOpenWrongBook,
                             onOpenLibrary = onOpenLibrary,
                             onRedo = {
                                 setupScope = PracticeScope(
@@ -216,7 +226,7 @@ fun RecordsScreen(
                         else -> FavoritesTab(
                             data = data,
                             contentPadding = pagePadding,
-                            onOpenDetail = { detailUid = it },
+                            onOpenBook = onOpenFavoritesBook,
                             onOpenLibrary = onOpenLibrary,
                             onPractice = {
                                 setupScope = PracticeScope(
@@ -231,10 +241,10 @@ fun RecordsScreen(
             }
             CollapsingHeader(
                 title = "记录",
-                progress = headerState.progress,
+                progress = { headerState.progress },
                 hazeState = hazeState,
                 compactContent = {
-                    SegmentedControl3(
+                    SegmentedControl(
                         items = listOf("统计", "历史", "错题本", "收藏"),
                         selectedIndex = safeTab,
                         onSelect = {
@@ -242,10 +252,12 @@ fun RecordsScreen(
                             tab = it
                         },
                         compact = true,
-                        selectionPosition = pagerSelectionPosition,
+                        selectionPosition = if (headerTarget == null) {
+                            { (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 3f) }
+                        } else null,
                     )
                 },
-                compactContentWidth = 184.dp,
+                compactContentWidth = 192.dp,
                 alwaysShowCompactContent = true,
                 modifier = Modifier.align(Alignment.TopCenter),
                 trailing = {
@@ -301,7 +313,7 @@ fun RecordsScreen(
     }
 
     detailUid?.let { uid ->
-        val question = data.questions.firstOrNull { it.uid == uid }
+        val question = data.questionByUid(uid)
         if (question != null) {
             QuestionDetailSheet(
                 question = question,
@@ -388,23 +400,6 @@ private fun RecordsSearchSheet(
     }
 }
 
-@Composable
-private fun SegmentedControl3(
-    items: List<String>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-    compact: Boolean = false,
-    selectionPosition: Float? = null,
-) {
-    com.arthistoryquiz.app.ui.components.SegmentedControl(
-        items = items,
-        selectedIndex = selectedIndex,
-        onSelect = onSelect,
-        compact = compact,
-        selectionPosition = selectionPosition,
-    )
-}
-
 private data class UnitMasteryItem(
     val book: Book,
     val unit: BookUnit,
@@ -428,6 +423,20 @@ private data class BookMasteryGroup(
     val accuracy: Int? get() = if (attempts == 0) null else (correct * 100f / attempts).roundToInt()
 }
 
+private data class QuestionIndexRankItem(
+    val question: Question,
+    val rank: Int,
+    val appearanceIndex: Int,
+    val mistakeIndex: Int,
+    val weight: Double,
+    val attempts: Int,
+)
+
+private data class QuestionIndexBookGroup(
+    val book: Book,
+    val items: List<QuestionIndexRankItem>,
+)
+
 @Composable
 private fun StatsTab(
     data: BankData,
@@ -436,9 +445,10 @@ private fun StatsTab(
     contentPadding: PaddingValues,
     onOpenLibrary: () -> Unit,
     onOpenWrong: () -> Unit,
+    onOpenMasteryBook: (String) -> Unit,
+    onOpenIndexBook: (String) -> Unit,
 ) {
     val colors = ArtTheme.colors
-    var expandedBooks by remember { mutableStateOf(emptySet<String>()) }
     val unitItems = remember(data.books, data.units, data.questions, data.progress) {
         val list = mutableListOf<UnitMasteryItem>()
         data.books.forEach { book ->
@@ -469,6 +479,49 @@ private fun StatsTab(
         }
     }
     val recentAttempts = remember(data.attempts) { data.attempts.takeLast(6).reversed() }
+    val indexGroups = remember(data.books, data.questions, data.progress) {
+        data.books.mapNotNull { book ->
+            val ranked = data.questionsOfBook(book.id)
+                .asSequence()
+                .filter { it.type.isObjective }
+                .map { question ->
+                    val progress = data.progress[question.uid]
+                    Triple(
+                        question,
+                        (progress?.appearanceIndex ?: 100).coerceIn(50, 100),
+                        (progress?.mistakeIndex ?: 0).coerceAtLeast(0),
+                    )
+                }
+                .sortedWith(
+                    compareByDescending<Triple<Question, Int, Int>> {
+                        QuestionIndexScorer.combinedWeight(
+                            progress = data.progress[it.first.uid],
+                            prioritizeUnseen = true,
+                            boostWrongQuestions = true,
+                        )
+                    }.thenByDescending { it.third }
+                        .thenByDescending { data.progress[it.first.uid]?.attempts ?: 0 }
+                        .thenBy { it.first.uid },
+                )
+                .take(50)
+                .mapIndexed { index, (question, appearance, mistake) ->
+                    QuestionIndexRankItem(
+                        question = question,
+                        rank = index + 1,
+                        appearanceIndex = appearance,
+                        mistakeIndex = mistake,
+                        weight = QuestionIndexScorer.combinedWeight(
+                            progress = data.progress[question.uid],
+                            prioritizeUnseen = true,
+                            boostWrongQuestions = true,
+                        ),
+                        attempts = data.progress[question.uid]?.attempts ?: 0,
+                    )
+                }
+                .toList()
+            ranked.takeIf { it.isNotEmpty() }?.let { QuestionIndexBookGroup(book, it) }
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -552,19 +605,19 @@ private fun StatsTab(
                 padding = PaddingValues(16.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    MetricBlock(
+                    RecordCompactMetric(
                         label = "正确率",
                         value = "${(stats.accuracy * 100).roundToInt()}%",
                         modifier = Modifier.weight(1f),
                     )
-                    Box(modifier = Modifier.width(0.6.dp).height(44.dp).background(colors.separator))
-                    MetricBlock(
+                    Box(modifier = Modifier.width(0.6.dp).height(34.dp).background(colors.separator))
+                    RecordCompactMetric(
                         label = "学习时长",
                         value = StatsCalculator.formatCompactDuration(stats.totalTimeMs),
                         modifier = Modifier.weight(1f).padding(start = 12.dp),
                     )
-                    Box(modifier = Modifier.width(0.6.dp).height(44.dp).background(colors.separator))
-                    MetricBlock(
+                    Box(modifier = Modifier.width(0.6.dp).height(34.dp).background(colors.separator))
+                    RecordCompactMetric(
                         label = "已掌握",
                         value = "${stats.masteredCount} 题",
                         modifier = Modifier.weight(1f).padding(start = 12.dp),
@@ -575,7 +628,34 @@ private fun StatsTab(
 
         item { Spacer(Modifier.height(2.dp)) }
         item {
-            SectionHeader(title = "章节掌握", subtitle = "按书目单元统计作答与正确率")
+            SectionHeader(
+                title = "题目指数榜",
+                subtitle = "按综合权重从高到低：错题加权，反复做错会继续升高；答对后逐步回落。",
+            )
+        }
+        if (indexGroups.isEmpty()) {
+            item {
+                GlassCard(modifier = Modifier.fillMaxWidth(), elevation = 8.dp) {
+                    Text("暂无可统计的客观题。", style = ArtType.Subheadline, color = colors.labelSecondary)
+                }
+            }
+        } else {
+            items(indexGroups.size, key = { "index-${indexGroups[it].book.id}" }) { groupIndex ->
+                val group = indexGroups[groupIndex]
+                RecordDirectoryCard(
+                    book = group.book,
+                    detail = "综合指数 TOP ${group.items.size}",
+                    meta = "最高 ${String.format(java.util.Locale.ROOT, "%.2fx", group.items.first().weight)} · 点击进入指数榜",
+                    progress = (group.items.size / 50f).coerceIn(0f, 1f),
+                    tint = colors.accent,
+                    onClick = { onOpenIndexBook(group.book.id) },
+                )
+            }
+        }
+
+        item { Spacer(Modifier.height(2.dp)) }
+        item {
+            SectionHeader(title = "章节掌握", subtitle = "点击书目进入编—章—节层级统计")
         }
         if (bookGroups.isEmpty()) {
             item {
@@ -586,113 +666,15 @@ private fun StatsTab(
         } else {
             items(bookGroups.size, key = { bookGroups[it].book.id }) { index ->
                 val group = bookGroups[index]
-                val expanded = group.book.id in expandedBooks
-                val bookTone = categoryTone(group.book.id)
                 val accuracy = group.accuracy
-                GlassCard(
-                    onClick = {
-                        expandedBooks = if (expanded) expandedBooks - group.book.id else expandedBooks + group.book.id
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = ArtShapes.card,
-                    elevation = 10.dp,
-                    padding = PaddingValues(14.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        BookCoverArt(
-                            book = group.book,
-                            modifier = Modifier.width(42.dp).height(58.dp),
-                            cornerRadius = 10.dp,
-                            compact = true,
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = group.book.title,
-                                style = ArtType.Headline,
-                                color = colors.labelPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = "${group.units.size} 个章节 · 共 ${group.total} 题",
-                                style = ArtType.Caption1,
-                                color = colors.labelSecondary,
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            LinearProgressBar(
-                                progress = group.answered.toFloat() / group.total.coerceAtLeast(1),
-                                height = 5.dp,
-                                color = bookTone.main,
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = if (accuracy == null) "尚未作答" else "已答 ${group.answered}/${group.total} · 正确率 $accuracy%",
-                                style = ArtType.Caption1,
-                                color = colors.labelSecondary,
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Icon(
-                            imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                            contentDescription = if (expanded) "收起章节" else "展开章节",
-                            tint = colors.labelTertiary,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                    AnimatedVisibility(visible = expanded) {
-                        Column {
-                            Spacer(Modifier.height(12.dp))
-                            GlassDivider(inset = 0.dp)
-                            Spacer(Modifier.height(4.dp))
-                            group.units.forEachIndexed { unitIndex, item ->
-                                if (unitIndex > 0) GlassDivider(inset = 42.dp)
-                                val tone = categoryTone(item.unit.id + item.book.id)
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    IconTile(color = tone.main, size = 34.dp, shape = RoundedCornerShape(11.dp)) {
-                                        Text(
-                                            text = (unitIndex + 1).toString().padStart(2, '0'),
-                                            style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.Bold),
-                                            color = tone.main,
-                                        )
-                                    }
-                                    Spacer(Modifier.width(10.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = shortUnitTitle(item.unit.title),
-                                            style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold),
-                                            color = colors.labelPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Spacer(Modifier.height(5.dp))
-                                        LinearProgressBar(
-                                            progress = item.answered.toFloat() / item.total.coerceAtLeast(1),
-                                            height = 4.dp,
-                                            color = tone.main,
-                                        )
-                                        Spacer(Modifier.height(4.dp))
-                                        Text(
-                                            text = if (item.accuracy == null) "尚未作答 · 共 ${item.total} 题" else "已答 ${item.answered}/${item.total} · 正确率 ${item.accuracy}%",
-                                            style = ArtType.Caption1,
-                                            color = colors.labelSecondary,
-                                        )
-                                    }
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = if (item.answered == 0) "未开始" else "${item.answered}/${item.total}",
-                                        style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.SemiBold),
-                                        color = if (item.answered == 0) colors.labelTertiary else tone.main,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                RecordDirectoryCard(
+                    book = group.book,
+                    detail = "${group.units.size} 个章节 · 共 ${group.total} 题",
+                    meta = if (accuracy == null) "尚未作答" else "已答 ${group.answered}/${group.total} · 正确率 $accuracy%",
+                    progress = group.answered.toFloat() / group.total.coerceAtLeast(1),
+                    tint = categoryTone(group.book.id).main,
+                    onClick = { onOpenMasteryBook(group.book.id) },
+                )
             }
         }
 
@@ -719,7 +701,7 @@ private fun StatsTab(
             item {
                 GlassCard(modifier = Modifier.fillMaxWidth(), elevation = 10.dp, padding = PaddingValues(0.dp)) {
                     recentAttempts.forEachIndexed { index, attempt ->
-                        val q = data.questions.firstOrNull { it.uid == attempt.questionUid }
+                        val q = data.questionByUid(attempt.questionUid)
                         if (index > 0) GlassDivider(inset = 58.dp)
                         RecentAttemptRow(attempt = attempt, question = q)
                     }
@@ -808,36 +790,46 @@ private fun HistoryTab(
                 )
             }
         } else {
-            items(history.size, key = { history[it].id }) { index ->
-                val item = history[index]
-                val started = Instant.ofEpochMilli(item.startedAt).atZone(ZoneId.systemDefault()).format(formatter)
-                val finished = Instant.ofEpochMilli(item.finishedAt ?: 0L).atZone(ZoneId.systemDefault()).format(formatter)
-                GlassCard(
-                    onClick = { onOpenResult(item.id) },
-                    modifier = Modifier.fillMaxWidth(),
-                    elevation = 9.dp,
-                    padding = PaddingValues(15.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconTile(color = colors.accent, size = 40.dp, shape = RoundedCornerShape(13.dp)) {
-                            Icon(Icons.Rounded.History, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+            val todayDate = LocalDate.now()
+            history.groupBy { Instant.ofEpochMilli(it.startedAt).atZone(ZoneId.systemDefault()).toLocalDate() }
+                .toList()
+                .forEach { (date, sessions) ->
+                    item(key = "history-date-$date") {
+                        val label = when (date) {
+                            todayDate -> "今天"
+                            todayDate.minusDays(1) -> "昨天"
+                            else -> "${date.monthValue}月${date.dayOfMonth}日"
                         }
-                        Spacer(Modifier.width(11.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(item.title, style = ArtType.Headline, color = colors.labelPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Spacer(Modifier.height(2.dp))
-                            Text("${modeLabel(item.mode)} · ${item.correctCount}/${item.total} 题", style = ArtType.Caption1Medium, color = colors.accent)
-                        }
-                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colors.labelTertiary, modifier = Modifier.size(19.dp))
+                        SectionHeader(title = label, subtitle = "${sessions.size} 次练习")
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Text("开始  $started", style = ArtType.Footnote, color = colors.labelSecondary)
-                    Spacer(Modifier.height(3.dp))
-                    Text("结束  $finished", style = ArtType.Footnote, color = colors.labelSecondary)
-                    Spacer(Modifier.height(5.dp))
-                    Text("点击进入该次成绩、错题回顾与全部题目解析", style = ArtType.Caption1, color = colors.labelTertiary)
+                    items(sessions, key = { "history-${it.id}" }) { item ->
+                        val started = Instant.ofEpochMilli(item.startedAt).atZone(ZoneId.systemDefault()).format(formatter)
+                        val finished = Instant.ofEpochMilli(item.finishedAt ?: 0L).atZone(ZoneId.systemDefault()).format(formatter)
+                        GlassCard(
+                            onClick = { onOpenResult(item.id) },
+                            modifier = Modifier.fillMaxWidth(),
+                            elevation = 9.dp,
+                            padding = PaddingValues(14.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconTile(color = colors.accent, size = 40.dp, shape = RoundedCornerShape(13.dp)) {
+                                    Icon(Icons.Rounded.History, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+                                }
+                                Spacer(Modifier.width(11.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(item.title, style = ArtType.Headline, color = colors.labelPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(modeLabel(item.mode), style = ArtType.Caption1Medium, color = colors.accent)
+                                }
+                                PillTag(text = "${item.correctCount}/${item.total}", color = colors.accent)
+                                Spacer(Modifier.width(5.dp))
+                                Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colors.labelTertiary, modifier = Modifier.size(19.dp))
+                            }
+                            Spacer(Modifier.height(9.dp))
+                            Text("$started  →  $finished", style = ArtType.Caption1, color = colors.labelSecondary)
+                        }
+                    }
                 }
-            }
         }
     }
 }
@@ -846,7 +838,7 @@ private fun HistoryTab(
 private fun WrongTab(
     data: BankData,
     contentPadding: PaddingValues,
-    onOpenDetail: (String) -> Unit,
+    onOpenBook: (String) -> Unit,
     onOpenLibrary: () -> Unit,
     onRedo: () -> Unit,
 ) {
@@ -875,7 +867,13 @@ private fun WrongTab(
         } else {
             item {
                 GlassCard(modifier = Modifier.fillMaxWidth(), elevation = 8.dp, padding = PaddingValues(14.dp)) {
-                    QuestionFilterBar(data = data, selection = filter, resultCount = visible.size, onSelectionChange = { filter = it })
+                    QuestionFilterBar(
+                        data = data,
+                        selection = filter,
+                        resultCount = visible.size,
+                        availableQuestions = wrong,
+                        onSelectionChange = { filter = it },
+                    )
                 }
             }
             item {
@@ -912,17 +910,19 @@ private fun WrongTab(
                 item {
                     Text("当前筛选下没有错题，可切换书目目录或知识点模块。", style = ArtType.Footnote, color = colors.labelSecondary, modifier = Modifier.padding(vertical = 12.dp))
                 }
-            }
-            items(visible.size, key = { visible[it].uid }) { index ->
-                val q = visible[index]
-                val progress = data.progress[q.uid]
-                QuestionListCard(
-                    question = q,
-                    data = data,
-                    accentColor = colors.red,
-                    metaText = "最近答错 · 累计作答 ${progress?.attempts ?: 0} 次，答对 ${progress?.correctCount ?: 0} 次",
-                    onClick = { onOpenDetail(q.uid) },
-                )
+            } else {
+                val groups = groupedQuestionsByBook(visible, data)
+                items(groups, key = { "wrong-book-${it.first.id}" }) { (book, units) ->
+                    val count = units.sumOf { it.second.size }
+                    RecordDirectoryCard(
+                        book = book,
+                        detail = "${units.size} 个章节 · $count 道错题",
+                        meta = "点击按编—章—节查看错题",
+                        progress = count.toFloat() / data.questionsOfBook(book.id).size.coerceAtLeast(1),
+                        tint = colors.red,
+                        onClick = { onOpenBook(book.id) },
+                    )
+                }
             }
         }
     }
@@ -932,7 +932,7 @@ private fun WrongTab(
 private fun FavoritesTab(
     data: BankData,
     contentPadding: PaddingValues,
-    onOpenDetail: (String) -> Unit,
+    onOpenBook: (String) -> Unit,
     onOpenLibrary: () -> Unit,
     onPractice: () -> Unit,
 ) {
@@ -961,7 +961,13 @@ private fun FavoritesTab(
         } else {
             item {
                 GlassCard(modifier = Modifier.fillMaxWidth(), elevation = 8.dp, padding = PaddingValues(14.dp)) {
-                    QuestionFilterBar(data = data, selection = filter, resultCount = visible.size, onSelectionChange = { filter = it })
+                    QuestionFilterBar(
+                        data = data,
+                        selection = filter,
+                        resultCount = visible.size,
+                        availableQuestions = favorites,
+                        onSelectionChange = { filter = it },
+                    )
                 }
             }
             item {
@@ -998,32 +1004,156 @@ private fun FavoritesTab(
                 item {
                     Text("当前筛选下没有收藏题目。", style = ArtType.Footnote, color = colors.labelSecondary, modifier = Modifier.padding(vertical = 12.dp))
                 }
-            }
-            items(visible.size, key = { visible[it].uid }) { index ->
-                val q = visible[index]
-                val progress = data.progress[q.uid]
-                QuestionListCard(
-                    question = q,
-                    data = data,
-                    accentColor = colors.orange,
-                    metaText = when {
-                        progress == null || progress.attempts == 0 -> "尚未作答 · 收藏于 ${formatRelativeTime(data.favoriteTimes[q.uid] ?: 0L)}"
-                        progress.lastCorrect == true -> "最近答对 · 已收藏"
-                        else -> "最近答错 · 已收入错题本"
-                    },
-                    onClick = { onOpenDetail(q.uid) },
-                )
+            } else {
+                val groups = groupedQuestionsByBook(visible, data)
+                items(groups, key = { "favorite-book-${it.first.id}" }) { (book, units) ->
+                    val count = units.sumOf { it.second.size }
+                    RecordDirectoryCard(
+                        book = book,
+                        detail = "${units.size} 个章节 · $count 道收藏",
+                        meta = "点击按编—章—节查看收藏题目",
+                        progress = count.toFloat() / data.questionsOfBook(book.id).size.coerceAtLeast(1),
+                        tint = colors.orange,
+                        onClick = { onOpenBook(book.id) },
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun QuestionListCard(
+private fun RecordDirectoryCard(
+    book: Book,
+    detail: String,
+    meta: String,
+    progress: Float,
+    tint: Color,
+    onClick: () -> Unit,
+) {
+    val colors = ArtTheme.colors
+    GlassCard(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        elevation = 10.dp,
+        padding = PaddingValues(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BookCoverArt(
+                book = book,
+                modifier = Modifier.width(42.dp).height(58.dp),
+                cornerRadius = 10.dp,
+                compact = true,
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = book.displayTitle,
+                    style = ArtType.Headline,
+                    color = colors.labelPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = listOfNotNull(
+                        book.bankLabel.takeIf { it.isNotBlank() },
+                        detail,
+                    ).joinToString(" · "),
+                    style = ArtType.Caption1,
+                    color = colors.labelSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(8.dp))
+                LinearProgressBar(progress = progress.coerceIn(0f, 1f), height = 5.dp, color = tint)
+                Spacer(Modifier.height(5.dp))
+                Text(meta, style = ArtType.Caption1, color = colors.labelSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.width(7.dp))
+            Icon(Icons.Rounded.ChevronRight, contentDescription = "进入${book.displayTitle}", tint = colors.labelTertiary, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+@Composable
+internal fun RecordUnitGroupHeader(
+    unit: BookUnit?,
+    questionCount: Int,
+    modifier: Modifier = Modifier,
+    expanded: Boolean? = null,
+    onClick: (() -> Unit)? = null,
+) {
+    val colors = ArtTheme.colors
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (onClick != null) {
+                    Modifier
+                        .clickable(onClick = onClick)
+                        .semantics {
+                            contentDescription = if (expanded == true) "收起本章节" else "展开本章节"
+                        }
+                } else {
+                    Modifier
+                },
+            )
+            .padding(horizontal = 4.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconTile(color = colors.accent, size = 28.dp, shape = RoundedCornerShape(9.dp)) {
+            Icon(Icons.Rounded.Layers, contentDescription = null, tint = colors.accent, modifier = Modifier.size(15.dp))
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = unit?.let { shortUnitTitle(it.title) } ?: "未分章节",
+            style = ArtType.SubheadlineMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.labelPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Text("$questionCount 题", style = ArtType.Caption1, color = colors.labelTertiary)
+        if (expanded != null) {
+            Spacer(Modifier.width(5.dp))
+            Icon(
+                imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                contentDescription = null,
+                tint = colors.labelSecondary,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+internal fun groupedQuestionsByBook(
+    questions: List<Question>,
+    data: BankData,
+): List<Pair<Book, List<Pair<BookUnit?, List<Question>>>>> {
+    val bookOrder = data.books.withIndex().associate { it.value.id to it.index }
+    return questions
+        .groupBy { it.bookId }
+        .mapNotNull { (bookId, bookQuestions) ->
+            val book = data.bookById(bookId) ?: return@mapNotNull null
+            val units = bookQuestions
+                .groupBy { it.unitId }
+                .map { (unitId, unitQuestions) ->
+                    data.unitById(bookId, unitId) to unitQuestions
+                }
+                .sortedWith(compareBy<Pair<BookUnit?, List<Question>>> { it.first?.order ?: Int.MAX_VALUE })
+            book to units
+        }
+        .sortedBy { bookOrder[it.first.id] ?: Int.MAX_VALUE }
+}
+
+@Composable
+internal fun QuestionListCard(
     question: Question,
     data: BankData,
     accentColor: Color,
     metaText: String,
+    showLocation: Boolean = true,
     onClick: () -> Unit,
 ) {
     val colors = ArtTheme.colors
@@ -1049,14 +1179,16 @@ private fun QuestionListCard(
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.height(7.dp))
-        Text(
-            text = listOfNotNull(book?.title?.let { "《$it》" }, unit?.let { shortUnitTitle(it.title) }).joinToString(" · "),
-            style = ArtType.Caption1,
-            color = colors.labelSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (showLocation) {
+            Spacer(Modifier.height(7.dp))
+            Text(
+                text = listOfNotNull(book?.displayTitle?.let { "《$it》" }, unit?.let { shortUnitTitle(it.title) }).joinToString(" · "),
+                style = ArtType.Caption1,
+                color = colors.labelSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         Spacer(Modifier.height(7.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -1070,6 +1202,29 @@ private fun QuestionListCard(
             Text("查看解析", style = ArtType.Caption1Medium.copy(fontWeight = FontWeight.SemiBold), color = colors.accent)
             Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colors.accent, modifier = Modifier.size(16.dp))
         }
+    }
+}
+
+@Composable
+private fun RecordCompactMetric(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    val colors = ArtTheme.colors
+    Column(modifier = modifier) {
+        Text(label, style = ArtType.Caption1, color = colors.labelSecondary)
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = value,
+            style = ArtType.SubheadlineMedium.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum",
+            ),
+            color = colors.labelPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

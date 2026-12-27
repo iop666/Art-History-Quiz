@@ -9,7 +9,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -47,8 +46,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import androidx.navigation.navArgument
 import com.arthistoryquiz.app.AppContainer
 import com.arthistoryquiz.app.data.BackupAnalysis
@@ -66,14 +63,16 @@ import com.arthistoryquiz.app.ui.components.TabBarItem
 import com.arthistoryquiz.app.ui.components.statusBarTopPadding
 import com.arthistoryquiz.app.ui.home.HomeScreen
 import com.arthistoryquiz.app.ui.library.BookDetailScreen
+import com.arthistoryquiz.app.ui.library.KnowledgeDirectoryDetailScreen
 import com.arthistoryquiz.app.ui.library.KnowledgePointsScreen
 import com.arthistoryquiz.app.ui.library.LibraryScreen
 import com.arthistoryquiz.app.ui.practice.CustomPracticeScreen
 import com.arthistoryquiz.app.ui.practice.PracticeScreen
 import com.arthistoryquiz.app.ui.practice.ResultScreen
 import com.arthistoryquiz.app.ui.records.RecordsScreen
+import com.arthistoryquiz.app.ui.records.RecordsHierarchyScreen
+import com.arthistoryquiz.app.ui.records.RecordsHierarchyKind
 import com.arthistoryquiz.app.ui.settings.ArtBooksSheet
-import com.arthistoryquiz.app.ui.settings.BookImportSheet
 import com.arthistoryquiz.app.ui.settings.SettingsScreen
 import com.arthistoryquiz.app.ui.theme.ArtHistoryTheme
 import com.arthistoryquiz.app.ui.theme.ArtTheme
@@ -90,17 +89,27 @@ object Routes {
     const val HOME = "home"
     const val LIBRARY = "library"
     const val RECORDS = "records"
+    const val RECORDS_MASTERY = "records/mastery/{bookId}"
+    const val RECORDS_INDEX = "records/index/{bookId}"
+    const val RECORDS_WRONG_BOOK = "records/wrong/{bookId}"
+    const val RECORDS_FAVORITES_BOOK = "records/favorites/{bookId}"
     const val SETTINGS = "settings"
     const val BOOK = "book/{bookId}"
     const val KNOWLEDGE = "knowledge/{bookId}"
+    const val KNOWLEDGE_DETAIL = "knowledge/{bookId}/{entryId}"
     const val PRACTICE = "practice/{sessionId}"
     const val RESULT = "result/{sessionId}?history={history}"
     const val CUSTOM = "custom-practice"
 
     fun book(bookId: String): String = "book/$bookId"
     fun knowledge(bookId: String): String = "knowledge/$bookId"
+    fun knowledgeDetail(bookId: String, entryId: String): String = "knowledge/$bookId/$entryId"
     fun practice(sessionId: String): String = "practice/$sessionId"
     fun result(sessionId: String, fromHistory: Boolean = false): String = "result/$sessionId?history=$fromHistory"
+    fun recordsMastery(bookId: String): String = "records/mastery/$bookId"
+    fun recordsIndex(bookId: String): String = "records/index/$bookId"
+    fun recordsWrongBook(bookId: String): String = "records/wrong/$bookId"
+    fun recordsFavoritesBook(bookId: String): String = "records/favorites/$bookId"
 }
 
 private val topLevelRoutes = setOf(Routes.HOME, Routes.LIBRARY, Routes.RECORDS, Routes.SETTINGS)
@@ -118,7 +127,6 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
         val context = LocalContext.current
 
         var libraryTab by rememberSaveable { mutableIntStateOf(0) }
-        var showImportSheet by remember { mutableStateOf(false) }
         var showArtBooksSheet by remember { mutableStateOf(false) }
         var pendingBackup by remember { mutableStateOf<BackupAnalysis?>(null) }
         var backupErrorMessage by remember { mutableStateOf<String?>(null) }
@@ -143,7 +151,6 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                 TabBarItem(Routes.SETTINGS, "设置", Icons.Rounded.Settings),
             )
         }
-
         fun navigateTop(route: String) {
             navController.navigate(route) {
                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -155,10 +162,12 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
         fun startPractice(scopeRequest: PracticeScope, count: Int?, shuffle: Boolean, options: PracticeOptions) {
             scope.launch {
                 val session = container.repository.createSession(scopeRequest, count, shuffle, options = options)
-                if (session == null) {
-                    container.showMessage("该范围暂时没有题目")
-                } else {
-                    navController.navigate(Routes.practice(session.id))
+                withContext(Dispatchers.Main.immediate) {
+                    if (session == null) {
+                        container.showMessage("该范围暂时没有题目")
+                    } else {
+                        navController.navigate(Routes.practice(session.id))
+                    }
                 }
             }
         }
@@ -226,7 +235,6 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
         }
 
         val rootBackground = ArtTheme.colors.background
-        val dockHazeState = rememberHazeState()
         Box(modifier = Modifier.fillMaxSize().background(rootBackground)) {
             if (!ready) {
                 SystemBackground {
@@ -238,18 +246,18 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                 NavHost(
                     navController = navController,
                     startDestination = Routes.HOME,
-                    modifier = Modifier.fillMaxSize().hazeSource(dockHazeState),
+                    modifier = Modifier.fillMaxSize(),
                     enterTransition = {
                         val bothTabs = initialState.destination.route in topLevelRoutes && targetState.destination.route in topLevelRoutes
                         if (bothTabs) {
-                            fadeIn(tween(200)) + scaleIn(initialScale = 0.992f, animationSpec = tween(240))
+                            fadeIn(tween(160))
                         } else {
                             fadeIn(tween(260)) + slideInHorizontally(tween(320)) { it / 5 }
                         }
                     },
                     exitTransition = {
                         val bothTabs = initialState.destination.route in topLevelRoutes && targetState.destination.route in topLevelRoutes
-                        if (bothTabs) fadeOut(tween(140)) else fadeOut(tween(180))
+                        if (bothTabs) fadeOut(tween(110)) else fadeOut(tween(180))
                     },
                     popEnterTransition = {
                         fadeIn(tween(240)) + slideInHorizontally(tween(300)) { -it / 8 }
@@ -266,6 +274,9 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                             onSavePracticePreset = { key, preset -> scope.launch { container.settingsRepository.setPracticePreset(key, preset) } },
                             onResumePractice = { sessionId -> navController.navigate(Routes.practice(sessionId)) },
                             onOpenBook = { bookId -> navController.navigate(Routes.book(bookId)) },
+                            onOpenKnowledgeDetail = { bookId, entryId ->
+                                navController.navigate(Routes.knowledgeDetail(bookId, entryId))
+                            },
                             onOpenLibrary = { tab ->
                                 libraryTab = tab.coerceIn(0, 2)
                                 navigateTop(Routes.LIBRARY)
@@ -278,6 +289,58 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                         )
                     }
 
+                    composable(
+                        route = Routes.RECORDS_MASTERY,
+                        arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
+                    ) { entry ->
+                        RecordsHierarchyScreen(
+                            data = data,
+                            bookId = entry.arguments?.getString("bookId").orEmpty(),
+                            kind = RecordsHierarchyKind.MASTERY,
+                            onBack = { navController.popBackStack() },
+                            onToggleFavorite = ::toggleFavorite,
+                        )
+                    }
+
+                    composable(
+                        route = Routes.RECORDS_INDEX,
+                        arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
+                    ) { entry ->
+                        RecordsHierarchyScreen(
+                            data = data,
+                            bookId = entry.arguments?.getString("bookId").orEmpty(),
+                            kind = RecordsHierarchyKind.INDEX,
+                            onBack = { navController.popBackStack() },
+                            onToggleFavorite = ::toggleFavorite,
+                        )
+                    }
+
+                    composable(
+                        route = Routes.RECORDS_WRONG_BOOK,
+                        arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
+                    ) { entry ->
+                        RecordsHierarchyScreen(
+                            data = data,
+                            bookId = entry.arguments?.getString("bookId").orEmpty(),
+                            kind = RecordsHierarchyKind.WRONG,
+                            onBack = { navController.popBackStack() },
+                            onToggleFavorite = ::toggleFavorite,
+                        )
+                    }
+
+                    composable(
+                        route = Routes.RECORDS_FAVORITES_BOOK,
+                        arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
+                    ) { entry ->
+                        RecordsHierarchyScreen(
+                            data = data,
+                            bookId = entry.arguments?.getString("bookId").orEmpty(),
+                            kind = RecordsHierarchyKind.FAVORITES,
+                            onBack = { navController.popBackStack() },
+                            onToggleFavorite = ::toggleFavorite,
+                        )
+                    }
+
                     composable(Routes.LIBRARY) {
                         LibraryScreen(
                             data = data,
@@ -286,7 +349,7 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                             onSelectTab = { libraryTab = it.coerceIn(0, 2) },
                             onOpenBook = { bookId -> navController.navigate(Routes.book(bookId)) },
                             onStartPractice = ::startPractice,
-                            onOpenImport = { showImportSheet = true },
+                            onOpenImport = { showArtBooksSheet = true },
                             onOpenCustomPractice = ::openCustomPractice,
                             onToggleFavorite = ::toggleFavorite,
                             onSaveTimerSeconds = { seconds -> scope.launch { container.settingsRepository.setTimerSeconds(seconds) } },
@@ -305,6 +368,10 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                             onToggleFavorite = ::toggleFavorite,
                             onSaveTimerSeconds = { seconds -> scope.launch { container.settingsRepository.setTimerSeconds(seconds) } },
                             onMessage = container::showMessage,
+                            onOpenMasteryBook = { bookId -> navController.navigate(Routes.recordsMastery(bookId)) },
+                            onOpenIndexBook = { bookId -> navController.navigate(Routes.recordsIndex(bookId)) },
+                            onOpenWrongBook = { bookId -> navController.navigate(Routes.recordsWrongBook(bookId)) },
+                            onOpenFavoritesBook = { bookId -> navController.navigate(Routes.recordsFavoritesBook(bookId)) },
                         )
                     }
 
@@ -313,8 +380,7 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                             settings = settings,
                             data = data,
                             settingsRepository = container.settingsRepository,
-                            onOpenImport = { showImportSheet = true },
-                            onOpenArtBooks = { showArtBooksSheet = true },
+                            onOpenImport = { showArtBooksSheet = true },
                             onImportBackup = { backupPicker.launch(arrayOf("application/json", "text/plain", "*/*")) },
                             onExportBackup = ::exportBackup,
                             onHistoryLimitChange = { limit ->
@@ -327,6 +393,12 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                                 scope.launch {
                                     container.repository.clearLearningData()
                                     container.showMessage("学习记录已清除")
+                                }
+                            },
+                            onResetQuestionIndices = { bookIds ->
+                                scope.launch {
+                                    val count = container.repository.resetQuestionIndices(bookIds)
+                                    container.showMessage("已重置 $count 道客观题的题目指数")
                                 }
                             },
                             onResetDefaults = {
@@ -374,6 +446,24 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                         val bookId = entry.arguments?.getString("bookId").orEmpty()
                         KnowledgePointsScreen(
                             bookId = bookId,
+                            data = data,
+                            onBack = { navController.popBackStack() },
+                            onOpenEntry = { entryId ->
+                                navController.navigate(Routes.knowledgeDetail(bookId, entryId))
+                            },
+                        )
+                    }
+
+                    composable(
+                        route = Routes.KNOWLEDGE_DETAIL,
+                        arguments = listOf(
+                            navArgument("bookId") { type = NavType.StringType },
+                            navArgument("entryId") { type = NavType.StringType },
+                        ),
+                    ) { entry ->
+                        KnowledgeDirectoryDetailScreen(
+                            bookId = entry.arguments?.getString("bookId").orEmpty(),
+                            entryId = entry.arguments?.getString("entryId").orEmpty(),
                             data = data,
                             onBack = { navController.popBackStack() },
                         )
@@ -482,7 +572,6 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
                     items = tabItems,
                     selectedRoute = currentRoute,
                     onSelect = { route -> navigateTop(route) },
-                    hazeState = dockHazeState,
                 )
             }
 
@@ -499,30 +588,16 @@ fun ArtHistoryQuizRoot(container: AppContainer) {
             }
         }
 
-        if (showImportSheet) {
-            BookImportSheet(
-                installer = container.packageInstaller,
-                onDismiss = { showImportSheet = false },
-                onImported = { summary ->
-                    showImportSheet = false
-                    libraryTab = 1
-                    container.showMessage(
-                        if (summary.updated) "已更新《${summary.title}》，共 ${summary.questionCount} 道题"
-                        else "已导入《${summary.title}》，共 ${summary.questionCount} 道题",
-                    )
-                    navController.navigate(Routes.book(summary.bookId))
-                },
-            )
-        }
-
         if (showArtBooksSheet) {
             ArtBooksSheet(
                 data = data,
                 settings = settings,
                 catalogClient = container.artBooksCatalog,
                 installer = container.packageInstaller,
-                onSaveToken = { token -> scope.launch { container.settingsRepository.setGithubToken(token) } },
+                onAddRepo = { repo -> scope.launch { container.settingsRepository.addGithubBookRepo(repo) } },
+                onRemoveRepo = { repo -> scope.launch { container.settingsRepository.removeGithubBookRepo(repo) } },
                 onImported = { summary ->
+                    libraryTab = 1
                     container.showMessage(
                         if (summary.updated) "已更新《" + summary.title + "》，共 " + summary.questionCount + " 道题"
                         else "已导入《" + summary.title + "》，共 " + summary.questionCount + " 道题",

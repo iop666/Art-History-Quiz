@@ -11,6 +11,29 @@ import org.junit.Test
 class CollapsingHeaderStateTest {
 
     @Test
+    fun expandsWhenInertialScrollReturnsContentToTop() {
+        val state = CollapsingHeaderState(
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            collapseDistancePx = 1_000f,
+        )
+
+        state.connection.onPreScroll(
+            available = Offset(0f, -600f),
+            source = NestedScrollSource.UserInput,
+        )
+        assertEquals(0.6f, state.progress, 0.001f)
+
+        val consumedByHeader = state.connection.onPostScroll(
+            consumed = Offset(0f, 600f),
+            available = Offset(0f, 600f),
+            source = NestedScrollSource.SideEffect,
+        )
+
+        assertEquals(600f, consumedByHeader.y, 0.001f)
+        assertEquals(0f, state.progress, 0.001f)
+    }
+
+    @Test
     fun expandsOnlyFromDownwardDeltaLeftAfterContentReachesTop() {
         val state = CollapsingHeaderState(
             scope = CoroutineScope(Dispatchers.Unconfined),

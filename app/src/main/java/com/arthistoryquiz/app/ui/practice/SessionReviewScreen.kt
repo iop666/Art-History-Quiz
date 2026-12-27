@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,7 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -42,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.arthistoryquiz.app.data.model.BankData
 import com.arthistoryquiz.app.data.model.Citation
+import com.arthistoryquiz.app.data.model.KnowledgePoint
 import com.arthistoryquiz.app.data.model.PracticeSession
 import com.arthistoryquiz.app.data.model.QuestionType
 import com.arthistoryquiz.app.ui.components.ArtButton
@@ -49,6 +52,7 @@ import com.arthistoryquiz.app.ui.components.ArtButtonStyle
 import com.arthistoryquiz.app.ui.components.ArtIconButton
 import com.arthistoryquiz.app.ui.components.CitationDetailSheet
 import com.arthistoryquiz.app.ui.components.ExplanationSection
+import com.arthistoryquiz.app.ui.components.KnowledgePointDetailSheet
 import com.arthistoryquiz.app.ui.components.PillTag
 import com.arthistoryquiz.app.ui.components.SystemBackground
 import com.arthistoryquiz.app.ui.components.difficultyLabel
@@ -72,7 +76,7 @@ fun SessionReviewScreen(
     val sessionAttempts = remember(data.attempts, session.id) { data.attempts.filter { it.sessionId == session.id } }
     val indexedQuestions = remember(session, data.questions, sessionAttempts, scope) {
         session.questionUids.mapIndexedNotNull { index, uid ->
-            val question = data.questions.firstOrNull { it.uid == uid } ?: return@mapIndexedNotNull null
+            val question = data.questionByUid(uid) ?: return@mapIndexedNotNull null
             val wrong = sessionAttempts.any { it.questionUid == uid && !it.isCorrect }
             if (scope == SessionReviewScope.WRONG_ONLY && !wrong) null else Triple(index, question, wrong)
         }
@@ -87,14 +91,14 @@ fun SessionReviewScreen(
         }
         return
     }
-    var page by remember(scope, session.id) { mutableIntStateOf(0) }
+    val pagerState = key(scope, session.id) {
+        rememberPagerState(initialPage = 0, pageCount = { indexedQuestions.size })
+    }
     var showOverview by remember(scope, session.id) { mutableStateOf(false) }
-    val safePage = page.coerceIn(0, indexedQuestions.lastIndex)
-    val (originalIndex, question, isWrong) = indexedQuestions[safePage]
-    val attempt = sessionAttempts.lastOrNull { it.questionUid == question.uid && !it.isCorrect }
-    val selectedWrong = attempt?.selected.orEmpty()
+    val safePage = pagerState.currentPage.coerceIn(0, indexedQuestions.lastIndex)
+    val currentOriginalIndex = indexedQuestions[safePage].first
     var citation by remember { mutableStateOf<Citation?>(null) }
-    val scroll = rememberScrollState()
+    var knowledgePoint by remember { mutableStateOf<KnowledgePoint?>(null) }
     val overviewCells = remember(indexedQuestions, safePage, scope) {
         val counts = mutableMapOf<QuestionType, Int>()
         indexedQuestions.mapIndexed { reviewIndex, (_, reviewQuestion, wrong) ->
@@ -127,7 +131,7 @@ fun SessionReviewScreen(
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(if (scope == SessionReviewScope.WRONG_ONLY) "错题回顾" else "全部题目解析", style = ArtType.Title2, color = colors.labelPrimary)
-                    Text("${safePage + 1} / ${indexedQuestions.size} · 本套卷第 ${originalIndex + 1} 题", style = ArtType.Caption1, color = colors.labelSecondary)
+                    Text("${safePage + 1} / ${indexedQuestions.size} · 本套卷第 ${currentOriginalIndex + 1} 题", style = ArtType.Caption1, color = colors.labelSecondary)
                 }
                 ArtButton(
                     text = "题目总览",
@@ -137,50 +141,89 @@ fun SessionReviewScreen(
                     size = ButtonSize.SMALL,
                 )
             }
-            Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 20.dp).padding(top = 10.dp, bottom = 18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PillTag(question.type.label, color = colors.accent)
-                    PillTag(difficultyLabel(question.difficulty), color = colors.orange)
-                    PillTag("本套卷第 ${originalIndex + 1} 题", color = colors.labelSecondary)
-                }
-                Spacer(Modifier.size(12.dp))
-                Text(question.stem, style = ArtType.Title3, color = colors.labelPrimary)
-                Spacer(Modifier.size(16.dp))
-                question.options.forEach { option ->
-                    val correct = option.id in question.answer
-                    val wrongSelected = scope == SessionReviewScope.WRONG_ONLY && option.id in selectedWrong
-                    val tint = when {
-                        correct -> colors.green
-                        wrongSelected -> colors.red
-                        else -> colors.labelSecondary
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                key = { reviewIndex -> indexedQuestions[reviewIndex].second.uid },
+            ) { reviewIndex ->
+                val (originalIndex, question, _) = indexedQuestions[reviewIndex]
+                val attempt = sessionAttempts.lastOrNull { it.questionUid == question.uid && !it.isCorrect }
+                val selectedWrong = attempt?.selected.orEmpty()
+                val scroll = rememberScrollState()
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(scroll)
+                        .padding(horizontal = 20.dp)
+                        .padding(top = 10.dp, bottom = 18.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PillTag(question.type.label, color = colors.accent)
+                        PillTag(difficultyLabel(question.difficulty), color = colors.orange)
+                        PillTag("本套卷第 ${originalIndex + 1} 题", color = colors.labelSecondary)
                     }
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(18.dp))
-                            .background(tint.copy(alpha = if (correct || wrongSelected) 0.13f else 0.05f))
-                            .border(1.dp, tint.copy(alpha = if (correct || wrongSelected) 0.48f else 0.16f), RoundedCornerShape(18.dp))
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(26.dp).clip(CircleShape).background(tint.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = if (correct) Icons.Rounded.CheckCircle else if (wrongSelected) Icons.Rounded.Cancel else Icons.Rounded.CheckCircle,
-                                    contentDescription = null,
-                                    tint = tint,
-                                    modifier = Modifier.size(16.dp),
-                                )
+                    Spacer(Modifier.size(12.dp))
+                    Text(question.stem, style = ArtType.Title3, color = colors.labelPrimary)
+                    Spacer(Modifier.size(16.dp))
+                    if (question.type == QuestionType.FILL_BLANK) {
+                        val userAnswer = attempt?.selected?.firstOrNull().orEmpty()
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(18.dp))
+                                .background(colors.fillQuaternary)
+                                .border(1.dp, colors.separator, RoundedCornerShape(18.dp))
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                        ) {
+                            Text("你的答案", style = ArtType.Caption1Medium, color = colors.labelSecondary)
+                            Spacer(Modifier.size(4.dp))
+                            Text(
+                                userAnswer.ifBlank { "未作答" },
+                                style = ArtType.SubheadlineMedium,
+                                color = if (userAnswer.isBlank()) colors.labelTertiary else colors.labelPrimary,
+                            )
+                        }
+                    } else {
+                        question.options.forEach { option ->
+                            val correct = option.id in question.answer
+                            val wrongSelected = scope == SessionReviewScope.WRONG_ONLY && option.id in selectedWrong
+                            val tint = when {
+                                correct -> colors.green
+                                wrongSelected -> colors.red
+                                else -> colors.labelSecondary
                             }
-                            Spacer(Modifier.width(10.dp))
-                            Text(option.text, style = ArtType.SubheadlineMedium, color = colors.labelPrimary, modifier = Modifier.weight(1f))
-                            if (correct) Text("正确答案", style = ArtType.Caption2, color = colors.green)
-                            else if (wrongSelected) Text("你的选择", style = ArtType.Caption2, color = colors.red)
-                        }
-                        if (option.analysis.isNotBlank()) {
-                            Spacer(Modifier.size(7.dp))
-                            Text(option.analysis, style = ArtType.Footnote, color = colors.labelSecondary)
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(18.dp))
+                                    .background(tint.copy(alpha = if (correct || wrongSelected) 0.13f else 0.05f))
+                                    .border(1.dp, tint.copy(alpha = if (correct || wrongSelected) 0.48f else 0.16f), RoundedCornerShape(18.dp))
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(26.dp).clip(CircleShape).background(tint.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = if (correct) Icons.Rounded.CheckCircle else if (wrongSelected) Icons.Rounded.Cancel else Icons.Rounded.CheckCircle,
+                                            contentDescription = null,
+                                            tint = tint,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(option.text, style = ArtType.SubheadlineMedium, color = colors.labelPrimary, modifier = Modifier.weight(1f))
+                                    if (correct) Text("正确答案", style = ArtType.Caption2, color = colors.green)
+                                    else if (wrongSelected) Text("你的选择", style = ArtType.Caption2, color = colors.red)
+                                }
+                                if (option.analysis.isNotBlank()) {
+                                    Spacer(Modifier.size(7.dp))
+                                    Text(option.analysis, style = ArtType.Footnote, color = colors.labelSecondary)
+                                }
+                            }
                         }
                     }
+                    ExplanationSection(
+                        question = question,
+                        data = data,
+                        onCitationClick = { citation = it },
+                        onKnowledgePointClick = { knowledgePoint = it },
+                    )
                 }
-                ExplanationSection(question, data, onCitationClick = { citation = it })
             }
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
@@ -188,7 +231,11 @@ fun SessionReviewScreen(
             ) {
                 ArtButton(
                     text = "上一题",
-                    onClick = { page = (safePage - 1).coerceAtLeast(0); scopeCoroutine.launch { scroll.scrollTo(0) } },
+                    onClick = {
+                        scopeCoroutine.launch {
+                            pagerState.animateScrollToPage((safePage - 1).coerceAtLeast(0))
+                        }
+                    },
                     modifier = Modifier.weight(1f),
                     icon = Icons.Rounded.ArrowBack,
                     style = ArtButtonStyle.GLASS,
@@ -197,7 +244,11 @@ fun SessionReviewScreen(
                 )
                 ArtButton(
                     text = "下一题",
-                    onClick = { page = (safePage + 1).coerceAtMost(indexedQuestions.lastIndex); scopeCoroutine.launch { scroll.scrollTo(0) } },
+                    onClick = {
+                        scopeCoroutine.launch {
+                            pagerState.animateScrollToPage((safePage + 1).coerceAtMost(indexedQuestions.lastIndex))
+                        }
+                    },
                     modifier = Modifier.weight(1f),
                     icon = Icons.Rounded.ArrowForward,
                     iconAtEnd = true,
@@ -213,9 +264,10 @@ fun SessionReviewScreen(
             subtitle = "共 ${indexedQuestions.size} 题 · 点击题号快捷跳转",
             cells = overviewCells,
             onJump = { reviewIndex ->
-                page = reviewIndex
                 showOverview = false
-                scopeCoroutine.launch { scroll.scrollTo(0) }
+                scopeCoroutine.launch {
+                    pagerState.scrollToPage(reviewIndex.coerceIn(0, indexedQuestions.lastIndex))
+                }
             },
             onDismiss = { showOverview = false },
             footer = {
@@ -230,4 +282,5 @@ fun SessionReviewScreen(
         )
     }
     citation?.let { CitationDetailSheet(it, data, { citation = null }) }
+    knowledgePoint?.let { KnowledgePointDetailSheet(it, data, { knowledgePoint = null }) }
 }

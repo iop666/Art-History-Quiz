@@ -2,15 +2,19 @@ package com.arthistoryquiz.app.data
 
 import com.arthistoryquiz.app.data.model.ArtModule
 import com.arthistoryquiz.app.data.model.Book
+import com.arthistoryquiz.app.data.model.BookModule
 import com.arthistoryquiz.app.data.model.BookUnit
 import com.arthistoryquiz.app.data.model.Citation
 import com.arthistoryquiz.app.data.model.ExamType
 import com.arthistoryquiz.app.data.model.ExplanationPoint
+import com.arthistoryquiz.app.data.model.KnowledgeDirectoryDetail
+import com.arthistoryquiz.app.data.model.KnowledgeDirectoryEntry
 import com.arthistoryquiz.app.data.model.KnowledgePoint
 import com.arthistoryquiz.app.data.model.Question
 import com.arthistoryquiz.app.data.model.QuestionImage
 import com.arthistoryquiz.app.data.model.QuestionOption
 import com.arthistoryquiz.app.data.model.QuestionType
+import com.arthistoryquiz.app.data.model.normalizeBankType
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -20,7 +24,9 @@ data class ParsedPackage(
     val units: List<BookUnit>,
     val modules: List<ArtModule>,
     val knowledgePoints: List<KnowledgePoint>,
+    val knowledgeDirectory: List<KnowledgeDirectoryEntry>,
     val questions: List<Question>,
+    val bookModules: List<BookModule> = emptyList(),
 )
 
 class PackageValidationException(val errors: List<String>) :
@@ -90,6 +96,11 @@ object BookPackageParser {
             id = bookId,
             title = bookTitle.ifBlank { "未命名书目" },
             subtitle = bookJson.optString("subtitle").trim(),
+            bankType = normalizeBankType(
+                bookJson.optString("bankType"),
+                bookId,
+                bookTitle,
+            ),
             authors = authors,
             publisher = bookJson.optString("publisher").trim(),
             year = bookJson.optString("year").trim(),
@@ -107,37 +118,71 @@ object BookPackageParser {
             category = bookJson.optString("category").trim(),
             isbn = bookJson.optString("isbn").trim(),
             updatedAt = bookJson.optString("updatedAt").trim().ifBlank { bookJson.optString("lastUpdated").trim() },
+            edition = bookJson.optString("edition").trim(),
+            seriesId = bookJson.optString("seriesId").trim(),
         )
 
         // Modules
         val moduleMap = linkedMapOf<String, ArtModule>()
+        val bookModuleMap = linkedMapOf<String, BookModule>()
         var autoOrder = 0
-        fun registerModule(id: String, title: String? = null, description: String = "") {
+        fun registerModule(
+            id: String,
+            title: String? = null,
+            description: String = "",
+            order: Int? = null,
+        ) {
             if (id.isBlank()) return
             val existing = moduleMap[id]
+            val existingBookModule = bookModuleMap[id]
+            val resolvedOrder = order ?: existingBookModule?.order ?: autoOrder++
+            val cleanedTitle = title?.trim().orEmpty()
+            val cleanedDescription = description.trim()
             if (existing == null) {
                 moduleMap[id] = ArtModule(
                     id = id,
-                    title = title?.takeIf { it.isNotBlank() } ?: id,
-                    description = description,
-                    order = autoOrder++,
+                    title = cleanedTitle.ifBlank { id },
+                    description = cleanedDescription,
+                    order = resolvedOrder,
                 )
-            } else if (existing.title == id && !title.isNullOrBlank()) {
-                moduleMap[id] = existing.copy(title = title, description = description.ifBlank { existing.description })
+            } else if (existing.title == id && cleanedTitle.isNotBlank()) {
+                moduleMap[id] = existing.copy(
+                    title = cleanedTitle,
+                    description = cleanedDescription.ifBlank { existing.description },
+                )
             }
+            val resolvedTitle = cleanedTitle.ifBlank { moduleMap[id]?.title ?: id }
+            bookModuleMap[id] = BookModule(
+                bookId = bookId,
+                moduleId = id,
+                title = resolvedTitle,
+                description = cleanedDescription.ifBlank { existingBookModule?.description.orEmpty() },
+                order = resolvedOrder,
+            )
         }
         root.optJSONArray("modules")?.let { arr ->
             for (i in 0 until arr.length()) {
                 when (val item = arr.opt(i)) {
                     is JSONObject -> {
                         val id = item.optString("id").trim()
-                        if (id.isBlank()) errors += "modules[$i].id 不能为空" else registerModule(
-                            id,
-                            item.optString("title").trim().takeIf { it.isNotBlank() },
-                            item.optString("description").trim(),
-                        )
+                        if (id.isBlank()) {
+                            errors += "modules[$i].id 不能为空"
+                        } else if (!ID_REGEX.matches(id)) {
+                            errors += "modules[$i].id 不合法（\"$id\"）"
+                        } else {
+                            registerModule(
+                                id = id,
+                                title = item.optString("title").trim().takeIf { it.isNotBlank() },
+                                description = item.optString("description").trim(),
+                                order = item.optInt("order", i),
+                            )
+                        }
                     }
-                    is String -> if (item.isNotBlank()) registerModule(item.trim())
+                    is String -> if (item.isNotBlank()) {
+                        val id = item.trim()
+                        if (!ID_REGEX.matches(id)) errors += "modules[$i] id 不合法（\"$id\"）"
+                        else registerModule(id)
+                    }
                 }
             }
         }
@@ -170,8 +215,6 @@ object BookPackageParser {
                 unitMap[id] = unit
             }
         }
-        if (units.isEmpty()) errors += "units 至少需要 1 个单元"
-
         // Knowledge points (optional)
         val knowledgePoints = mutableListOf<KnowledgePoint>()
         val kpIds = mutableSetOf<String>()
@@ -184,12 +227,15 @@ object BookPackageParser {
                 if (!ID_REGEX.matches(id)) errors += "knowledgePoints[$i].id 不合法（\"$id\"）"
                 if (title.isBlank()) errors += "knowledgePoints[$i].title 不能为空"
                 if (!kpIds.add(id)) errors += "knowledgePoints 中存在重复 id：$id"
-                val kpModules = kp.optJSONArray("modules").stringList()
-                kpModules.forEach { registerModule(it) }
                 val kpUnitId = kp.optString("unitId").trim().takeIf { it.isNotBlank() }
                 if (kpUnitId != null && !unitMap.containsKey(kpUnitId)) {
                     errors += "knowledgePoints[$id].unitId 不存在：\"$kpUnitId\""
                 }
+                val declaredKpModules = kp.optJSONArray("modules").stringList()
+                val kpModules = declaredKpModules.ifEmpty {
+                    kpUnitId?.let { unitMap[it]?.modules }.orEmpty()
+                }.distinct()
+                kpModules.forEach { registerModule(it) }
                 val kpDifficulty = kp.optInt("difficultyIndex", 0)
                 if (kpDifficulty !in 0..100) {
                     errors += "knowledgePoints[$id].difficultyIndex 必须在 0–100 之间"
@@ -232,11 +278,79 @@ object BookPackageParser {
             }
         }
 
+        // Optional book-level knowledge directory (new interface, backward compatible).
+        val knowledgeDirectory = mutableListOf<KnowledgeDirectoryEntry>()
+        val directoryIds = mutableSetOf<String>()
+        root.optJSONArray("knowledgeDirectory")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val item = arr.optJSONObject(i) ?: continue
+                val id = item.optString("id").trim()
+                val title = item.optString("title").trim()
+                if (!ID_REGEX.matches(id)) {
+                    errors += "knowledgeDirectory[$i].id 不合法（\"$id\"）"
+                }
+                if (title.isBlank()) errors += "knowledgeDirectory[$i].title 不能为空"
+                if (!directoryIds.add(id)) {
+                    errors += "knowledgeDirectory 中存在重复 id：$id"
+                }
+                val directoryChapterIds = item.optJSONArray("chapterIds").stringList()
+                val declaredDirectoryModules = item.optJSONArray("modules").stringList()
+                val directoryModules = declaredDirectoryModules.ifEmpty {
+                    directoryChapterIds.flatMap { chapterId ->
+                        unitMap[chapterId]?.modules.orEmpty()
+                    }.distinct()
+                }.distinct()
+                directoryModules.forEach { moduleId ->
+                    if (!ID_REGEX.matches(moduleId)) {
+                        errors += "knowledgeDirectory[$id].modules 含不合法模块 ID：\"$moduleId\""
+                    } else {
+                        registerModule(moduleId)
+                    }
+                }
+                directoryChapterIds
+                    .filter { it != "cn-book-synthesis" && !unitMap.containsKey(it) }
+                    .forEach { chapterId ->
+                        errors += "knowledgeDirectory[$id].chapterIds 引用了不存在的单元：\"$chapterId\""
+                    }
+                val details = mutableListOf<KnowledgeDirectoryDetail>()
+                item.optJSONArray("details")?.let { detailsArray ->
+                    for (detailIndex in 0 until detailsArray.length()) {
+                        val detail = detailsArray.optJSONObject(detailIndex) ?: continue
+                        val detailTitle = detail.optString("title").trim()
+                        val detailText = detail.optString("text").trim()
+                        if (detailTitle.isNotBlank() && detailText.isNotBlank()) {
+                            details += KnowledgeDirectoryDetail(detailTitle, detailText)
+                        }
+                    }
+                }
+                knowledgeDirectory += KnowledgeDirectoryEntry(
+                    uid = "$bookId::$id",
+                    bookId = bookId,
+                    id = id,
+                    sourceId = item.optString("sourceId").trim(),
+                    title = title.ifBlank { id },
+                    partId = item.optString("partId").trim(),
+                    partTitle = item.optString("partTitle").trim(),
+                    chapterIds = directoryChapterIds,
+                    chapterTitles = item.optJSONArray("chapterTitles").stringList(),
+                    sectionTitles = item.optJSONArray("sectionTitles").stringList(),
+                    level = item.optString("level").trim(),
+                    summary = item.optString("summary").trim(),
+                    keyPoints = item.optJSONArray("keyPoints").stringList(),
+                    commonConfusions = item.optJSONArray("commonConfusions").stringList(),
+                    evidenceBoundaries = item.optString("evidenceBoundaries").trim(),
+                    details = details,
+                    atomCount = item.optInt("atomCount", 0),
+                    order = item.optInt("sortOrder", i),
+                    modules = directoryModules.distinct(),
+                )
+            }
+        }
+
         // Questions
         val questions = mutableListOf<Question>()
         val questionUids = mutableSetOf<String>()
         root.optJSONArray("questions")?.let { arr ->
-            if (arr.length() == 0) errors.add("questions 至少需要 1 道题")
             if (arr.length() > MAX_QUESTIONS) errors.add("questions 数量超过上限 $MAX_QUESTIONS")
             for (i in 0 until arr.length().coerceAtMost(MAX_QUESTIONS + 1)) {
                 val q = arr.optJSONObject(i) ?: run { errors.add("questions[$i] 不是对象"); null } ?: continue
@@ -247,6 +361,7 @@ object BookPackageParser {
                     unitMap = unitMap,
                     moduleMap = moduleMap,
                     kpIds = kpIds,
+                    kpById = knowledgePoints.associateBy { it.id },
                     errors = errors,
                     onModuleFallback = { id, title -> registerModule(id, title) },
                 )?.let { parsed ->
@@ -263,7 +378,18 @@ object BookPackageParser {
 
         // Register fallback modules collected while parsing questions.
         val modules = moduleMap.values.mapIndexed { idx, m -> m.copy(order = idx) }
-        return ParsedPackage(book, units, modules, knowledgePoints, questions)
+        val bookModules = bookModuleMap.values.sortedWith(
+            compareBy<BookModule>({ it.order }, { it.moduleId }),
+        )
+        return ParsedPackage(
+            book,
+            units,
+            modules,
+            knowledgePoints,
+            knowledgeDirectory,
+            questions,
+            bookModules,
+        )
     }
 
     private fun parseQuestion(
@@ -273,6 +399,7 @@ object BookPackageParser {
         unitMap: Map<String, BookUnit>,
         moduleMap: MutableMap<String, ArtModule>,
         kpIds: Set<String>,
+        kpById: Map<String, KnowledgePoint>,
         errors: MutableList<String>,
         onModuleFallback: (String, String) -> Unit,
     ): Question? {
@@ -338,8 +465,16 @@ object BookPackageParser {
             valid = false
         }
         val referenceAnswer = q.optString("referenceAnswer").trim().ifBlank { q.optString("answerText").trim() }
-        if (type != null && !type.isChoice && referenceAnswer.isBlank()) {
+        if (type == QuestionType.FILL_BLANK && referenceAnswer.isBlank()) {
             errors += "$tag ${type.label}必须提供 referenceAnswer"
+            valid = false
+        }
+        if (type == QuestionType.FILL_BLANK && options.isNotEmpty()) {
+            errors += "$tag 填空题不应携带 options"
+            valid = false
+        }
+        if (type == QuestionType.FILL_BLANK && answer.isNotEmpty()) {
+            errors += "$tag 填空题不应携带 answer 选项 ID"
             valid = false
         }
 
@@ -388,7 +523,7 @@ object BookPackageParser {
             if (moduleMap[id] == null) onModuleFallback(id, if (unit != null && id == unit.id) unit.title else id)
         }
 
-        val kpRefs = q.optJSONArray("knowledgePoints").stringList()
+        val kpRefs = q.optJSONArray("knowledgePoints").stringList().toMutableList()
         val explanation = mutableListOf<ExplanationPoint>()
         val expArr = q.optJSONArray("explanation")
         if (expArr == null || expArr.length() == 0) {
@@ -435,13 +570,33 @@ object BookPackageParser {
                             errors += "$tag explanation[$j].citations[$k] 需要 unitId 或 locator 说明出处位置"
                             valid = false
                         }
+                        val inferredKp = if (ownBook) {
+                            kpById.values
+                                .filter { kp ->
+                                    kp.title.isNotBlank() &&
+                                        kp.title in locator &&
+                                        (cUnitId == null || kp.unitId == cUnitId)
+                                }
+                                .maxByOrNull { it.title.length }
+                        } else {
+                            null
+                        }
+                        val currentKp = cKpId?.let(kpById::get)
+                        val resolvedKpId = when {
+                            inferredKp != null &&
+                                (currentKp == null || currentKp.title !in locator) -> inferredKp.id
+                            else -> cKpId
+                        }
+                        if (resolvedKpId != null && resolvedKpId !in kpRefs) {
+                            kpRefs += resolvedKpId
+                        }
                         citations += Citation(
                             bookId = cBookId,
                             bookTitle = cTitle,
                             unitId = cUnitId,
                             locator = locator,
                             note = note,
-                            knowledgePointId = cKpId,
+                            knowledgePointId = resolvedKpId,
                         )
                     }
                 }
@@ -461,6 +616,16 @@ object BookPackageParser {
         val tip = q.optString("tip").trim().takeIf { it.isNotBlank() }
 
         if (!valid || type == null) return null
+        val scoringPoints = q.optJSONArray("scoringPoints").stringList()
+        val acceptedAnswers = q.optJSONArray("acceptedAnswers").stringList()
+        val normalizedScoringPoints = if (type == QuestionType.FILL_BLANK) {
+            (scoringPoints + acceptedAnswers + referenceAnswer)
+                .map(String::trim)
+                .filter(String::isNotBlank)
+                .distinct()
+        } else {
+            scoringPoints
+        }
         return Question(
             uid = "${book.id}::$localId",
             bookId = book.id,
@@ -481,7 +646,9 @@ object BookPackageParser {
             difficultyIndex = difficultyIndex,
             variant = q.optString("variant").trim().ifBlank { "standard" },
             referenceAnswer = referenceAnswer,
-            scoringPoints = q.optJSONArray("scoringPoints").stringList(),
+            scoringPoints = normalizedScoringPoints,
+            sourceRef = q.optString("sourceRef").trim(),
+            examSource = q.optString("examSource").trim(),
         )
     }
 

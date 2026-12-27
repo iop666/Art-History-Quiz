@@ -13,6 +13,7 @@ import com.arthistoryquiz.app.data.model.ItemStatus
 import com.arthistoryquiz.app.data.model.PracticeOptions
 import com.arthistoryquiz.app.data.model.PracticeSession
 import com.arthistoryquiz.app.data.model.Question
+import com.arthistoryquiz.app.data.model.QuestionDisplayMode
 import com.arthistoryquiz.app.data.model.QuestionOption
 import com.arthistoryquiz.app.data.model.QuestionType
 import com.arthistoryquiz.app.data.model.SessionItem
@@ -57,7 +58,9 @@ data class PracticeUiState(
     val examElapsedSeconds: Long = 0L,
     val examTimeExpired: Boolean = false,
     val autoNextOnSelect: Boolean = false,
+    val displayMode: QuestionDisplayMode = QuestionDisplayMode.ONE_PER_PAGE,
     val fontScale: Float = 1f,
+    val displayOptionsByIndex: Map<Int, List<QuestionOption>> = emptyMap(),
 ) {
     val currentQuestion: Question? get() = questions.getOrNull(currentIndex)
     val total: Int get() = questions.size
@@ -70,7 +73,14 @@ data class PracticeUiState(
         }
     val canSubmit: Boolean get() = selected.isNotEmpty() && !submitted
     val optionsLocked: Boolean get() = examTimeExpired && !submitted
-    val currentIsObjective: Boolean get() = currentQuestion?.type != QuestionType.MULTIPLE
+    val currentIsObjective: Boolean get() = currentQuestion?.type?.isObjective == true
+    val currentIsSubjective: Boolean get() = currentQuestion?.type?.isObjective == false
+    val canRevealSubjectiveAnswer: Boolean
+        get() = answerMode == AnswerMode.IMMEDIATE &&
+            currentIsSubjective &&
+            !submitted &&
+            !currentSkipped &&
+            !optionsLocked
     val revealAnswer: Boolean
         get() = answerMode == AnswerMode.RECITE || (answerMode == AnswerMode.IMMEDIATE && submitted)
     val showCaption: Boolean get() = revealAnswer
@@ -79,6 +89,46 @@ data class PracticeUiState(
     val canSkip: Boolean get() = timerExpired && answerMode != AnswerMode.RECITE && !revealAnswer && !currentSkipped && selected.isEmpty()
     val timerRunning: Boolean get() = remainingSeconds != null && !timerExpired && !revealAnswer
     val examTimeRunning: Boolean get() = examRemainingSeconds != null && !examTimeExpired && !revealAnswer
+}
+
+data class PracticeClockState(
+    val remainingSeconds: Int? = null,
+    val timerExpired: Boolean = false,
+    val elapsedSeconds: Long = 0L,
+    val sessionElapsedSeconds: Long = 0L,
+    val examRemainingSeconds: Int? = null,
+    val examElapsedSeconds: Long = 0L,
+    val examTimeExpired: Boolean = false,
+)
+
+internal fun PracticeUiState.revealSubjectiveAnswerState(
+    elapsedMs: Long,
+    now: Long,
+): PracticeUiState {
+    val question = currentQuestion ?: return this
+    if (!canRevealSubjectiveAnswer) return this
+    val safeElapsed = elapsedMs.coerceIn(0L, 3_600_000L)
+    val item = SessionItem(
+        sessionId = sessionId,
+        index = currentIndex,
+        questionUid = question.uid,
+        selected = emptySet(),
+        status = ItemStatus.ANSWERED,
+        isCorrect = null,
+        elapsedMs = safeElapsed,
+        updatedAt = now,
+        appeared = true,
+    )
+    val newItems = itemStates + (currentIndex to item)
+    return copy(
+        submitted = true,
+        isCorrect = null,
+        itemStates = newItems,
+        doneCount = newItems.values.count { it.status == ItemStatus.ANSWERED },
+        remainingSeconds = null,
+        timerExpired = false,
+        elapsedSeconds = (safeElapsed / 1000L).coerceAtLeast(elapsedSeconds),
+    )
 }
 
 sealed interface PracticeEvent {
@@ -95,6 +145,9 @@ class PracticeViewModel(
 
     private val _state = MutableStateFlow(PracticeUiState(sessionId = sessionId))
     val state: StateFlow<PracticeUiState> = _state.asStateFlow()
+
+    private val _clock = MutableStateFlow(PracticeClockState())
+    val clock: StateFlow<PracticeClockState> = _clock.asStateFlow()
 
     private val _events = Channel<PracticeEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
@@ -123,7 +176,7 @@ class PracticeViewModel(
             _state.value = _state.value.copy(loading = false, missing = true)
             return
         }
-        val questions = session.questionUids.mapNotNull { uid -> data.questions.firstOrNull { it.uid == uid } }
+        val questions = session.questionUids.mapNotNull(data::questionByUid)
         if (questions.isEmpty() || questions.size != session.questionUids.size) {
             _state.value = _state.value.copy(loading = false, missing = true, sessionTitle = session.title)
             return
@@ -154,6 +207,7 @@ class PracticeViewModel(
                         isCorrect = a.isCorrect,
                         elapsedMs = a.elapsedMs,
                         updatedAt = a.answeredAt,
+                        appeared = true,
                     )
                 }
             }.toMap()
@@ -171,10 +225,15 @@ class PracticeViewModel(
             sessionElapsedSeconds = ((System.currentTimeMillis() - session.startedAt).coerceAtLeast(0L) / 1000L),
             endless = session.endless,
             autoNextOnSelect = session.autoNextOnSelect,
+            displayMode = session.displayMode,
             questions = questions,
             itemStates = items,
             fontScale = _settings.value.practiceFontScale,
+            displayOptionsByIndex = questions.mapIndexed { index, question ->
+                index to buildDisplayOptions(question, sessionId)
+            }.toMap(),
         )
+        _clock.value = PracticeClockState(sessionElapsedSeconds = _state.value.sessionElapsedSeconds)
         startSessionTimer()
         startExamTimerIfNeeded(session.totalTimeMinutes)
         prepareQuestion(safeIndex, persistIndex = false, initialLoad = true)
@@ -185,7 +244,7 @@ class PracticeViewModel(
         sessionTimerJob = viewModelScope.launch {
             while (true) {
                 delay(1000)
-                _state.update { it.copy(sessionElapsedSeconds = it.sessionElapsedSeconds + 1L) }
+                _clock.update { it.copy(sessionElapsedSeconds = it.sessionElapsedSeconds + 1L) }
             }
         }
     }
@@ -195,18 +254,21 @@ class PracticeViewModel(
         examTimerJob = null
         if (totalMinutes <= 0) {
             _state.update { it.copy(examRemainingSeconds = null, examElapsedSeconds = 0L, examTimeExpired = false) }
+            _clock.update { it.copy(examRemainingSeconds = null, examElapsedSeconds = 0L, examTimeExpired = false) }
             return
         }
         val totalSeconds = totalMinutes.coerceIn(1, 600) * 60
         _state.update { it.copy(examRemainingSeconds = totalSeconds, examElapsedSeconds = 0L, examTimeExpired = false) }
+        _clock.update { it.copy(examRemainingSeconds = totalSeconds, examElapsedSeconds = 0L, examTimeExpired = false) }
         examTimerJob = viewModelScope.launch {
             var remaining = totalSeconds
             while (remaining > 0) {
                 delay(1000)
                 remaining--
-                val elapsed = _state.value.examElapsedSeconds + 1L
-                _state.update { it.copy(examRemainingSeconds = remaining, examElapsedSeconds = elapsed) }
+                val elapsed = _clock.value.examElapsedSeconds + 1L
+                _clock.update { it.copy(examRemainingSeconds = remaining, examElapsedSeconds = elapsed) }
             }
+            _clock.update { it.copy(examTimeExpired = true) }
             _state.update { it.copy(examTimeExpired = true) }
             expireExam()
         }
@@ -229,14 +291,33 @@ class PracticeViewModel(
         val item = current.itemStates[index]
         val mode = current.answerMode
         val selected = when (mode) {
-            AnswerMode.RECITE -> question.answer
+            AnswerMode.RECITE -> if (question.type == QuestionType.FILL_BLANK) {
+                setOf(question.referenceAnswer)
+            } else {
+                question.answer
+            }
             AnswerMode.DEFERRED -> item?.selected ?: emptySet()
             AnswerMode.IMMEDIATE -> if (item?.status == ItemStatus.ANSWERED) item.selected else emptySet()
         }
         val revealed = mode == AnswerMode.RECITE || (mode == AnswerMode.IMMEDIATE && item?.status == ItemStatus.ANSWERED)
         val correct = if (mode == AnswerMode.IMMEDIATE && item?.status == ItemStatus.ANSWERED) item.isCorrect else null
+        val shouldRecordAppearance = mode != AnswerMode.RECITE &&
+            !revealed &&
+            item?.appeared != true &&
+            item?.status != ItemStatus.ANSWERED &&
+            item?.status != ItemStatus.SKIPPED
         questionStartedAt = SystemClock.elapsedRealtime()
-        val items = current.itemStates
+        val items = if (shouldRecordAppearance) {
+            val appearedItem = (item ?: SessionItem(
+                sessionId = sessionId,
+                index = index,
+                questionUid = question.uid,
+                status = ItemStatus.UNSEEN,
+            )).copy(appeared = true)
+            current.itemStates + (index to appearedItem)
+        } else {
+            current.itemStates
+        }
         _state.value = current.copy(
             currentIndex = index,
             displayOptions = displayOptions,
@@ -251,8 +332,18 @@ class PracticeViewModel(
             timerExpired = false,
             elapsedSeconds = 0L,
         )
+        _clock.update {
+            it.copy(
+                remainingSeconds = null,
+                timerExpired = false,
+                elapsedSeconds = 0L,
+            )
+        }
         if (persistIndex) {
             viewModelScope.launch { repository.updateSessionIndex(sessionId, index) }
+        }
+        if (shouldRecordAppearance) {
+            viewModelScope.launch { repository.recordQuestionAppearance(sessionId, index, question.uid) }
         }
         if (mode != AnswerMode.RECITE && !revealed && item?.status != ItemStatus.ANSWERED && item?.status != ItemStatus.SKIPPED) {
             startTimer()
@@ -269,20 +360,24 @@ class PracticeViewModel(
         cancelTimer()
         val seconds = _state.value.timerSeconds
         _state.update { it.copy(remainingSeconds = seconds.takeIf { it > 0 }, timerExpired = false) }
+        _clock.update {
+            it.copy(
+                remainingSeconds = seconds.takeIf { it > 0 },
+                timerExpired = false,
+                elapsedSeconds = 0L,
+            )
+        }
+        if (seconds <= 0) return
         timerJob = viewModelScope.launch {
-            var remaining = seconds.coerceAtLeast(0)
-            while (remaining > 0 || seconds <= 0) {
+            var remaining = seconds
+            while (remaining > 0) {
                 delay(1000)
-                val elapsed = _state.value.elapsedSeconds + 1L
-                if (seconds > 0) {
-                    remaining--
-                    _state.update { it.copy(remainingSeconds = remaining, elapsedSeconds = elapsed) }
-                    if (remaining == 0) {
-                        _state.update { it.copy(timerExpired = true, elapsedSeconds = seconds.toLong()) }
-                        break
-                    }
-                } else {
-                    _state.update { it.copy(remainingSeconds = null, elapsedSeconds = elapsed) }
+                val elapsed = _clock.value.elapsedSeconds + 1L
+                remaining--
+                _clock.update { it.copy(remainingSeconds = remaining, elapsedSeconds = elapsed) }
+                if (remaining == 0) {
+                    _clock.update { it.copy(timerExpired = true, elapsedSeconds = seconds.toLong()) }
+                    _state.update { it.copy(timerExpired = true, elapsedSeconds = seconds.toLong()) }
                 }
             }
         }
@@ -296,6 +391,7 @@ class PracticeViewModel(
     fun toggleOption(optionId: String) {
         val current = _state.value
         val question = current.currentQuestion ?: return
+        if (question.type == QuestionType.FILL_BLANK) return
         if (current.answerMode == AnswerMode.RECITE) return
         if (current.optionsLocked) return
         if (current.answerMode == AnswerMode.IMMEDIATE) {
@@ -321,12 +417,85 @@ class PracticeViewModel(
         }
     }
 
+    fun toggleOptionAt(index: Int, optionId: String) {
+        val current = _state.value
+        if (current.answerMode != AnswerMode.DEFERRED || current.examTimeExpired) return
+        val question = current.questions.getOrNull(index) ?: return
+        if (question.type == QuestionType.FILL_BLANK) return
+        val previous = current.itemStates[index]
+        val previousSelected = previous?.selected ?: emptySet()
+        val newSelected = if (question.type == QuestionType.MULTIPLE) {
+            if (optionId in previousSelected) previousSelected - optionId else previousSelected + optionId
+        } else {
+            setOf(optionId)
+        }
+        persistDraftAt(index, question.uid, newSelected)
+    }
+
+    fun setFillAnswerAt(index: Int, value: String) {
+        val current = _state.value
+        if (current.answerMode != AnswerMode.DEFERRED || current.examTimeExpired) return
+        val question = current.questions.getOrNull(index) ?: return
+        if (question.type != QuestionType.FILL_BLANK) return
+        val cleaned = value.take(120)
+        persistDraftAt(index, question.uid, if (cleaned.isBlank()) emptySet() else setOf(cleaned))
+    }
+
+    fun markQuestionsAppeared(indices: List<Int>) {
+        val current = _state.value
+        if (current.answerMode != AnswerMode.DEFERRED) return
+        val newItems = current.itemStates.toMutableMap()
+        val toRecord = mutableListOf<Pair<Int, Question>>()
+        indices.forEach { index ->
+            val question = current.questions.getOrNull(index) ?: return@forEach
+            val existing = newItems[index]
+            if (
+                existing?.appeared == true ||
+                existing?.status == ItemStatus.ANSWERED ||
+                existing?.status == ItemStatus.SKIPPED
+            ) return@forEach
+            newItems[index] = (existing ?: SessionItem(
+                sessionId = sessionId,
+                index = index,
+                questionUid = question.uid,
+                status = ItemStatus.UNSEEN,
+            )).copy(appeared = true)
+            toRecord += index to question
+        }
+        if (toRecord.isEmpty()) return
+        _state.value = current.copy(itemStates = newItems)
+        toRecord.forEach { (index, question) ->
+            viewModelScope.launch { repository.recordQuestionAppearance(sessionId, index, question.uid) }
+        }
+    }
+
+    fun setFillAnswer(value: String) {
+        val current = _state.value
+        val question = current.currentQuestion ?: return
+        if (question.type != QuestionType.FILL_BLANK) return
+        if (current.answerMode == AnswerMode.RECITE || current.revealAnswer || current.optionsLocked) return
+        val cleaned = value.take(120)
+        val newSelected = if (cleaned.isBlank()) emptySet() else setOf(cleaned)
+        _state.value = current.copy(selected = newSelected)
+        if (current.answerMode == AnswerMode.DEFERRED) {
+            persistDraft(current.currentIndex, question.uid, newSelected)
+        }
+    }
+
     private fun persistDraft(index: Int, questionUid: String, selected: Set<String>) {
         val current = _state.value
         val previous = current.itemStates[index]
         val newItems = current.itemStates.toMutableMap()
         if (selected.isEmpty()) {
-            if (previous?.status == ItemStatus.DRAFT) newItems.remove(index)
+            if (previous != null) {
+                newItems[index] = previous.copy(
+                    selected = emptySet(),
+                    status = ItemStatus.UNSEEN,
+                    isCorrect = null,
+                    updatedAt = System.currentTimeMillis(),
+                    appeared = true,
+                )
+            }
         } else {
             newItems[index] = SessionItem(
                 sessionId = sessionId,
@@ -337,9 +506,33 @@ class PracticeViewModel(
                 isCorrect = null,
                 elapsedMs = previous?.elapsedMs ?: 0L,
                 updatedAt = System.currentTimeMillis(),
+                appeared = true,
             )
         }
         _state.value = current.copy(
+            itemStates = newItems,
+            doneCount = doneCountFor(newItems, current.answerMode),
+        )
+        viewModelScope.launch { repository.saveSessionDraft(sessionId, index, questionUid, selected) }
+    }
+
+    private fun persistDraftAt(index: Int, questionUid: String, selected: Set<String>) {
+        val current = _state.value
+        val previous = current.itemStates[index]
+        val newItems = current.itemStates.toMutableMap()
+        newItems[index] = SessionItem(
+            sessionId = sessionId,
+            index = index,
+            questionUid = questionUid,
+            selected = selected,
+            status = if (selected.isEmpty()) ItemStatus.UNSEEN else ItemStatus.DRAFT,
+            isCorrect = null,
+            elapsedMs = previous?.elapsedMs ?: 0L,
+            updatedAt = System.currentTimeMillis(),
+            appeared = true,
+        )
+        _state.value = current.copy(
+            selected = if (index == current.currentIndex) selected else current.selected,
             itemStates = newItems,
             doneCount = doneCountFor(newItems, current.answerMode),
         )
@@ -356,12 +549,37 @@ class PracticeViewModel(
         }
     }
 
+    fun revealSubjectiveAnswer() {
+        val current = _state.value
+        val question = current.currentQuestion ?: return
+        if (!current.canRevealSubjectiveAnswer) return
+        cancelTimer()
+        val elapsed = (SystemClock.elapsedRealtime() - questionStartedAt).coerceAtLeast(0L)
+        _state.value = current.revealSubjectiveAnswerState(elapsed, System.currentTimeMillis())
+        _clock.update {
+            it.copy(
+                remainingSeconds = null,
+                timerExpired = false,
+                elapsedSeconds = (elapsed / 1000L).coerceAtLeast(it.elapsedSeconds),
+            )
+        }
+        val index = current.currentIndex
+        viewModelScope.launch {
+            repository.recordSubjectiveReview(
+                sessionId = sessionId,
+                questionUid = question.uid,
+                elapsedMs = elapsed,
+                answerIndex = index,
+            )
+        }
+    }
+
     private fun submitImmediate(finishAfter: Boolean = false) {
         val current = _state.value
         val question = current.currentQuestion ?: return
         if (current.submitted || current.selected.isEmpty()) return
         cancelTimer()
-        val isCorrect = current.selected == question.answer
+        val isCorrect = question.isSelectionCorrect(current.selected)
         val elapsed = (SystemClock.elapsedRealtime() - questionStartedAt).coerceAtLeast(0L)
         val item = SessionItem(
             sessionId = sessionId,
@@ -372,8 +590,10 @@ class PracticeViewModel(
             isCorrect = isCorrect,
             elapsedMs = elapsed,
             updatedAt = System.currentTimeMillis(),
+            appeared = true,
         )
         val newItems = current.itemStates + (current.currentIndex to item)
+        val elapsedSeconds = (elapsed / 1000L).coerceAtLeast(_clock.value.elapsedSeconds)
         _state.value = current.copy(
             submitted = true,
             isCorrect = isCorrect,
@@ -382,8 +602,15 @@ class PracticeViewModel(
             doneCount = doneCountFor(newItems, current.answerMode),
             remainingSeconds = null,
             timerExpired = false,
-            elapsedSeconds = (elapsed / 1000L).coerceAtLeast(current.elapsedSeconds),
+            elapsedSeconds = elapsedSeconds,
         )
+        _clock.update {
+            it.copy(
+                remainingSeconds = null,
+                timerExpired = false,
+                elapsedSeconds = elapsedSeconds,
+            )
+        }
         val index = current.currentIndex
         val selected = current.selected
         viewModelScope.launch {
@@ -442,6 +669,10 @@ class PracticeViewModel(
             advance()
             return
         }
+        if (current.answerMode == AnswerMode.IMMEDIATE && current.submitted) {
+            advance()
+            return
+        }
         if (current.selected.isEmpty()) {
             markSkippedAndAdvance()
             return
@@ -495,8 +726,9 @@ class PracticeViewModel(
             selected = emptySet(),
             status = ItemStatus.SKIPPED,
             isCorrect = null,
-            elapsedMs = current.elapsedSeconds * 1000L,
+            elapsedMs = (SystemClock.elapsedRealtime() - questionStartedAt).coerceAtLeast(0L),
             updatedAt = System.currentTimeMillis(),
+            appeared = true,
         )
         val newItems = current.itemStates + (index to item)
         _state.value = current.copy(
@@ -508,6 +740,7 @@ class PracticeViewModel(
             remainingSeconds = null,
             timerExpired = false,
         )
+        _clock.update { it.copy(remainingSeconds = null, timerExpired = false) }
         viewModelScope.launch {
             repository.skipSessionQuestion(sessionId, index, question.uid)
             advanceInternal()
@@ -530,7 +763,7 @@ class PracticeViewModel(
                 val updatedSession = repository.data.value.sessions.firstOrNull { it.id == sessionId }
                 if (updatedSession != null) {
                     val questions = updatedSession.questionUids.mapNotNull { uid ->
-                        repository.data.value.questions.firstOrNull { it.uid == uid }
+                        repository.data.value.questionByUid(uid)
                     }
                     if (questions.size > current.questions.size) {
                         _state.update { it.copy(questions = questions) }
